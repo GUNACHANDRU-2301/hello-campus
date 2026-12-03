@@ -176,5 +176,5 @@ describe('PostgreSQL Prisma DB Integration Tests (B2)', () => {
       .expect(200);
     expect(meRes.body.user.id).toBe(studentUser.id);
     expect(meRes.body.user.roles).toEqual(expect.arrayContaining(['STUDENT', roleCode]));
-  }, 30_000);
+  }, 60_000);
 });

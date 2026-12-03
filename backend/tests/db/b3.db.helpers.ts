@@ -1,0 +1,144 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import type { PrismaClient } from '@prisma/client';
+import dotenv from 'dotenv';
+import type { Express } from 'express';
+import request from 'supertest';
+
+import { assertSafeTestDatabaseUrl } from '../../src/config/dbGuard';
+import type { AppEnv } from '../../src/config/env';
+
+export function loadSafeTestUrl(): string {
+  const cwd = process.cwd();
+  const devPath = path.join(cwd, '.env');
+  const testPath = path.join(cwd, '.env.test');
+  const devParsed = fs.existsSync(devPath) ? dotenv.parse(fs.readFileSync(devPath)) : {};
+  if (fs.existsSync(testPath)) dotenv.config({ path: testPath, override: true });
+  return assertSafeTestDatabaseUrl(
+    process.env.TEST_DATABASE_URL,
+    process.env.DATABASE_URL ?? devParsed.DATABASE_URL
+  );
+}
+
+export function buildB3TestEnv(testDbUrl: string): AppEnv {
+  return {
+    nodeEnv: 'test',
+    port: 4003,
+    logLevel: 'silent',
+    databaseUrl: testDbUrl,
+    corsOrigins: ['http://localhost:8081'],
+    jwtAccessSecret: 'b3-db-access-secret-minimum-32-characters-long',
+    jwtRefreshSecret: 'b3-db-refresh-secret-minimum-32-characters-long',
+    jwtAccessTtl: '15m',
+    jwtRefreshTtlDays: 7,
+    rateLimitWindowMs: 60_000,
+    rateLimitMaxRequests: 300,
+    authRateLimitMaxRequests: 50,
+  };
+}
+
+export const B3_SAMPLE_CONFIG = {
+  dayOrderCycleLength: 6,
+  periodsPerDay: 4,
+  periods: [
+    { periodNumber: 1, startTime: '09:00', endTime: '09:50' },
+    { periodNumber: 2, startTime: '09:50', endTime: '10:40' },
+    { periodNumber: 3, startTime: '10:40', endTime: '11:30' },
+    { periodNumber: 4, startTime: '11:50', endTime: '12:40' },
+  ],
+  breaks: [
+    {
+      afterPeriod: 3,
+      label: 'Lunch',
+      durationLabel: '20 min',
+      startTime: '11:30',
+      endTime: '11:50',
+    },
+  ],
+};
+
+export async function loginToken(app: Express, email: string, password: string): Promise<string> {
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password }).expect(200);
+  return res.body.accessToken as string;
+}
+
+export async function createDept(app: Express, token: string, code: string, name: string) {
+  const res = await request(app)
+    .post('/api/v1/departments')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ code, name })
+    .expect(201);
+  return res.body.department as { id: string; code: string };
+}
+
+export async function createClass(
+  app: Express,
+  token: string,
+  departmentId: string,
+  code: string,
+  name: string
+) {
+  const res = await request(app)
+    .post('/api/v1/classes')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ departmentId, code, name, academicBatch: '2026', semester: 1 })
+    .expect(201);
+  return res.body.class as { id: string; code: string };
+}
+
+export async function provisionAccount(
+  app: Express,
+  token: string,
+  payload: Record<string, unknown>
+) {
+  const res = await request(app)
+    .post('/api/v1/users')
+    .set('Authorization', `Bearer ${token}`)
+    .send(payload)
+    .expect(201);
+  return res.body.user as { id: string; faculty?: { id: string } };
+}
+
+export async function saveDraft(
+  app: Express,
+  token: string,
+  classId: string,
+  slots: Array<Record<string, unknown>>,
+  expectedStatus = 200
+) {
+  const res = await request(app)
+    .put(`/api/v1/timetables/classes/${classId}/draft`)
+    .set('Authorization', `Bearer ${token}`)
+    .send({ academicTerm: '2026-EVEN', slots })
+    .expect(expectedStatus);
+  return res.body.draft as { id: string } | undefined;
+}
+
+export const DEMO_CLEANUP_EMAILS = [
+  'hod.demo@campus.edu',
+  'faculty1.demo@campus.edu',
+  'faculty2.demo@campus.edu',
+  'student1.demo@campus.edu',
+  'student2.demo@campus.edu',
+] as const;
+
+export async function cleanupB3Records(
+  prisma: PrismaClient,
+  emails: readonly string[],
+  deptCodes: readonly string[]
+): Promise<void> {
+  if (emails.length > 0) {
+    await prisma.user.deleteMany({ where: { email: { in: [...emails] } } }).catch(() => {});
+  }
+  if (deptCodes.length > 0) {
+    const depts = await prisma.department.findMany({ where: { code: { in: [...deptCodes] } } });
+    const ids = depts.map((d) => d.id);
+    if (ids.length > 0) {
+      await prisma.classSection
+        .deleteMany({ where: { departmentId: { in: ids } } })
+        .catch(() => {});
+      await prisma.department.deleteMany({ where: { id: { in: ids } } }).catch(() => {});
+    }
+  }
+}

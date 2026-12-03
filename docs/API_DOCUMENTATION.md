@@ -1,0 +1,104 @@
+# HELLO CAMPUS — Backend API Documentation (Phase B1–B3)
+
+Base URL (local dev): `http://localhost:4000`  
+JSON error envelope returned by centralized error middleware on all `4xx`/`5xx` failures:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR | UNAUTHORIZED | FORBIDDEN | NOT_FOUND | CONFLICT | TOO_MANY_REQUESTS | INTERNAL_ERROR",
+    "message": "Human-safe summary",
+    "requestId": "uuid",
+    "details": [{ "field": "optional.path", "message": "Specific failure" }]
+  }
+}
+```
+
+All authenticated routes require `Authorization: Bearer <accessToken>`. Server-side auth **always ignores** client-sent `role`, `userId`, or `X-User-*` headers and derives authorization strictly from PostgreSQL user/role records.
+
+---
+
+## 1. Health & Diagnostics (Phase B1)
+
+| Method | Path | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | None | Liveness probe (`200 OK` `{ status: "ok", uptimeSeconds, environment }`). |
+| `GET` | `/ready` | None | Readiness probe pinging PostgreSQL (`200 ready` or `503 degraded`). |
+
+---
+
+## 2. Auth & Session Lifecycle (Phase B2)
+
+Rate-limited via `authLimiter`. Refresh tokens are high-entropy opaque secrets stored strictly as **SHA-256 hashes** (`refresh_tokens.token_hash`).
+
+| Method | Path | Auth / Permission | Request / Notes |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/login` | Public (`authLimiter`) | `{ email, password, deviceLabel? }` -> `{ accessToken, refreshToken, tokenType, expiresIn, user }`. |
+| `POST` | `/api/v1/auth/refresh` | Public (`authLimiter`) | `{ refreshToken, deviceLabel? }` -> atomic token rotation in same `familyId`. Replay of rotated/revoked token revokes the entire `familyId` (`401`). |
+| `POST` | `/api/v1/auth/logout` | `requireAuth` | `{ refreshToken?, allDevices? }` -> revokes current token family or all user sessions. |
+| `POST` | `/api/v1/auth/change-password` | `requireAuth` (`authLimiter`) | `{ currentPassword, newPassword }` -> verifies Argon2id hash, bumps `tokenVersion`, revokes all refresh families. |
+| `GET` | `/api/v1/auth/me` | `requireAuth` | Returns DB-current user identity, active `roles`, `permissions`, and scoped `assignments`. |
+
+---
+
+## 3. Extensible Roles & RBAC (Phase B2)
+
+| Method | Path | Permission | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/roles` | `roles:read` | Lists system + custom roles (`STUDENT`/`FACULTY` -> `403`). |
+| `POST` | `/api/v1/roles` | `roles:write` (`SUPER_ADMIN`) | `{ code, displayName, description?, isWebOnly, permissionCodes }` -> adds new role without schema enum changes. |
+| `POST` | `/api/v1/roles/assign` | `roles:assign` | `{ targetUserId, roleCode, scopeType, scopeId }` -> upserts scoped assignment (`assignedByUserId` from JWT user). |
+
+---
+
+## 4. Academic Structure & Provisioning (Phase B3)
+
+No self-signup exists; accounts are provisioned solely by authorized admins/HODs.
+
+### Departments (`/api/v1/departments`)
+- `GET /api/v1/departments` (`departments:read`) — Campus admins see all; `DEPARTMENT_ADMIN` (HOD) sees own assigned departments only.
+- `GET /api/v1/departments/:id` (`departments:read`) — Department-scoped (`403` for HOD outside own department).
+- `POST /api/v1/departments` (`departments:write` — Campus/Super Admin) — `{ code, name }`.
+- `PATCH /api/v1/departments/:id` (`departments:write`) — `{ name?, isActive? }`.
+
+### Classes (`/api/v1/classes`)
+- `GET /api/v1/classes?departmentId=` (`classes:read`) — Campus admins see all; HOD restricted strictly to own department.
+- `GET /api/v1/classes/:id` (`classes:read`) — Department-scoped.
+- `POST /api/v1/classes` (`classes:write`) — `{ departmentId, code, name, academicBatch, semester }`. HOD restricted to own department (`403` otherwise).
+- `PATCH /api/v1/classes/:id` (`classes:write`) — `{ name?, academicBatch?, semester?, isActive? }`. HOD restricted to own department.
+
+### Admin / HOD User Provisioning (`/api/v1/users`)
+- `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department.
+- `POST /api/v1/users` (`users:write`):
+  - `accountType: "STUDENT"`: requires `rollNumber`, `departmentId`, `classId` (must belong to `departmentId`). One student = one department + one class.
+  - `accountType: "FACULTY"`: requires `staffId`, `initials`, `designation?`, `departmentIds[]` (1+ departments).
+  - `accountType: "DEPARTMENT_ADMIN"`: requires `departmentId`.
+  - `accountType: "COLLEGE_ADMIN" | "SUPER_ADMIN"`.
+  - **Anti-escalation:** HOD may ONLY create `STUDENT` or `FACULTY` inside own department (`403` for higher roles or other departments). `COLLEGE_ADMIN` cannot create `SUPER_ADMIN` (`403`).
+
+---
+
+## 5. Academic Day-Order Calendar (`/api/v1/calendar`)
+
+- `GET /api/v1/calendar/today?date=YYYY-MM-DD` (`calendar:read`) — Resolves department override first, then campus date (`CAMPUS`). Student/HOD scoped to own department.
+- `GET /api/v1/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&departmentId=` (`calendar:read`) — Lists date entries within caller scope.
+- `PUT /api/v1/calendar` (`calendar:write`) — `{ date, departmentId?, dayOrder?, isHoliday, holidayReason? }`. HOD must specify own `departmentId` (`403` for campus-wide or foreign department).
+
+---
+
+## 6. Class TimetableConfig, Manual Draft/Publish & Audits (`/api/v1/timetables`)
+
+**Strict Visibility Rules:**
+- **Students:** Receive ONLY `PUBLISHED` timetables for their own enrolled `classId` (`403` for other classes or drafts/audit endpoints).
+- **Faculty:** `GET /api/v1/timetables/me` derives personal slots across all classes/departments strictly from **`PUBLISHED`** class slots (`DRAFT` versions are never returned).
+
+| Method | Path | Permission / Scope | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/timetables/me` | `timetable:read_published` | Student -> own class `config` + `PUBLISHED` `timetable`. Faculty -> derived `facultySlots[]` from all `PUBLISHED` classes. |
+| `GET` | `/api/v1/timetables/classes/:classId` | `timetable:read_published` | Returns `config` + `PUBLISHED` timetable only (`STUDENT` locked to own class; `FACULTY` allowed if teaching a published slot in class). |
+| `GET` | `/api/v1/timetables/classes/:classId/config` | `timetable:read_published` | Returns per-class `TimetableConfig` (period times, lunch breaks, day-order cycle length). |
+| `PUT` | `/api/v1/timetables/classes/:classId/config` | `timetable:manage` (HOD own dept / Admin) | `{ dayOrderCycleLength, periodsPerDay, periods[], breaks[] }` -> upserts config + writes `TIMETABLE_CONFIG_UPDATED` audit row. |
+| `GET` | `/api/v1/timetables/classes/:classId/draft` | `timetable:manage` (HOD own dept / Admin) | Returns current `DRAFT` version for editing (`STUDENT`/`FACULTY` -> `403`). |
+| `PUT` | `/api/v1/timetables/classes/:classId/draft` | `timetable:manage` (HOD own dept / Admin) | `{ academicTerm, slots[] }` -> validates bounds against `TimetableConfig`, intra-class overlaps, `FREE` slot faculty exclusion, and **cross-class faculty period-span conflicts** (`409` on overlap) -> saves `DRAFT` + audit row. |
+| `POST` | `/api/v1/timetables/:timetableId/publish` | `timetable:manage` (HOD own dept / Admin) | Re-checks cross-class faculty conflicts (`409` on conflict), archives prior `PUBLISHED` version for `(classId, academicTerm)`, promotes target to `PUBLISHED`, logs `TIMETABLE_PUBLISHED`. |
+| `GET` | `/api/v1/timetables/classes/:classId/audit` | `timetable:manage` (HOD own dept / Admin) | Returns chronological timetable config/draft/publish audit log entries. |

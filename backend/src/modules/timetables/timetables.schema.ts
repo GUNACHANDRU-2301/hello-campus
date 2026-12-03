@@ -1,0 +1,73 @@
+import { z } from 'zod';
+
+const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const periodSchema = z
+  .object({
+    periodNumber: z.number().int().min(1).max(12),
+    startTime: z.string().regex(hhmmRegex, 'startTime must be HH:mm'),
+    endTime: z.string().regex(hhmmRegex, 'endTime must be HH:mm'),
+  })
+  .refine((p) => p.startTime < p.endTime, { message: 'startTime must precede endTime' });
+
+export const breakSchema = z
+  .object({
+    afterPeriod: z.number().int().min(1).max(12),
+    label: z.string().trim().min(1).max(40),
+    durationLabel: z.string().trim().min(1).max(32),
+    startTime: z.string().regex(hhmmRegex, 'startTime must be HH:mm'),
+    endTime: z.string().regex(hhmmRegex, 'endTime must be HH:mm'),
+  })
+  .refine((b) => b.startTime < b.endTime, { message: 'break startTime must precede endTime' });
+
+export const upsertTimetableConfigSchema = z
+  .object({
+    dayOrderCycleLength: z.number().int().min(1).max(10).default(6),
+    periodsPerDay: z.number().int().min(1).max(12),
+    periods: z.array(periodSchema).min(1).max(12),
+    breaks: z.array(breakSchema).max(6).default([]),
+  })
+  .superRefine((val, ctx) => {
+    if (val.periods.length !== val.periodsPerDay) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['periods'],
+        message: 'periods array length must match periodsPerDay',
+      });
+    }
+    const nums = new Set(val.periods.map((p) => p.periodNumber));
+    if (nums.size !== val.periods.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['periods'],
+        message: 'periodNumber values must be unique',
+      });
+    }
+  });
+
+export const slotInputSchema = z.object({
+  dayOrder: z.number().int().min(1).max(10),
+  periodNumber: z.number().int().min(1).max(12),
+  periodSpan: z.number().int().min(1).max(6).default(1),
+  slotType: z.enum(['THEORY', 'PRACTICAL', 'PROJECT', 'LIBRARY', 'FREE']).default('THEORY'),
+  courseCode: z.string().trim().min(1).max(32),
+  courseTitle: z.string().trim().min(1).max(160),
+  room: z.string().trim().min(1).max(64),
+  batchOrSection: z.string().trim().max(32).nullable().optional(),
+  facultyIds: z.array(z.string().uuid()).max(6).default([]),
+});
+
+export const saveDraftSchema = z.object({
+  academicTerm: z.string().trim().min(2).max(48),
+  slots: z.array(slotInputSchema).min(1, 'At least one timetable slot is required'),
+});
+
+export const classIdParamSchema = z.object({ classId: z.string().uuid() });
+export const timetableIdParamSchema = z.object({ timetableId: z.string().uuid() });
+export const termQuerySchema = z.object({
+  academicTerm: z.string().trim().min(1).max(48).optional(),
+});
+
+export type UpsertTimetableConfigInput = z.infer<typeof upsertTimetableConfigSchema>;
+export type SaveDraftInput = z.infer<typeof saveDraftSchema>;
+export type SlotDraftInput = z.infer<typeof slotInputSchema>;

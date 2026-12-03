@@ -8,6 +8,20 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+enum TimetableStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TimetableSlotType {
+  THEORY
+  PRACTICAL
+  PROJECT
+  LIBRARY
+  FREE
+}
+
 model User {
   id                 String               @id @default(uuid()) @db.Uuid
   email              String               @unique @db.VarChar(320)
@@ -19,11 +33,16 @@ model User {
   lastLoginAt        DateTime?            @map("last_login_at")
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime             @updatedAt @map("updated_at")
-
   roleAssignments    UserRoleAssignment[] @relation("UserAssignedRoles")
   grantedAssignments UserRoleAssignment[] @relation("RoleAssignedBy")
   refreshTokens      RefreshToken[]
   auditLogs          AuthAuditLog[]
+  studentProfile     StudentProfile?
+  facultyProfile     FacultyProfile?
+  calendarUpdates    AcademicCalendarDay[]
+  createdTimetables  Timetable[]          @relation("TimetableCreatedBy")
+  publishedTimetables Timetable[]         @relation("TimetablePublishedBy")
+  timetableAudits    TimetableAuditLog[]
 
   @@map("users")
 }
@@ -37,7 +56,6 @@ model Role {
   isWebOnly   Boolean              @default(false) @map("is_web_only")
   createdAt   DateTime             @default(now()) @map("created_at")
   updatedAt   DateTime             @updatedAt @map("updated_at")
-
   permissions RolePermission[]
   assignments UserRoleAssignment[]
 
@@ -49,7 +67,6 @@ model Permission {
   code        String           @unique @db.VarChar(96)
   description String?          @db.VarChar(255)
   createdAt   DateTime         @default(now()) @map("created_at")
-
   roles       RolePermission[]
 
   @@map("permissions")
@@ -58,7 +75,6 @@ model Permission {
 model RolePermission {
   roleId       String     @map("role_id") @db.Uuid
   permissionId String     @map("permission_id") @db.Uuid
-
   role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
@@ -74,7 +90,6 @@ model UserRoleAssignment {
   scopeId          String   @default("") @map("scope_id") @db.VarChar(64)
   assignedByUserId String?  @map("assigned_by_user_id") @db.Uuid
   createdAt        DateTime @default(now()) @map("created_at")
-
   user             User     @relation("UserAssignedRoles", fields: [userId], references: [id], onDelete: Cascade)
   role             Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
   assignedBy       User?    @relation("RoleAssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
@@ -94,7 +109,6 @@ model RefreshToken {
   revokedAt    DateTime? @map("revoked_at")
   deviceLabel  String?   @map("device_label") @db.VarChar(120)
   createdAt    DateTime  @default(now()) @map("created_at")
-
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
@@ -112,10 +126,190 @@ model AuthAuditLog {
   requestId   String?  @map("request_id") @db.VarChar(128)
   metadata    Json?
   createdAt   DateTime @default(now()) @map("created_at")
-
   actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([actorUserId])
   @@index([action])
   @@map("auth_audit_logs")
+}
+
+model Department {
+  id           String                @id @default(uuid()) @db.Uuid
+  code         String                @unique @db.VarChar(24)
+  name         String                @db.VarChar(160)
+  isActive     Boolean               @default(true) @map("is_active")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+  classes      ClassSection[]
+  students     StudentProfile[]
+  facultyLinks FacultyDepartment[]
+  calendarDays AcademicCalendarDay[]
+
+  @@map("departments")
+}
+
+model ClassSection {
+  id              String            @id @default(uuid()) @db.Uuid
+  departmentId    String            @map("department_id") @db.Uuid
+  code            String            @db.VarChar(48)
+  name            String            @db.VarChar(160)
+  academicBatch   String            @map("academic_batch") @db.VarChar(32)
+  semester        Int               @default(1)
+  isActive        Boolean           @default(true) @map("is_active")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  department      Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  students        StudentProfile[]
+  timetableConfig TimetableConfig?
+  timetables      Timetable[]
+  audits          TimetableAuditLog[]
+
+  @@unique([departmentId, code])
+  @@index([departmentId])
+  @@map("classes")
+}
+
+model StudentProfile {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @unique @map("user_id") @db.Uuid
+  rollNumber   String       @unique @map("roll_number") @db.VarChar(48)
+  departmentId String       @map("department_id") @db.Uuid
+  classId      String       @map("class_id") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  classSection ClassSection @relation(fields: [classId], references: [id], onDelete: Restrict)
+
+  @@index([departmentId])
+  @@index([classId])
+  @@map("students")
+}
+
+model FacultyProfile {
+  id          String                 @id @default(uuid()) @db.Uuid
+  userId      String                 @unique @map("user_id") @db.Uuid
+  staffId     String                 @unique @map("staff_id") @db.VarChar(48)
+  initials    String                 @db.VarChar(16)
+  designation String?                @db.VarChar(120)
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @updatedAt @map("updated_at")
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departments FacultyDepartment[]
+  slotLinks   TimetableSlotFaculty[]
+
+  @@map("faculty")
+}
+
+model FacultyDepartment {
+  facultyId    String         @map("faculty_id") @db.Uuid
+  departmentId String         @map("department_id") @db.Uuid
+  isPrimary    Boolean        @default(false) @map("is_primary")
+  faculty      FacultyProfile @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  department   Department     @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([facultyId, departmentId])
+  @@map("faculty_departments")
+}
+
+model AcademicCalendarDay {
+  id              String      @id @default(uuid()) @db.Uuid
+  calendarDate    DateTime    @map("calendar_date") @db.Date
+  scopeKey        String      @map("scope_key") @db.VarChar(64)
+  departmentId    String?     @map("department_id") @db.Uuid
+  dayOrder        Int?        @map("day_order")
+  isHoliday       Boolean     @default(false) @map("is_holiday")
+  holidayReason   String?     @map("holiday_reason") @db.VarChar(160)
+  updatedByUserId String?     @map("updated_by_user_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+  department      Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  updatedBy       User?       @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([calendarDate, scopeKey])
+  @@index([calendarDate])
+  @@map("academic_calendar_days")
+}
+
+model TimetableConfig {
+  id                  String       @id @default(uuid()) @db.Uuid
+  classId             String       @unique @map("class_id") @db.Uuid
+  dayOrderCycleLength Int          @default(6) @map("day_order_cycle_length")
+  periodsPerDay       Int          @map("periods_per_day")
+  periodsJson         Json         @map("periods_json")
+  breaksJson          Json         @map("breaks_json")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
+  classSection        ClassSection @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@map("timetable_configs")
+}
+
+model Timetable {
+  id                String              @id @default(uuid()) @db.Uuid
+  classId           String              @map("class_id") @db.Uuid
+  academicTerm      String              @map("academic_term") @db.VarChar(48)
+  version           Int
+  status            TimetableStatus     @default(DRAFT)
+  createdByUserId   String?             @map("created_by_user_id") @db.Uuid
+  publishedByUserId String?             @map("published_by_user_id") @db.Uuid
+  publishedAt       DateTime?           @map("published_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  classSection      ClassSection        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdBy         User?               @relation("TimetableCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  publishedBy       User?               @relation("TimetablePublishedBy", fields: [publishedByUserId], references: [id], onDelete: SetNull)
+  slots             TimetableSlot[]
+  audits            TimetableAuditLog[]
+
+  @@unique([classId, academicTerm, version])
+  @@index([classId, status])
+  @@map("timetables")
+}
+
+model TimetableSlot {
+  id             String                 @id @default(uuid()) @db.Uuid
+  timetableId    String                 @map("timetable_id") @db.Uuid
+  dayOrder       Int                    @map("day_order")
+  periodNumber   Int                    @map("period_number")
+  periodSpan     Int                    @default(1) @map("period_span")
+  slotType       TimetableSlotType      @default(THEORY) @map("slot_type")
+  courseCode     String                 @map("course_code") @db.VarChar(32)
+  courseTitle    String                 @map("course_title") @db.VarChar(160)
+  room           String                 @db.VarChar(64)
+  batchOrSection String?                @map("batch_or_section") @db.VarChar(32)
+  timetable      Timetable              @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  facultyLinks   TimetableSlotFaculty[]
+
+  @@index([timetableId, dayOrder])
+  @@map("timetable_slots")
+}
+
+model TimetableSlotFaculty {
+  slotId    String         @map("slot_id") @db.Uuid
+  facultyId String         @map("faculty_id") @db.Uuid
+  slot      TimetableSlot  @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+
+  @@id([slotId, facultyId])
+  @@index([facultyId])
+  @@map("timetable_slot_faculty")
+}
+
+model TimetableAuditLog {
+  id          String       @id @default(uuid()) @db.Uuid
+  timetableId String?      @map("timetable_id") @db.Uuid
+  classId     String       @map("class_id") @db.Uuid
+  actorUserId String?      @map("actor_user_id") @db.Uuid
+  action      String       @db.VarChar(64)
+  summary     String       @db.VarChar(255)
+  metadata    Json?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  timetable   Timetable?   @relation(fields: [timetableId], references: [id], onDelete: SetNull)
+  classSection ClassSection @relation(fields: [classId], references: [id], onDelete: Cascade)
+  actor       User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([classId])
+  @@index([timetableId])
+  @@map("timetable_audit_logs")
 }

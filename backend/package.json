@@ -21,7 +21,8 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:migrate:test": "tsx prisma/run-test-migrate.ts",
-    "seed:super-admin": "tsx prisma/seed.ts"
+    "seed:super-admin": "tsx prisma/seed.ts",
+    "seed:dev": "tsx prisma/seedDev.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

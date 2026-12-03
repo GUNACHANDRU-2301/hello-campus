@@ -57,7 +57,7 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Resource conflict') {
-    super(409, 'CONFLICT', message);
+  constructor(message = 'Resource conflict', details?: readonly ErrorDetail[]) {
+    super(409, 'CONFLICT', message, details);
   }
 }

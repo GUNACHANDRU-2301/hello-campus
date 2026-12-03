@@ -8,7 +8,16 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'roles:read', description: 'View role and permission catalog' },
   { code: 'roles:write', description: 'Create custom extensible roles' },
   { code: 'roles:assign', description: 'Assign or revoke scoped user roles' },
-  { code: 'users:read', description: 'View campus user accounts' },
+  { code: 'users:read', description: 'View campus or department user accounts' },
+  { code: 'users:write', description: 'Create students, faculty, and department staff' },
+  { code: 'departments:read', description: 'View departments' },
+  { code: 'departments:write', description: 'Create and update departments' },
+  { code: 'classes:read', description: 'View classes within allowed scope' },
+  { code: 'classes:write', description: 'Create and manage classes within allowed scope' },
+  { code: 'calendar:read', description: 'Read academic day-order calendar' },
+  { code: 'calendar:write', description: 'Set academic day-order calendar dates' },
+  { code: 'timetable:read_published', description: 'Read published timetables and config' },
+  { code: 'timetable:manage', description: 'Draft, edit, configure, and publish timetables' },
   { code: 'audit:read', description: 'View security and authorization audit logs' },
 ] as const;
 
@@ -19,7 +28,7 @@ export const SYSTEM_ROLES = [
     description: 'Enrolled student mobile access',
     isSystem: true,
     isWebOnly: false,
-    permissions: ['auth:self'],
+    permissions: ['auth:self', 'calendar:read', 'timetable:read_published'],
   },
   {
     code: 'FACULTY',
@@ -27,7 +36,7 @@ export const SYSTEM_ROLES = [
     description: 'Teaching faculty mobile access',
     isSystem: true,
     isWebOnly: false,
-    permissions: ['auth:self'],
+    permissions: ['auth:self', 'calendar:read', 'timetable:read_published'],
   },
   {
     code: 'DEPARTMENT_ADMIN',
@@ -35,7 +44,19 @@ export const SYSTEM_ROLES = [
     description: 'Head of Department scoped administration',
     isSystem: true,
     isWebOnly: true,
-    permissions: ['auth:self', 'roles:read', 'users:read'],
+    permissions: [
+      'auth:self',
+      'roles:read',
+      'users:read',
+      'users:write',
+      'departments:read',
+      'classes:read',
+      'classes:write',
+      'calendar:read',
+      'calendar:write',
+      'timetable:read_published',
+      'timetable:manage',
+    ],
   },
   {
     code: 'COLLEGE_ADMIN',
@@ -43,7 +64,22 @@ export const SYSTEM_ROLES = [
     description: 'Institution-wide administration via web portal',
     isSystem: true,
     isWebOnly: true,
-    permissions: ['auth:self', 'roles:read', 'roles:assign', 'users:read', 'audit:read'],
+    permissions: [
+      'auth:self',
+      'roles:read',
+      'roles:assign',
+      'users:read',
+      'users:write',
+      'departments:read',
+      'departments:write',
+      'classes:read',
+      'classes:write',
+      'calendar:read',
+      'calendar:write',
+      'timetable:read_published',
+      'timetable:manage',
+      'audit:read',
+    ],
   },
   {
     code: 'SUPER_ADMIN',
@@ -57,6 +93,15 @@ export const SYSTEM_ROLES = [
       'roles:write',
       'roles:assign',
       'users:read',
+      'users:write',
+      'departments:read',
+      'departments:write',
+      'classes:read',
+      'classes:write',
+      'calendar:read',
+      'calendar:write',
+      'timetable:read_published',
+      'timetable:manage',
       'audit:read',
     ],
   },
@@ -73,48 +118,43 @@ export async function seedRbacAndSuperAdmin(
   prisma: PrismaClient,
   adminInput?: SeedSuperAdminOptions
 ): Promise<{ readonly seededRoles: number; readonly superAdminId: string | null }> {
-  for (const perm of SYSTEM_PERMISSIONS) {
-    await prisma.permission.upsert({
-      where: { code: perm.code },
-      update: { description: perm.description },
-      create: { code: perm.code, description: perm.description },
-    });
-  }
+  await prisma.permission.createMany({
+    data: SYSTEM_PERMISSIONS.map((p) => ({ code: p.code, description: p.description })),
+    skipDuplicates: true,
+  });
 
+  await prisma.role.createMany({
+    data: SYSTEM_ROLES.map((r) => ({
+      code: r.code,
+      displayName: r.displayName,
+      description: r.description,
+      isSystem: r.isSystem,
+      isWebOnly: r.isWebOnly,
+    })),
+    skipDuplicates: true,
+  });
+
+  const [allPerms, allRoles] = await Promise.all([
+    prisma.permission.findMany(),
+    prisma.role.findMany(),
+  ]);
+  const permByCode = new Map(allPerms.map((p) => [p.code, p.id]));
+  const roleByCode = new Map(allRoles.map((r) => [r.code, r.id]));
+
+  const rpLinks: Array<{ roleId: string; permissionId: string }> = [];
   for (const roleDef of SYSTEM_ROLES) {
-    const role = await prisma.role.upsert({
-      where: { code: roleDef.code },
-      update: {
-        displayName: roleDef.displayName,
-        description: roleDef.description,
-        isSystem: roleDef.isSystem,
-        isWebOnly: roleDef.isWebOnly,
-      },
-      create: {
-        code: roleDef.code,
-        displayName: roleDef.displayName,
-        description: roleDef.description,
-        isSystem: roleDef.isSystem,
-        isWebOnly: roleDef.isWebOnly,
-      },
-    });
-
-    const perms = await prisma.permission.findMany({
-      where: { code: { in: [...roleDef.permissions] } },
-    });
-    for (const perm of perms) {
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId: perm.id } },
-        update: {},
-        create: { roleId: role.id, permissionId: perm.id },
-      });
+    const roleId = roleByCode.get(roleDef.code);
+    if (!roleId) continue;
+    for (const permCode of roleDef.permissions) {
+      const permissionId = permByCode.get(permCode);
+      if (permissionId) rpLinks.push({ roleId, permissionId });
     }
   }
+  await prisma.rolePermission.createMany({ data: rpLinks, skipDuplicates: true });
 
   if (!adminInput) {
     return { seededRoles: SYSTEM_ROLES.length, superAdminId: null };
   }
-
   if (adminInput.password.length < 12) {
     throw new Error('SEED_SUPER_ADMIN_PASSWORD must be at least 12 characters long');
   }
@@ -144,12 +184,7 @@ export async function seedRbacAndSuperAdmin(
       },
     },
     update: {},
-    create: {
-      userId: user.id,
-      roleId: superRole.id,
-      scopeType: 'CAMPUS',
-      scopeId: '',
-    },
+    create: { userId: user.id, roleId: superRole.id, scopeType: 'CAMPUS', scopeId: '' },
   });
 
   await prisma.authAuditLog.create({
