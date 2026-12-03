@@ -43,16 +43,37 @@ async function parseErrorEnvelope(
 ): Promise<{ readonly code: string; readonly message: string }> {
   try {
     const json = (await res.json()) as {
-      readonly error?: { readonly code?: string; readonly message?: string };
+      readonly error?: {
+        readonly code?: string;
+        readonly message?: string;
+        readonly details?: readonly { readonly message?: string }[];
+      };
       readonly message?: string;
     };
+    const firstDetail = json.error?.details?.[0]?.message;
     return {
       code: json.error?.code ?? 'API_ERROR',
-      message: json.error?.message ?? json.message ?? `Request failed (${res.status})`,
+      message:
+        firstDetail ?? json.error?.message ?? json.message ?? `Request failed (${res.status})`,
     };
   } catch {
     return { code: 'API_ERROR', message: `Request failed with status ${res.status}` };
   }
+}
+
+function formatNetworkFailureMessage(baseUrl: string, err: unknown): string {
+  if (err instanceof Error && err.name === 'AbortError') {
+    return 'Server timed out waiting for a response. Please try again.';
+  }
+  if (__DEV__) {
+    try {
+      const host = new URL(baseUrl).host;
+      return `Cannot reach backend at ${host}. Check Wi-Fi, firewall, and backend server.`;
+    } catch {
+      return 'Invalid EXPO_PUBLIC_API_BASE_URL format. Check mobile/.env.';
+    }
+  }
+  return 'Server not connected. Check backend availability and network connection.';
 }
 
 async function rawFetch(baseUrl: string, path: string, init: RequestInit): Promise<Response> {
@@ -62,10 +83,8 @@ async function rawFetch(baseUrl: string, path: string, init: RequestInit): Promi
 
   try {
     return await fetch(`${baseUrl}${path}`, { ...init, signal: controller.signal });
-  } catch {
-    throw new BackendNotConnectedError(
-      'Server not connected. Check backend availability and network connection.'
-    );
+  } catch (err) {
+    throw new BackendNotConnectedError(formatNetworkFailureMessage(baseUrl, err));
   } finally {
     clearTimeout(timeoutId);
     stopWatch();
@@ -124,7 +143,9 @@ function refreshSessionOnce(baseUrl: string): Promise<string | null> {
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) {
-    throw new BackendNotConnectedError();
+    throw new BackendNotConnectedError(
+      'API base URL is not configured (set EXPO_PUBLIC_API_BASE_URL in mobile/.env).'
+    );
   }
 
   const requireAuth = options.auth !== false;

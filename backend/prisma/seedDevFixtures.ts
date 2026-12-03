@@ -26,7 +26,7 @@ export async function upsertDemoAccount(
 ) {
   const user = await prisma.user.upsert({
     where: { email: opts.email },
-    update: { fullName: opts.fullName, isActive: true },
+    update: { fullName: opts.fullName, passwordHash: opts.passwordHash, isActive: true },
     create: { email: opts.email, fullName: opts.fullName, passwordHash: opts.passwordHash },
   });
   const role = await prisma.role.findUniqueOrThrow({ where: { code: opts.roleCode } });

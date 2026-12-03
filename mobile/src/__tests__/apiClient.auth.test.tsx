@@ -165,4 +165,43 @@ describe('Mobile B6a API client, SecureStore tokens & refresh rotation', () => {
     expect(useUiStore.getState().isServerWakingUp).toBe(false);
     jest.useRealTimers();
   });
+
+  it('surfaces distinct actionable errors for unconfigured URL, network error, 400 validation, and 401', async () => {
+    delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    await expect(defaultAuthRepository.login('stu@campus.edu', 'Pass1234')).rejects.toThrow(
+      /EXPO_PUBLIC_API_BASE_URL/
+    );
+
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'http://10.155.4.88:4000';
+    globalThis.fetch = jest.fn(async () => {
+      throw new TypeError('Network request failed');
+    }) as unknown as typeof fetch;
+    await expect(defaultAuthRepository.login('stu@campus.edu', 'Pass1234')).rejects.toThrow(
+      /10\.155\.4\.88:4000/
+    );
+
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(400, {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Request validation failed',
+            details: [{ field: 'email', message: 'Valid institutional email is required' }],
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(401, {
+          error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' },
+        })
+      ) as unknown as typeof fetch;
+
+    await expect(defaultAuthRepository.login('bad-id', 'Pass1234')).rejects.toThrow(
+      /Valid institutional email is required/
+    );
+    await expect(defaultAuthRepository.login('stu@campus.edu', 'WrongPass!')).rejects.toThrow(
+      /Invalid email or password/
+    );
+  });
 });
