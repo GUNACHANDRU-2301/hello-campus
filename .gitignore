@@ -1,0 +1,18 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+coverage/
+.expo/
+*.tsbuildinfo
+
+# Secrets & Environment Files (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Logs & OS Artifacts
+logs/
+*.log
+.DS_Store
+Thumbs.db
