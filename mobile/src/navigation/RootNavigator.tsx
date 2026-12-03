@@ -1,0 +1,97 @@
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  type Theme as NavTheme,
+} from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import React, { useMemo } from 'react';
+
+import { AdminWebPortalScreen } from '../screens/admin/AdminWebPortalScreen';
+import { AnnouncementsScreen } from '../screens/shared/AnnouncementsScreen';
+import { MaterialsScreen } from '../screens/shared/MaterialsScreen';
+import { ProfileSettingsScreen } from '../screens/shared/ProfileSettingsScreen';
+import { useSessionStore } from '../store/sessionStore';
+import { useTheme } from '../theme';
+import { AuthStack } from './AuthStack';
+import { FacultyTabs } from './FacultyTabs';
+import { StudentTabs } from './StudentTabs';
+import type { AppStackParamList } from './types';
+
+const AppStack = createNativeStackNavigator<AppStackParamList>();
+
+const DevDesignSystemScreen: React.ComponentType | null = __DEV__
+  ? // Guarded require inside __DEV__ ensures Metro excludes DesignSystemScreen from release bundles.
+    (
+      require('../screens/dev/DesignSystemScreen') as typeof import('../screens/dev/DesignSystemScreen')
+    ).DesignSystemScreen
+  : null;
+
+function RoleStack({ tabs }: { readonly tabs: React.ComponentType }) {
+  const { theme } = useTheme();
+  return (
+    <AppStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.colors.background },
+        headerTintColor: theme.colors.textPrimary,
+        headerShadowVisible: false,
+      }}
+    >
+      <AppStack.Screen name="MainTabs" component={tabs} options={{ headerShown: false }} />
+      <AppStack.Screen name="Materials" component={MaterialsScreen} />
+      <AppStack.Screen name="Announcements" component={AnnouncementsScreen} />
+      <AppStack.Screen
+        name="ProfileSettings"
+        component={ProfileSettingsScreen}
+        options={{ title: 'Profile & Settings' }}
+      />
+      {__DEV__ && DevDesignSystemScreen ? (
+        <AppStack.Screen
+          name="DesignSystem"
+          component={DevDesignSystemScreen}
+          options={{ title: 'Design System (Dev)' }}
+        />
+      ) : null}
+    </AppStack.Navigator>
+  );
+}
+
+/**
+ * Role-based navigation root gate (UX only; backend remains source of truth for permissions).
+ */
+export function RootNavigator() {
+  const { theme, isDark } = useTheme();
+  const session = useSessionStore((s) => s.session);
+
+  const navTheme = useMemo<NavTheme>(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: theme.colors.accent,
+        background: theme.colors.background,
+        card: theme.colors.surface,
+        text: theme.colors.textPrimary,
+        border: theme.colors.border,
+        notification: theme.colors.accent,
+      },
+    };
+  }, [isDark, theme]);
+
+  const role = session?.user.role;
+
+  return (
+    <NavigationContainer theme={navTheme}>
+      {!session ? (
+        <AuthStack />
+      ) : role === 'admin' ? (
+        <AdminWebPortalScreen />
+      ) : role === 'faculty' ? (
+        <RoleStack tabs={FacultyTabs} />
+      ) : (
+        <RoleStack tabs={StudentTabs} />
+      )}
+    </NavigationContainer>
+  );
+}

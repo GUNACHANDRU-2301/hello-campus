@@ -1,0 +1,117 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import { CAMPUS_RULES } from '../../../config/campusRules';
+import {
+  defaultStudentHomeRepositories,
+  type StudentHomeRepositories,
+} from '../../../repositories/campusRepositories';
+import type { TimetableSlotItem } from '../../../repositories/types';
+import { useSessionStore } from '../../../store/sessionStore';
+import { useUiStore } from '../../../store/uiStore';
+import { getGreetingForHour } from '../../shared/dateFormat';
+import type { StudentHomePayload } from './devFixtures';
+
+export { getGreetingForHour };
+
+export function pickNextClassSlot(slots: readonly TimetableSlotItem[]): TimetableSlotItem | null {
+  if (slots.length === 0) return null;
+  // Deterministic selection: first scheduled period when live clock matching is handled server-side,
+  // or slot 2 when slots are ordered chronologically.
+  return slots[0] ?? null;
+}
+
+export function useStudentHomeData(
+  repositories: StudentHomeRepositories = defaultStudentHomeRepositories
+) {
+  const session = useSessionStore((s) => s.session);
+  const isDevPreview = useSessionStore((s) => s.isDevPreview);
+  const devSampleEnabled = useUiStore((s) => s.devSampleDataEnabled);
+  const isSampleActive = __DEV__ && devSampleEnabled;
+
+  const query = useQuery<StudentHomePayload>({
+    queryKey: ['student', 'home', isSampleActive ? 'dev-sample' : 'live'],
+    queryFn: async () => {
+      if (__DEV__ && isSampleActive) {
+        // Guarded require inside __DEV__ lets Metro strip devFixtures from release bundles
+        // while remaining compatible with Jest's CommonJS runtime.
+        const { getDevStudentHomeSample } =
+          require('./devFixtures') as typeof import('./devFixtures');
+        const sample = getDevStudentHomeSample();
+        if (sample) return sample;
+      }
+
+      const [today, attendance, assignments, announcements] = await Promise.all([
+        repositories.timetable.getTodayDayOrder(),
+        repositories.attendance.getStudentOverview(),
+        repositories.assignments.listAssignments(),
+        repositories.announcements.listAnnouncements(),
+      ]);
+
+      const slots = await repositories.timetable.getSlotsForDayOrder(today.dayOrder);
+
+      return {
+        dayOrder: today.dayOrder,
+        dateIso: today.dateIso,
+        slots: slots.slice(0, CAMPUS_RULES.periodsPerDay),
+        attendance,
+        assignments,
+        announcements,
+      };
+    },
+  });
+
+  const greeting = useMemo(() => getGreetingForHour(new Date().getHours()), []);
+  const hasRealSession = Boolean(session && !isDevPreview && session.user.fullName?.trim());
+
+  const firstName = useMemo(() => {
+    if (!hasRealSession) return null;
+    const raw = session?.user.fullName.trim() ?? '';
+    return raw.split(/\s+/)[0] || null;
+  }, [hasRealSession, session?.user.fullName]);
+
+  const greetingHeadline = useMemo(() => {
+    if (firstName) return `Hi, ${firstName}`;
+    if (isSampleActive) return 'Hi, Student 1';
+    return greeting;
+  }, [firstName, greeting, isSampleActive]);
+
+  const greetingSubtitle = hasRealSession || isSampleActive ? greeting : 'Hello Campus';
+
+  const data = query.data;
+  const visibleSlots = useMemo(
+    () => (data?.slots ?? []).slice(0, CAMPUS_RULES.periodsPerDay),
+    [data?.slots]
+  );
+  const nextClass = useMemo(() => pickNextClassSlot(visibleSlots), [visibleSlots]);
+
+  const isEmpty = Boolean(
+    data &&
+    visibleSlots.length === 0 &&
+    data.assignments.length === 0 &&
+    data.announcements.length === 0 &&
+    data.attendance.totalConducted === 0
+  );
+
+  const errorMessage =
+    query.error instanceof Error && query.error.message
+      ? query.error.message
+      : 'Unable to reach campus services.';
+
+  return {
+    firstName,
+    greeting,
+    greetingHeadline,
+    greetingSubtitle,
+    isSampleActive,
+    isLoading: query.isLoading,
+    isRefetching: query.isRefetching && !query.isLoading,
+    isError: query.isError,
+    errorMessage,
+    isEmpty,
+    data,
+    visibleSlots,
+    nextClass,
+    refetch: query.refetch,
+  };
+}

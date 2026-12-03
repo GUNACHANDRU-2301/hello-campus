@@ -1,0 +1,112 @@
+import { CAMPUS_RULES } from '../../config/campusRules';
+import type {
+  AttendanceRepository,
+  AttendanceStatus,
+  FacultyAttendanceRosterRow,
+  FacultyRepository,
+} from '../../repositories/types';
+import type { FacultyAttendanceSessionOption } from './devFixtures';
+
+export interface LoadedFacultyAttendance {
+  readonly sessions: readonly FacultyAttendanceSessionOption[];
+  readonly activeSessionId: string;
+  readonly editableUntilIso: string;
+  readonly rows: readonly FacultyAttendanceRosterRow[];
+}
+
+/** Fetches live faculty session list (if available) and active session roster from repositories. */
+export async function fetchLiveFacultyAttendance(params: {
+  readonly attendanceRepository: AttendanceRepository;
+  readonly facultyRepository?: FacultyRepository;
+  readonly selectedSessionId: string | null;
+  readonly initialSessionId: string;
+}): Promise<LoadedFacultyAttendance> {
+  const { attendanceRepository, facultyRepository, selectedSessionId, initialSessionId } = params;
+  let sessions: readonly FacultyAttendanceSessionOption[] = [];
+  let targetSessionId = selectedSessionId ?? initialSessionId;
+
+  if (facultyRepository) {
+    const schedule = await facultyRepository.getTodaySchedule();
+    sessions = schedule.classes.slice(0, CAMPUS_RULES.periodsPerDay).map((slot) => ({
+      sessionId: slot.id,
+      courseCode: slot.courseCode,
+      courseTitle: slot.subject ?? slot.courseTitle,
+      periodLabel: `P${slot.periodNumber} · ${slot.startTime}–${slot.endTime}`,
+    }));
+    if (sessions.length === 0) {
+      return { sessions: [], activeSessionId: '', editableUntilIso: '', rows: [] };
+    }
+    targetSessionId = selectedSessionId ?? sessions[0]!.sessionId;
+  }
+
+  const roster = await attendanceRepository.getSessionRoster(targetSessionId);
+  if (sessions.length === 0) {
+    sessions = [
+      {
+        sessionId: roster.sessionId,
+        courseCode: 'SESSION',
+        courseTitle: 'Current Teaching Session',
+        periodLabel: `${CAMPUS_RULES.attendanceEditWindowHours}h edit window`,
+      },
+    ];
+  }
+
+  return {
+    sessions,
+    activeSessionId: roster.sessionId,
+    editableUntilIso: roster.editableUntilIso,
+    rows: roster.rows,
+  };
+}
+
+/** Builds the baseline status map from roster rows plus any post-submit committed overrides. */
+export function buildBaselineStatusMap(
+  rows: readonly FacultyAttendanceRosterRow[],
+  committed?: Record<string, AttendanceStatus>
+): Record<string, AttendanceStatus> {
+  const result: Record<string, AttendanceStatus> = {};
+  for (const row of rows) {
+    result[row.studentId] = committed?.[row.studentId] ?? row.status;
+  }
+  return result;
+}
+
+/** Merges baseline statuses with local unsaved overrides. */
+export function buildDraftStatusMap(
+  rows: readonly FacultyAttendanceRosterRow[],
+  baseline: Record<string, AttendanceStatus>,
+  overrides?: Record<string, AttendanceStatus>
+): Record<string, AttendanceStatus> {
+  const result: Record<string, AttendanceStatus> = {};
+  for (const row of rows) {
+    result[row.studentId] = overrides?.[row.studentId] ?? baseline[row.studentId] ?? row.status;
+  }
+  return result;
+}
+
+/** True when any student row differs from the committed/baseline status. */
+export function hasUnsavedAttendanceChanges(
+  rows: readonly FacultyAttendanceRosterRow[],
+  baseline: Record<string, AttendanceStatus>,
+  draft: Record<string, AttendanceStatus>
+): boolean {
+  return rows.some((row) => draft[row.studentId] !== baseline[row.studentId]);
+}
+
+/** Counts students across all four attendance statuses. */
+export function tallyAttendanceCounts(
+  rows: readonly FacultyAttendanceRosterRow[],
+  draft: Record<string, AttendanceStatus>
+): Record<AttendanceStatus, number> {
+  const tally: Record<AttendanceStatus, number> = {
+    present: 0,
+    absent: 0,
+    late: 0,
+    onDuty: 0,
+  };
+  for (const row of rows) {
+    const status = draft[row.studentId] ?? row.status;
+    tally[status] += 1;
+  }
+  return tally;
+}

@@ -1,0 +1,825 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Primitives (Light & Dark Themes) renders Text, Box, HStack, Spacer, Divider, Avatar, Badge, Chip, and Tag in dark mode 1`] = `
+<View
+  style={
+    [
+      {
+        "backgroundColor": "#1A1A18",
+        "borderColor": "#2E2E29",
+        "borderRadius": 24,
+        "borderWidth": 1,
+        "padding": 16,
+        "paddingBottom": undefined,
+        "paddingHorizontal": undefined,
+        "paddingLeft": undefined,
+        "paddingRight": undefined,
+        "paddingTop": undefined,
+        "paddingVertical": undefined,
+      },
+      {},
+      undefined,
+    ]
+  }
+>
+  <Text
+    maxFontSizeMultiplier={1.4}
+    style={
+      [
+        {
+          "fontFamily": "PlusJakartaSans_600SemiBold",
+          "fontSize": 22,
+          "fontWeight": "600",
+          "letterSpacing": -0.25,
+          "lineHeight": 28,
+        },
+        {
+          "color": "#F8F8F5",
+          "textAlign": undefined,
+        },
+        undefined,
+      ]
+    }
+  >
+    Campus Overview
+  </Text>
+  <View
+    style={
+      {
+        "height": 8,
+      }
+    }
+  />
+  <View
+    style={
+      [
+        {
+          "backgroundColor": "#2E2E29",
+          "height": 1,
+          "marginVertical": 0,
+          "width": "100%",
+        },
+        undefined,
+      ]
+    }
+  />
+  <View
+    style={
+      [
+        {
+          "alignItems": "center",
+          "flexDirection": "row",
+          "flexWrap": undefined,
+          "gap": 8,
+          "justifyContent": undefined,
+        },
+        undefined,
+      ]
+    }
+  >
+    <View
+      accessibilityLabel="Ananya Rao avatar"
+      accessibilityRole="image"
+      accessible={true}
+      style={
+        [
+          {
+            "alignItems": "center",
+            "justifyContent": "center",
+            "overflow": "hidden",
+          },
+          {
+            "backgroundColor": "#B8F500",
+            "borderColor": "#2E2E29",
+            "borderRadius": 999,
+            "borderWidth": 0,
+            "height": 40,
+            "width": 40,
+          },
+        ]
+      }
+      testID="avatar"
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_600SemiBold",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "letterSpacing": 0.1,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#171717",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        AR
+      </Text>
+    </View>
+    <View
+      style={
+        [
+          {
+            "alignItems": "center",
+            "justifyContent": "center",
+          },
+          {
+            "backgroundColor": "#B8F500",
+            "borderRadius": 999,
+            "height": 20,
+            "minWidth": 20,
+            "paddingHorizontal": 8,
+          },
+        ]
+      }
+      testID="badge"
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 0.2,
+              "lineHeight": 15,
+            },
+            {
+              "color": "#171717",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        99+
+      </Text>
+    </View>
+    <View
+      accessibilityLabel="Unread indicator"
+      style={
+        {
+          "backgroundColor": "#B8F500",
+          "borderColor": "#171717",
+          "borderRadius": 999,
+          "borderWidth": 1,
+          "height": 8,
+          "width": 8,
+        }
+      }
+      testID="badge-dot"
+    />
+    <View
+      style={
+        [
+          {
+            "alignItems": "center",
+            "alignSelf": "flex-start",
+            "borderWidth": 1,
+            "flexDirection": "row",
+          },
+          {
+            "backgroundColor": "#132D1E",
+            "borderColor": "#24593B",
+            "borderRadius": 999,
+            "gap": 4,
+            "paddingHorizontal": 12,
+            "paddingVertical": 4,
+          },
+        ]
+      }
+      testID="tag"
+    >
+      <RNSVGSvgView
+        accessibilityElementsHidden={true}
+        align="xMidYMid"
+        aria-hidden="true"
+        bbHeight={14}
+        bbWidth={14}
+        className="lucide lucide-circle-check lucide-check-circle-2"
+        fill="none"
+        focusable={false}
+        height={14}
+        importantForAccessibility="no"
+        meetOrSlice={0}
+        minX={0}
+        minY={0}
+        stroke="#6EE79E"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        style={
+          [
+            {
+              "backgroundColor": "transparent",
+              "borderWidth": 0,
+            },
+            {
+              "flex": 0,
+              "height": 14,
+              "width": 14,
+            },
+          ]
+        }
+        vbHeight={24}
+        vbWidth={24}
+        width={14}
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <RNSVGGroup
+          fill={null}
+          propList={
+            [
+              "fill",
+              "stroke",
+              "strokeWidth",
+              "strokeLinecap",
+              "strokeLinejoin",
+            ]
+          }
+          stroke={
+            {
+              "payload": 4285458334,
+              "type": 0,
+            }
+          }
+          strokeLinecap={1}
+          strokeLinejoin={1}
+          strokeWidth={2}
+        >
+          <RNSVGCircle
+            cx="12"
+            cy="12"
+            fill={null}
+            propList={
+              [
+                "fill",
+                "stroke",
+                "strokeWidth",
+                "strokeLinecap",
+                "strokeLinejoin",
+              ]
+            }
+            r="10"
+            stroke={
+              {
+                "payload": 4285458334,
+                "type": 0,
+              }
+            }
+            strokeLinecap={1}
+            strokeLinejoin={1}
+            strokeWidth={2}
+          />
+          <RNSVGPath
+            d="m16 9-5.5 5.5L8 12"
+            fill={null}
+            propList={
+              [
+                "fill",
+                "stroke",
+                "strokeWidth",
+                "strokeLinecap",
+                "strokeLinejoin",
+              ]
+            }
+            stroke={
+              {
+                "payload": 4285458334,
+                "type": 0,
+              }
+            }
+            strokeLinecap={1}
+            strokeLinejoin={1}
+            strokeWidth={2}
+          />
+        </RNSVGGroup>
+      </RNSVGSvgView>
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_600SemiBold",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "letterSpacing": 0.1,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#6EE79E",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        Present
+      </Text>
+    </View>
+    <View
+      accessibilityLabel="Today"
+      accessibilityRole="button"
+      accessibilityState={
+        {
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": false,
+          "expanded": undefined,
+          "selected": true,
+        }
+      }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      hitSlop={6}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "alignItems": "center",
+            "borderWidth": 1,
+            "flexDirection": "row",
+            "justifyContent": "center",
+            "minHeight": 36,
+          },
+          {
+            "transform": [
+              {
+                "scale": 1,
+              },
+            ],
+          },
+          {
+            "backgroundColor": "#B8F500",
+            "borderColor": "#171717",
+            "borderRadius": 999,
+            "gap": 8,
+            "opacity": 1,
+            "paddingHorizontal": 16,
+            "paddingVertical": 8,
+          },
+        ]
+      }
+      testID="chip"
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_600SemiBold",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "letterSpacing": 0.1,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#171717",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        Today
+      </Text>
+    </View>
+  </View>
+</View>
+`;
+
+exports[`Primitives (Light & Dark Themes) renders Text, Box, HStack, Spacer, Divider, Avatar, Badge, Chip, and Tag in light mode 1`] = `
+<View
+  style={
+    [
+      {
+        "backgroundColor": "#FFFFFF",
+        "borderColor": "#DDDCD4",
+        "borderRadius": 24,
+        "borderWidth": 1,
+        "padding": 16,
+        "paddingBottom": undefined,
+        "paddingHorizontal": undefined,
+        "paddingLeft": undefined,
+        "paddingRight": undefined,
+        "paddingTop": undefined,
+        "paddingVertical": undefined,
+      },
+      {},
+      undefined,
+    ]
+  }
+>
+  <Text
+    maxFontSizeMultiplier={1.4}
+    style={
+      [
+        {
+          "fontFamily": "PlusJakartaSans_600SemiBold",
+          "fontSize": 22,
+          "fontWeight": "600",
+          "letterSpacing": -0.25,
+          "lineHeight": 28,
+        },
+        {
+          "color": "#171717",
+          "textAlign": undefined,
+        },
+        undefined,
+      ]
+    }
+  >
+    Campus Overview
+  </Text>
+  <View
+    style={
+      {
+        "height": 8,
+      }
+    }
+  />
+  <View
+    style={
+      [
+        {
+          "backgroundColor": "#DDDCD4",
+          "height": 1,
+          "marginVertical": 0,
+          "width": "100%",
+        },
+        undefined,
+      ]
+    }
+  />
+  <View
+    style={
+      [
+        {
+          "alignItems": "center",
+          "flexDirection": "row",
+          "flexWrap": undefined,
+          "gap": 8,
+          "justifyContent": undefined,
+        },
+        undefined,
+      ]
+    }
+  >
+    <View
+      accessibilityLabel="Ananya Rao avatar"
+      accessibilityRole="image"
+      accessible={true}
+      style={
+        [
+          {
+            "alignItems": "center",
+            "justifyContent": "center",
+            "overflow": "hidden",
+          },
+          {
+            "backgroundColor": "#B8F500",
+            "borderColor": "#DDDCD4",
+            "borderRadius": 999,
+            "borderWidth": 0,
+            "height": 40,
+            "width": 40,
+          },
+        ]
+      }
+      testID="avatar"
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_600SemiBold",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "letterSpacing": 0.1,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#171717",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        AR
+      </Text>
+    </View>
+    <View
+      style={
+        [
+          {
+            "alignItems": "center",
+            "justifyContent": "center",
+          },
+          {
+            "backgroundColor": "#B8F500",
+            "borderRadius": 999,
+            "height": 20,
+            "minWidth": 20,
+            "paddingHorizontal": 8,
+          },
+        ]
+      }
+      testID="badge"
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_500Medium",
+              "fontSize": 11,
+              "fontWeight": "500",
+              "letterSpacing": 0.2,
+              "lineHeight": 15,
+            },
+            {
+              "color": "#171717",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        99+
+      </Text>
+    </View>
+    <View
+      accessibilityLabel="Unread indicator"
+      style={
+        {
+          "backgroundColor": "#B8F500",
+          "borderColor": "#171717",
+          "borderRadius": 999,
+          "borderWidth": 1,
+          "height": 8,
+          "width": 8,
+        }
+      }
+      testID="badge-dot"
+    />
+    <View
+      style={
+        [
+          {
+            "alignItems": "center",
+            "alignSelf": "flex-start",
+            "borderWidth": 1,
+            "flexDirection": "row",
+          },
+          {
+            "backgroundColor": "#E6F6EC",
+            "borderColor": "#A9DEC0",
+            "borderRadius": 999,
+            "gap": 4,
+            "paddingHorizontal": 12,
+            "paddingVertical": 4,
+          },
+        ]
+      }
+      testID="tag"
+    >
+      <RNSVGSvgView
+        accessibilityElementsHidden={true}
+        align="xMidYMid"
+        aria-hidden="true"
+        bbHeight={14}
+        bbWidth={14}
+        className="lucide lucide-circle-check lucide-check-circle-2"
+        fill="none"
+        focusable={false}
+        height={14}
+        importantForAccessibility="no"
+        meetOrSlice={0}
+        minX={0}
+        minY={0}
+        stroke="#135D33"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        style={
+          [
+            {
+              "backgroundColor": "transparent",
+              "borderWidth": 0,
+            },
+            {
+              "flex": 0,
+              "height": 14,
+              "width": 14,
+            },
+          ]
+        }
+        vbHeight={24}
+        vbWidth={24}
+        width={14}
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <RNSVGGroup
+          fill={null}
+          propList={
+            [
+              "fill",
+              "stroke",
+              "strokeWidth",
+              "strokeLinecap",
+              "strokeLinejoin",
+            ]
+          }
+          stroke={
+            {
+              "payload": 4279459123,
+              "type": 0,
+            }
+          }
+          strokeLinecap={1}
+          strokeLinejoin={1}
+          strokeWidth={2}
+        >
+          <RNSVGCircle
+            cx="12"
+            cy="12"
+            fill={null}
+            propList={
+              [
+                "fill",
+                "stroke",
+                "strokeWidth",
+                "strokeLinecap",
+                "strokeLinejoin",
+              ]
+            }
+            r="10"
+            stroke={
+              {
+                "payload": 4279459123,
+                "type": 0,
+              }
+            }
+            strokeLinecap={1}
+            strokeLinejoin={1}
+            strokeWidth={2}
+          />
+          <RNSVGPath
+            d="m16 9-5.5 5.5L8 12"
+            fill={null}
+            propList={
+              [
+                "fill",
+                "stroke",
+                "strokeWidth",
+                "strokeLinecap",
+                "strokeLinejoin",
+              ]
+            }
+            stroke={
+              {
+                "payload": 4279459123,
+                "type": 0,
+              }
+            }
+            strokeLinecap={1}
+            strokeLinejoin={1}
+            strokeWidth={2}
+          />
+        </RNSVGGroup>
+      </RNSVGSvgView>
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_600SemiBold",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "letterSpacing": 0.1,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#135D33",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        Present
+      </Text>
+    </View>
+    <View
+      accessibilityLabel="Today"
+      accessibilityRole="button"
+      accessibilityState={
+        {
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": false,
+          "expanded": undefined,
+          "selected": true,
+        }
+      }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
+        }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      hitSlop={6}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "alignItems": "center",
+            "borderWidth": 1,
+            "flexDirection": "row",
+            "justifyContent": "center",
+            "minHeight": 36,
+          },
+          {
+            "transform": [
+              {
+                "scale": 1,
+              },
+            ],
+          },
+          {
+            "backgroundColor": "#B8F500",
+            "borderColor": "#171717",
+            "borderRadius": 999,
+            "gap": 8,
+            "opacity": 1,
+            "paddingHorizontal": 16,
+            "paddingVertical": 8,
+          },
+        ]
+      }
+      testID="chip"
+    >
+      <Text
+        maxFontSizeMultiplier={1.4}
+        style={
+          [
+            {
+              "fontFamily": "PlusJakartaSans_600SemiBold",
+              "fontSize": 13,
+              "fontWeight": "600",
+              "letterSpacing": 0.1,
+              "lineHeight": 16,
+            },
+            {
+              "color": "#171717",
+              "textAlign": undefined,
+            },
+            undefined,
+          ]
+        }
+      >
+        Today
+      </Text>
+    </View>
+  </View>
+</View>
+`;

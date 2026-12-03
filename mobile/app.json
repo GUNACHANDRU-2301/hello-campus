@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Hello Campus",
+    "slug": "hello-campus",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F8F8F5",
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F8F8F5",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "dark": {
+            "backgroundColor": "#171717",
+            "image": "./assets/splash-icon-dark.png"
+          }
+        }
+      ],
+      "expo-image"
+    ],
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.hellocampus.mobile",
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#B8F500",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "notification": {
+      "icon": "./assets/notification-icon.png",
+      "color": "#B8F500"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

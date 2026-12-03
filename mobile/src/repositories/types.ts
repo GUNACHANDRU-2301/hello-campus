@@ -1,0 +1,132 @@
+/**
+ * Typed domain and repository contracts for Hello Campus mobile.
+ * Screens and hooks consume these interfaces; no fake API success responses are permitted.
+ */
+import type {
+  AnnouncementItemModel,
+  AssignmentAttachment,
+  AssignmentCommentItem,
+  AssignmentCommentVisibility,
+  AssignmentItem,
+  AttendanceStatus,
+  AuthSession,
+  ChangePasswordInput,
+  CreateAnnouncementInput,
+  CreateAssignmentInput,
+  DayOrderIndex,
+  FacultyAttendanceRosterRow,
+  FacultyPendingReviewItem,
+  FacultySubmissionItem,
+  MaterialItemModel,
+  NotificationItemModel,
+  NotificationPreferences,
+  ReadOnlyProfileDetails,
+  StudentAttendanceOverview,
+  TimetableSlotItem,
+} from './domainModels';
+
+export * from './domainModels';
+
+export interface FacultyRepository {
+  getTodaySchedule(): Promise<{
+    readonly dayOrder: DayOrderIndex;
+    readonly dateIso: string;
+    readonly classes: readonly TimetableSlotItem[];
+  }>;
+  getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]>;
+}
+
+export interface AuthRepository {
+  login(identifier: string, password: string): Promise<AuthSession>;
+  logout(): Promise<void>;
+  getCurrentSession(): Promise<AuthSession | null>;
+  supportsPasswordReset(): boolean;
+  changePassword?(input: ChangePasswordInput): Promise<void>;
+}
+
+export interface ProfileRepository {
+  getProfile(): Promise<ReadOnlyProfileDetails>;
+  getNotificationPreferences(): Promise<NotificationPreferences>;
+  updateNotificationPreferences(prefs: NotificationPreferences): Promise<NotificationPreferences>;
+}
+
+export interface TimetablePeriodConfig {
+  readonly periodNumber: number;
+  readonly startTime: string;
+  readonly endTime: string;
+}
+
+export interface TimetableBreakConfig {
+  readonly afterPeriod: number;
+  readonly label: string;
+  readonly durationLabel: string;
+  readonly startTime: string;
+  readonly endTime: string;
+}
+
+/** Per-class/department timetable structure supplied by the backend. */
+export interface TimetableConfig {
+  readonly dayOrderCycleLength: number;
+  readonly periods: readonly TimetablePeriodConfig[];
+  readonly breaks: readonly TimetableBreakConfig[];
+}
+
+export interface TimetableRepository {
+  getTodayDayOrder(): Promise<{ dayOrder: DayOrderIndex; dateIso: string }>;
+  getTimetableConfig?(): Promise<TimetableConfig>;
+  getSlotsForDayOrder(dayOrder: DayOrderIndex): Promise<readonly TimetableSlotItem[]>;
+}
+
+export interface AttendanceRepository {
+  getStudentOverview(): Promise<StudentAttendanceOverview>;
+  getSessionRoster(sessionId: string): Promise<{
+    readonly sessionId: string;
+    readonly editableUntilIso: string;
+    readonly rows: readonly FacultyAttendanceRosterRow[];
+  }>;
+  submitSessionAttendance(
+    sessionId: string,
+    records: readonly { studentId: string; status: AttendanceStatus }[]
+  ): Promise<void>;
+}
+
+export interface AssignmentRepository {
+  listAssignments(): Promise<readonly AssignmentItem[]>;
+  submitAssignment?(
+    assignmentId: string,
+    attachment: AssignmentAttachment
+  ): Promise<AssignmentItem>;
+  listComments?(assignmentId: string): Promise<readonly AssignmentCommentItem[]>;
+  postComment?(
+    assignmentId: string,
+    input: { readonly body: string; readonly visibility?: AssignmentCommentVisibility }
+  ): Promise<AssignmentCommentItem>;
+  createAssignment?(input: CreateAssignmentInput): Promise<AssignmentItem>;
+  listSubmissions?(assignmentId: string): Promise<readonly FacultySubmissionItem[]>;
+}
+
+export interface UploadMaterialInput {
+  readonly title: string;
+  readonly courseCode: string;
+  readonly file: AssignmentAttachment;
+}
+
+export interface MaterialOpenResult {
+  readonly openedUrl?: string;
+  readonly message?: string;
+}
+
+export interface MaterialRepository {
+  listMaterials(courseCode?: string): Promise<readonly MaterialItemModel[]>;
+  openMaterial?(material: MaterialItemModel): Promise<MaterialOpenResult | void>;
+  uploadMaterial?(input: UploadMaterialInput): Promise<MaterialItemModel>;
+}
+
+export interface AnnouncementRepository {
+  listAnnouncements(): Promise<readonly AnnouncementItemModel[]>;
+  markAsRead(announcementId: string): Promise<void>;
+  createAnnouncement?(input: CreateAnnouncementInput): Promise<AnnouncementItemModel>;
+  listNotifications?(): Promise<readonly NotificationItemModel[]>;
+  markNotificationAsRead?(notificationId: string): Promise<void>;
+  markAllNotificationsRead?(): Promise<void>;
+}
