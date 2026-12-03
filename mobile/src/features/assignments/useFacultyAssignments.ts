@@ -80,6 +80,9 @@ export function useFacultyAssignments({
           });
         }
         if (unique.size > 0) classOptions = Array.from(unique.values());
+      } else if (assignmentRepository.listCourseOptions) {
+        const liveOptions = await assignmentRepository.listCourseOptions();
+        if (liveOptions.length > 0) classOptions = liveOptions;
       }
       return { classOptions, assignments };
     },

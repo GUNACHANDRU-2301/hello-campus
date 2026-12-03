@@ -1,0 +1,95 @@
+import { ForbiddenError, NotFoundError } from '../../errors/AppError';
+import { assertDepartmentScope, isCampusAdmin } from '../../middleware/scopeHelpers';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { sanitizeFilename } from './fileSniffer';
+import type { FilesRepository, StoredFileAccessRecord } from './files.repository';
+import type { StorageProvider } from './storage.interface';
+
+export interface AuthorizedFileDownload {
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly stream: NodeJS.ReadableStream;
+}
+
+export interface FilesService {
+  openAuthorizedDownload(actor: AuthenticatedUser, fileId: string): Promise<AuthorizedFileDownload>;
+}
+
+/** Enforces strict student/faculty/HOD/admin authorization before streaming stored files. */
+export function createFilesService(repo: FilesRepository, storage: StorageProvider): FilesService {
+  async function assertClassSharedFileAccess(
+    actor: AuthenticatedUser,
+    resource: {
+      readonly classId: string;
+      readonly departmentId: string;
+      readonly facultyId: string;
+    }
+  ): Promise<void> {
+    if (isCampusAdmin(actor)) return;
+    if (actor.roles.includes('DEPARTMENT_ADMIN')) {
+      assertDepartmentScope(actor, resource.departmentId);
+      return;
+    }
+    if (actor.roles.includes('STUDENT')) {
+      const classId = await repo.findStudentClassId(actor.id);
+      if (classId === resource.classId) return;
+      throw new ForbiddenError('Students can only download files belonging to their own class');
+    }
+    if (actor.roles.includes('FACULTY')) {
+      const facultyId = await repo.findFacultyProfileId(actor.id);
+      if (facultyId === resource.facultyId) return;
+      throw new ForbiddenError('Faculty may only download their own subject files');
+    }
+    throw new ForbiddenError('Access denied for requested file');
+  }
+
+  async function assertSubmissionAccess(
+    actor: AuthenticatedUser,
+    sub: NonNullable<StoredFileAccessRecord['assignmentSubmission']>
+  ): Promise<void> {
+    if (isCampusAdmin(actor)) return;
+    if (actor.roles.includes('DEPARTMENT_ADMIN')) {
+      assertDepartmentScope(actor, sub.departmentId);
+      return;
+    }
+    if (actor.roles.includes('STUDENT')) {
+      if (sub.studentUserId === actor.id) return;
+      throw new ForbiddenError('Students cannot download another student submission');
+    }
+    if (actor.roles.includes('FACULTY')) {
+      const facultyId = await repo.findFacultyProfileId(actor.id);
+      if (facultyId === sub.facultyId) return;
+      throw new ForbiddenError('Faculty cannot download submissions from another faculty course');
+    }
+    throw new ForbiddenError('Access denied for requested submission file');
+  }
+
+  return {
+    async openAuthorizedDownload(actor, fileId) {
+      const file = await repo.findFileAccessContext(fileId);
+      if (!file) throw new NotFoundError('File not found');
+
+      if (file.assignmentSubmission) {
+        await assertSubmissionAccess(actor, file.assignmentSubmission);
+      } else if (file.learningMaterial) {
+        await assertClassSharedFileAccess(actor, file.learningMaterial);
+      } else if (file.assignmentBrief) {
+        await assertClassSharedFileAccess(actor, file.assignmentBrief);
+      } else if (!isCampusAdmin(actor) && file.uploadedByUserId !== actor.id) {
+        throw new ForbiddenError('Access denied for unlinked file');
+      }
+
+      if (!(await storage.exists(file.storageKey))) {
+        throw new NotFoundError('Stored file payload could not be located');
+      }
+
+      return {
+        fileName: sanitizeFilename(file.originalName),
+        mimeType: file.detectedMimeType,
+        sizeBytes: file.sizeBytes,
+        stream: storage.readStream(file.storageKey),
+      };
+    },
+  };
+}

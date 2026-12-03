@@ -113,10 +113,11 @@ export type AssignmentCommentVisibility = 'private' | 'classWide';
 export interface AssignmentCommentItem {
   readonly id: string;
   readonly assignmentId: string;
+  readonly threadStudentId?: string;
   readonly authorName: string;
   readonly authorRole: 'student' | 'faculty';
   readonly body: string;
-  /** Server-governed visibility (OPEN QUESTION: private 1:1 vs class-wide). */
+  /** Server-governed visibility (private 1:1 student-faculty thread in B4b). */
   readonly visibility?: AssignmentCommentVisibility;
   readonly createdAtIso: string;
 }
@@ -132,9 +133,11 @@ export interface CreateAssignmentInput {
 export interface FacultySubmissionItem {
   readonly submissionId: string;
   readonly assignmentId: string;
+  readonly studentId?: string;
   readonly studentName: string;
   readonly rollNumber: string;
   readonly submittedAtIso?: string;
+  readonly isLate?: boolean;
   readonly attachmentName?: string;
   readonly status: 'pending' | 'submitted' | 'graded' | 'overdue';
   readonly scoreLabel?: string;
@@ -148,6 +151,8 @@ export interface AssignmentItem {
   readonly description: string;
   readonly dueAtIso: string;
   readonly status: 'pending' | 'submitted' | 'graded' | 'overdue';
+  readonly isLate?: boolean;
+  readonly allowResubmission?: boolean;
   readonly scoreLabel?: string;
   readonly attachment?: AssignmentAttachment | null;
   readonly submittedAttachment?: AssignmentAttachment | null;
@@ -163,6 +168,7 @@ export interface MaterialItemModel {
   readonly sizeLabel: string;
   readonly uploadedAtIso: string;
   readonly downloadUrl: string;
+  readonly fileName?: string;
 }
 
 export type AnnouncementCategory = 'academic' | 'exam' | 'campus' | 'urgent';

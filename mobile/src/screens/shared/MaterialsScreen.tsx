@@ -15,6 +15,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { FacultyMaterialUploadForm } from '../../features/materials/FacultyMaterialUploadForm';
@@ -108,6 +109,8 @@ export function MaterialsScreen({
         {__DEV__ ? (
           <DevRoleSwitcher onOpenDesignSystem={() => nav.navigate('DesignSystem')} />
         ) : null}
+
+        <WakingUpBanner />
 
         <OfflineBanner
           visible={isOffline}

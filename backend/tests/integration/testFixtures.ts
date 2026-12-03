@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 import type { AppEnv } from '../../src/config/env';
@@ -18,6 +20,8 @@ export const TEST_ENV: AppEnv = {
   rateLimitWindowMs: 60_000,
   rateLimitMaxRequests: 200,
   authRateLimitMaxRequests: 20,
+  uploadDir: path.join(os.tmpdir(), 'hello-campus-test-uploads'),
+  maxUploadBytes: 10 * 1024 * 1024,
 };
 
 export async function buildSeededTestState() {

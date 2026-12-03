@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { PrismaClient } from '@prisma/client';
@@ -91,6 +92,8 @@ describe('PostgreSQL Prisma DB Integration Tests (B2)', () => {
       rateLimitWindowMs: 60_000,
       rateLimitMaxRequests: 200,
       authRateLimitMaxRequests: 50,
+      uploadDir: path.join(os.tmpdir(), 'hello-campus-auth-db-uploads'),
+      maxUploadBytes: 10 * 1024 * 1024,
     };
 
     const app = createApp({

@@ -22,7 +22,8 @@
         }
       ],
       "expo-image",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "ios": {
       "supportsTablet": false

@@ -12,8 +12,9 @@ coverage/
 !.env.example
 !.env.test.example
 
-# Logs & OS files
+# Logs, uploads & OS files
 logs/
+uploads/
 *.log
 .DS_Store
 Thumbs.db

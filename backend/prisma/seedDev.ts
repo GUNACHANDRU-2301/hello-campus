@@ -4,6 +4,7 @@ import { loadEnvFiles } from '../src/config/env';
 import { hashPassword } from '../src/lib/crypto';
 import { seedRbacAndSuperAdmin } from './seed';
 import { seedDevAttendanceSamples } from './seedDevAttendance';
+import { seedDevB4bContent } from './seedDevContent';
 import {
   DEV_SAMPLE_BREAKS,
   DEV_SAMPLE_PERIODS,
@@ -11,8 +12,12 @@ import {
   upsertDemoAccount,
 } from './seedDevFixtures';
 
-/** Populates generic non-sensitive sample dev fixtures (1 dept, 1 class, HOD/faculty/students, calendar, published timetable). */
-export async function seedDevSampleData(prisma: PrismaClient, rawPassword: string) {
+/** Populates generic non-sensitive sample dev fixtures (dept, class, accounts, calendar, timetable, attendance, B4b). */
+export async function seedDevSampleData(
+  prisma: PrismaClient,
+  rawPassword: string,
+  uploadDir?: string
+) {
   if (rawPassword.length < 10) {
     throw new Error('DEV_SEED_PASSWORD must be at least 10 characters long');
   }
@@ -183,6 +188,18 @@ export async function seedDevSampleData(prisma: PrismaClient, rawPassword: strin
       fac2UserId: fac2User.id,
       stu1ProfileId: stu1Profile.id,
       stu2ProfileId: stu2Profile.id,
+    });
+  }
+  if (stu1Profile) {
+    await seedDevB4bContent(prisma, {
+      classId: cls.id,
+      fac1Id: fac1.id,
+      fac1UserId: fac1User.id,
+      fac2Id: fac2.id,
+      fac2UserId: fac2User.id,
+      stu1ProfileId: stu1Profile.id,
+      stu1UserId: stu1.id,
+      uploadDir: uploadDir ?? process.env.UPLOAD_DIR,
     });
   }
   return { departmentId: dept.id, classId: cls.id };

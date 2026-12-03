@@ -92,19 +92,32 @@ export interface AttendanceRepository {
   ): Promise<void>;
 }
 
+export interface CourseSelectOption {
+  readonly label: string;
+  readonly value: string;
+}
+
 export interface AssignmentRepository {
   listAssignments(): Promise<readonly AssignmentItem[]>;
   submitAssignment?(
     assignmentId: string,
     attachment: AssignmentAttachment
   ): Promise<AssignmentItem>;
-  listComments?(assignmentId: string): Promise<readonly AssignmentCommentItem[]>;
+  listComments?(
+    assignmentId: string,
+    studentId?: string
+  ): Promise<readonly AssignmentCommentItem[]>;
   postComment?(
     assignmentId: string,
-    input: { readonly body: string; readonly visibility?: AssignmentCommentVisibility }
+    input: {
+      readonly body: string;
+      readonly studentId?: string;
+      readonly visibility?: AssignmentCommentVisibility;
+    }
   ): Promise<AssignmentCommentItem>;
   createAssignment?(input: CreateAssignmentInput): Promise<AssignmentItem>;
   listSubmissions?(assignmentId: string): Promise<readonly FacultySubmissionItem[]>;
+  listCourseOptions?(): Promise<readonly CourseSelectOption[]>;
 }
 
 export interface UploadMaterialInput {
@@ -122,6 +135,7 @@ export interface MaterialRepository {
   listMaterials(courseCode?: string): Promise<readonly MaterialItemModel[]>;
   openMaterial?(material: MaterialItemModel): Promise<MaterialOpenResult | void>;
   uploadMaterial?(input: UploadMaterialInput): Promise<MaterialItemModel>;
+  listCourseOptions?(): Promise<readonly CourseSelectOption[]>;
 }
 
 export interface AnnouncementRepository {

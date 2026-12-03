@@ -139,7 +139,7 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
     expect(facSched.classes[0]?.batchOrSection).toBe('CS-A');
   });
 
-  it('renders StudentHomeScreen with live Day Order, Timetable + Attendance even when remaining B4/B5 modules are unconnected', async () => {
+  it('renders StudentHomeScreen with live Day Order, Timetable, Attendance & Assignments while B5 remains unconnected', async () => {
     globalThis.fetch = jest.fn(async (input: string) => {
       if (input.endsWith('/api/v1/calendar/today')) {
         return jsonResponse(200, {
@@ -154,6 +154,9 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
           thresholdPercent: 75,
           subjects: [],
         });
+      }
+      if (input.endsWith('/api/v1/assignments')) {
+        return jsonResponse(200, { assignments: [] });
       }
       return jsonResponse(200, {
         mode: 'student',

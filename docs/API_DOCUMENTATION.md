@@ -120,3 +120,36 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 | `GET` | `/api/v1/attendance/slots/:slotId/roster?date=YYYY-MM-DD` | `attendance:mark` (own slot) or `attendance:correct` (HOD own dept / Admin) | Returns enrolled class students with saved status (defaulting unmarked rows to `'present'`), `isSubmitted`, `isEditable`, and `editableUntilIso`. |
 | `POST` | `/api/v1/attendance/slots/:slotId/submit` | `attendance:mark` (own slot within 24h) or `attendance:correct` (HOD own dept / Admin) | `{ date?, reason?, records: [{ studentId, status }] }` -> validates class enrollment & holiday calendar, saves session + records + audit atomically (`ATTENDANCE_MARKED`, `ATTENDANCE_UPDATED`, or `ATTENDANCE_HOD_CORRECTION`). |
 | `GET` | `/api/v1/attendance/classes/:classId/audit` | `attendance:correct` (HOD own dept / Admin) | Returns attendance mark/update/HOD correction audit logs for the class. |
+
+---
+
+## 8. Assignments, Single Submissions & Private 1:1 Threads (`/api/v1/assignments`)
+
+**Authorization & Policy Rules:**
+- **Faculty Creation & Ownership:** Faculty (`assignment:write`) may create assignments and inspect submissions/comments **only for classes & courses they teach on `PUBLISHED` timetables** (`403` for other faculty assignments or foreign courses).
+- **One Submission Per Student (`UNIQUE(assignment_id, student_id)`):** Students (`assignment:submit`) submit only to their own enrolled `classId`. Resubmission is governed per assignment by `allowResubmission` (`403` when `false`; replaces attachment & removes superseded disk blob when `true`). Late status (`isLate`) is computed against `dueAt` (`allowLateSubmission: false` rejects `403` past due).
+- **Private 1:1 Comment Threads:** `assignment_comments` always binds `thread_student_id` (`visibility: 'private'`). Students can read/post ONLY in their own thread (`403` if querying another `studentId`).
+
+| Method | Path | Permission / Scope | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/assignments` | `assignment:read` | Student -> enrolled class tasks with own submission status (`pending \| submitted \| graded \| overdue`). Faculty -> own authored assignments. |
+| `GET` | `/api/v1/assignments/pending-reviews` | `assignment:write` | Faculty -> ungraded student submissions across own assignments. |
+| `POST` | `/api/v1/assignments` | `assignment:write` | Multipart or JSON `{ title, description, dueAtIso, classOrCourseCode, allowResubmission?, allowLateSubmission?, file? }` -> creates assignment + optional brief `StoredFile` + `ASSIGNMENT_CREATED` audit row in `$transaction`. |
+| `POST` | `/api/v1/assignments/:assignmentId/submit` | `assignment:submit` | Multipart required `file` -> validates magic bytes & size, upserts single submission + `ASSIGNMENT_SUBMITTED` / `ASSIGNMENT_RESUBMITTED` audit row atomically. |
+| `GET` | `/api/v1/assignments/:assignmentId/submissions` | `assignment:write` (owner / HOD / Admin) | Returns enrolled class roster merged with submission statuses, `isLate`, and authorized download URLs. |
+| `GET` | `/api/v1/assignments/:assignmentId/comments?studentId=` | `assignment:read` | Student -> own private thread (`403` on foreign `studentId`). Faculty -> own assignment comments (optionally filtered by `studentId`). |
+| `POST` | `/api/v1/assignments/:assignmentId/comments` | `assignment:read` | Posts private 1:1 comment + `ASSIGNMENT_COMMENT_POSTED` audit row (`studentId` enforced for student caller). |
+
+---
+
+## 9. Learning Materials & Authorized File Storage (`/api/v1/materials`, `/api/v1/files`)
+
+**Storage & Security Rules:**
+- Uploaded payloads go through a `StorageProvider` abstraction (`localDiskStorage` under `UPLOAD_DIR`, gitignored) with **magic-byte content sniffing**, strict extension/header match checks (disguised binaries, scripts, HTML/SVG, and magic-byte mismatches rejected `400`), byte caps (`MAX_UPLOAD_BYTES`, oversized rejected `413`), and path-sanitized filenames.
+- **No public URLs:** All downloads require `Authorization: Bearer <token>` at `GET /api/v1/files/:fileId/download` with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`. Materials and brief files allow only students enrolled in that `classId`, owning faculty, own-dept HOD, or Campus Admin; submission files allow only the submitting student, owning faculty, own-dept HOD, or Campus Admin.
+
+| Method | Path | Permission / Scope | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/materials?courseCode=` | `material:read` | Student -> enrolled class materials (newest first). Faculty -> own uploaded materials. |
+| `POST` | `/api/v1/materials` | `material:write` | Multipart `{ title, courseCode, classId?, file }` -> validates faculty published teaching target + magic bytes -> saves `StoredFile`, `LearningMaterial`, and `MATERIAL_UPLOADED` audit atomically. |
+| `GET` | `/api/v1/files/:fileId/download` | `file:download` + resource scope | Streams authorized file blob privately (`401` unauthenticated, `403` unauthorized). |

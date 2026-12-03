@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import type { PrismaClient } from '@prisma/client';
@@ -8,6 +9,7 @@ import request from 'supertest';
 
 import { assertSafeTestDatabaseUrl } from '../../src/config/dbGuard';
 import type { AppEnv } from '../../src/config/env';
+import { disconnectPrisma } from '../../src/lib/prisma';
 
 export function loadSafeTestUrl(): string {
   const cwd = process.cwd();
@@ -35,6 +37,8 @@ export function buildB3TestEnv(testDbUrl: string): AppEnv {
     rateLimitWindowMs: 60_000,
     rateLimitMaxRequests: 300,
     authRateLimitMaxRequests: 50,
+    uploadDir: path.join(os.tmpdir(), 'hello-campus-db-test-uploads'),
+    maxUploadBytes: 10 * 1024 * 1024,
   };
 }
 
@@ -149,6 +153,15 @@ export async function cleanupB3Records(
         await prisma.attendanceSession
           .deleteMany({ where: { classId: { in: classIds } } })
           .catch(() => {});
+        await prisma.assignmentSubmission
+          .deleteMany({ where: { assignment: { classId: { in: classIds } } } })
+          .catch(() => {});
+        await prisma.assignment
+          .deleteMany({ where: { classId: { in: classIds } } })
+          .catch(() => {});
+        await prisma.learningMaterial
+          .deleteMany({ where: { classId: { in: classIds } } })
+          .catch(() => {});
       }
       await prisma.classSection
         .deleteMany({ where: { departmentId: { in: ids } } })
@@ -159,4 +172,5 @@ export async function cleanupB3Records(
   if (emails.length > 0) {
     await prisma.user.deleteMany({ where: { email: { in: [...emails] } } }).catch(() => {});
   }
+  await disconnectPrisma().catch(() => {});
 }

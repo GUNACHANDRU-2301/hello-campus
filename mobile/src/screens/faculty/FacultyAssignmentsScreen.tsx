@@ -15,6 +15,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { FacultyAssignmentsSkeleton } from '../../features/assignments/AssignmentSkeleton';
@@ -105,6 +106,8 @@ export function FacultyAssignmentsScreen({
         {__DEV__ ? (
           <DevRoleSwitcher onOpenDesignSystem={() => nav.navigate('DesignSystem')} />
         ) : null}
+
+        <WakingUpBanner />
 
         <OfflineBanner
           visible={isOffline}

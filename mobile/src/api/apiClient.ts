@@ -136,9 +136,15 @@ function refreshSessionOnce(baseUrl: string): Promise<string | null> {
   return inFlightRefresh;
 }
 
+export function refreshAccessTokenOnce(): Promise<string | null> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) return Promise.resolve(null);
+  return refreshSessionOnce(baseUrl);
+}
+
 /**
- * Typed HTTP JSON client with SecureStore bearer attachment, single-flight 401 refresh rotation,
- * session clearing on refresh failure, and Neon cold-start detection.
+ * Typed HTTP/multipart client with SecureStore bearer attachment, single-flight 401 refresh
+ * rotation, session clearing on refresh failure, and Neon cold-start detection.
  */
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const baseUrl = getApiBaseUrl();
@@ -149,7 +155,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   const requireAuth = options.auth !== false;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const headers: Record<string, string> = isFormData ? {} : { 'Content-Type': 'application/json' };
   if (requireAuth) {
     const token = await getAccessToken();
     if (token) {
@@ -157,10 +164,17 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     }
   }
 
+  const bodyInit =
+    options.body === undefined
+      ? undefined
+      : isFormData
+        ? (options.body as FormData)
+        : JSON.stringify(options.body);
+
   const res = await rawFetch(baseUrl, path, {
     method: options.method ?? 'GET',
     headers,
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(bodyInit !== undefined ? { body: bodyInit } : {}),
   });
 
   if (res.status === 401 && requireAuth && !options.isRetry) {

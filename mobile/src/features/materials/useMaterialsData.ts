@@ -87,6 +87,11 @@ export function useMaterialsData({
             });
           }
         }
+      } else if (repository.listCourseOptions) {
+        const liveOptions = await repository.listCourseOptions();
+        for (const opt of liveOptions) {
+          if (!uniqueCourses.has(opt.value)) uniqueCourses.set(opt.value, opt);
+        }
       }
 
       const courseOptions =

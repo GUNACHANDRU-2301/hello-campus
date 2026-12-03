@@ -43,5 +43,5 @@ describe('Phase B4a Neon PostgreSQL Attendance Dev Seed DB Tests', () => {
     expect(summaryRes.body.overallPercentage).toBe(75);
     expect(summaryRes.body.thresholdPercent).toBe(75);
     expect(summaryRes.body.subjects).toHaveLength(2);
-  }, 60_000);
+  }, 120_000);
 });

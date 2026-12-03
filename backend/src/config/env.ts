@@ -26,6 +26,13 @@ const envSchema = z
       .default(15 * 60 * 1000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(300),
     AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(15),
+    UPLOAD_DIR: z.string().trim().min(1).default('./uploads'),
+    MAX_UPLOAD_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(50 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
   })
   .superRefine((val, ctx) => {
     if (val.JWT_ACCESS_SECRET === val.JWT_REFRESH_SECRET) {
@@ -61,6 +68,8 @@ export interface AppEnv {
   readonly rateLimitWindowMs: number;
   readonly rateLimitMaxRequests: number;
   readonly authRateLimitMaxRequests: number;
+  readonly uploadDir: string;
+  readonly maxUploadBytes: number;
 }
 
 /** Parses and validates environment variables; throws descriptive Zod error on boot if invalid. */
@@ -91,6 +100,8 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
     rateLimitWindowMs: d.RATE_LIMIT_WINDOW_MS,
     rateLimitMaxRequests: d.RATE_LIMIT_MAX_REQUESTS,
     authRateLimitMaxRequests: d.AUTH_RATE_LIMIT_MAX_REQUESTS,
+    uploadDir: path.resolve(d.UPLOAD_DIR),
+    maxUploadBytes: d.MAX_UPLOAD_BYTES,
   };
 }
 

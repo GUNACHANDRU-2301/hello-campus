@@ -1,4 +1,4 @@
-# HELLO CAMPUS — Database Schema & ER Diagram (Phase B1–B4a)
+# HELLO CAMPUS — Database Schema & ER Diagram (Phase B1–B4b)
 
 Target engine: **PostgreSQL 16+ (Neon)** managed via **Prisma ORM** (`prisma/schema.prisma`, `DATABASE_URL` pooled + `DIRECT_URL` direct for migrations).
 
@@ -39,6 +39,20 @@ erDiagram
     students ||--o{ attendance_records : recorded_in
     attendance_sessions ||--o{ attendance_audit_logs : logs
     classes ||--o{ attendance_audit_logs : audits
+
+    users ||--o{ stored_files : uploads
+    classes ||--o{ assignments : assigns
+    faculty ||--o{ assignments : authors
+    stored_files ||--o| assignments : brief_attachment
+    assignments ||--o{ assignment_submissions : collects
+    students ||--o{ assignment_submissions : submits
+    stored_files ||--o| assignment_submissions : submission_blob
+    assignments ||--o{ assignment_comments : hosts_threads
+    students ||--o{ assignment_comments : thread_owner
+    classes ||--o{ learning_materials : receives
+    faculty ||--o{ learning_materials : publishes
+    stored_files ||--o| learning_materials : material_blob
+    classes ||--o{ academic_content_audit_logs : tracks_content
 ```
 
 ---
@@ -71,3 +85,11 @@ erDiagram
 - **`attendance_sessions`**: `id` (UUID PK), `timetable_slot_id` (FK -> `timetable_slots`), `class_id` (FK -> `classes`), `faculty_id` (FK -> `faculty`), `session_date` (`DATE`), `day_order`, `period_number`, `period_span`, `course_code`, `course_title`, `submitted_at`, `editable_until`. Enforces duplicate-session protection via `UNIQUE(timetable_slot_id, session_date)`.
 - **`attendance_records`**: `id` (UUID PK), `session_id` (FK -> `attendance_sessions`), `student_id` (FK -> `students`), `status` (`AttendanceStatus`: `PRESENT | ABSENT | LATE | ON_DUTY`), `marked_by_user_id` (FK -> `users`). Enforces `UNIQUE(session_id, student_id)`.
 - **`attendance_audit_logs`**: `id` (UUID PK), `session_id` (FK -> `attendance_sessions`), `class_id` (FK -> `classes`), `actor_user_id` (FK -> `users`), `action` (`ATTENDANCE_MARKED | ATTENDANCE_UPDATED | ATTENDANCE_HOD_CORRECTION`), `summary`, `metadata` (`JSONB`).
+
+### Phase B4b — Assignments, Submissions, Private Threads, Materials & File Storage
+- **`stored_files`**: `id` (UUID PK), `storage_provider` (`'local'`), `storage_key` (UUID key, unique), `original_name` (sanitized), `detected_mime_type` (magic-byte verified), `extension`, `size_bytes`, `sha256`, `uploaded_by_user_id`. No public URLs stored or exposed.
+- **`assignments`**: `id` (UUID PK), `class_id` (FK -> `classes`), `faculty_id` (FK -> `faculty`), `course_code`, `course_title`, `title`, `description`, `due_at`, `allow_resubmission`, `allow_late_submission`, `attachment_file_id` (nullable unique FK -> `stored_files`).
+- **`assignment_submissions`**: `id` (UUID PK), `assignment_id` (FK -> `assignments`), `student_id` (FK -> `students`), `attachment_file_id` (unique FK -> `stored_files`), `submitted_at`, `is_late`, `status` (`SUBMITTED | GRADED`), `score_label`, `feedback`. Enforces `UNIQUE(assignment_id, student_id)`.
+- **`assignment_comments`**: `id` (UUID PK), `assignment_id` (FK -> `assignments`), `thread_student_id` (FK -> `students`), `author_user_id` (FK -> `users`), `author_role`, `visibility` (`'private'`), `body`. Enforces isolated 1:1 student-faculty threads.
+- **`learning_materials`**: `id` (UUID PK), `class_id` (FK -> `classes`), `faculty_id` (FK -> `faculty`), `course_code`, `course_title`, `title`, `file_type`, `file_id` (unique FK -> `stored_files`).
+- **`academic_content_audit_logs`**: Tracks `ASSIGNMENT_CREATED`, `ASSIGNMENT_SUBMITTED`, `ASSIGNMENT_RESUBMITTED`, `ASSIGNMENT_COMMENT_POSTED`, and `MATERIAL_UPLOADED`.

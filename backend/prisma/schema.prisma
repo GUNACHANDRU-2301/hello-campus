@@ -29,6 +29,11 @@ enum AttendanceStatus {
   ON_DUTY
 }
 
+enum AssignmentSubmissionStatus {
+  SUBMITTED
+  GRADED
+}
+
 model User {
   id                 String               @id @default(uuid()) @db.Uuid
   email              String               @unique @db.VarChar(320)
@@ -52,6 +57,9 @@ model User {
   timetableAudits    TimetableAuditLog[]
   markedAttendance   AttendanceRecord[]
   attendanceAudits   AttendanceAuditLog[]
+  uploadedFiles      StoredFile[]
+  assignmentComments AssignmentComment[]
+  contentAudits      AcademicContentAuditLog[]
 
   @@map("users")
 }
@@ -174,6 +182,9 @@ model ClassSection {
   audits          TimetableAuditLog[]
   attendanceSessions AttendanceSession[]
   attendanceAudits   AttendanceAuditLog[]
+  assignments        Assignment[]
+  materials          LearningMaterial[]
+  contentAudits      AcademicContentAuditLog[]
 
   @@unique([departmentId, code])
   @@index([departmentId])
@@ -192,6 +203,8 @@ model StudentProfile {
   department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   classSection ClassSection @relation(fields: [classId], references: [id], onDelete: Restrict)
   attendanceRecords AttendanceRecord[]
+  assignmentSubmissions AssignmentSubmission[]
+  assignmentThreads     AssignmentComment[]
 
   @@index([departmentId])
   @@index([classId])
@@ -210,6 +223,8 @@ model FacultyProfile {
   departments FacultyDepartment[]
   slotLinks   TimetableSlotFaculty[]
   attendanceSessions AttendanceSession[]
+  assignments        Assignment[]
+  materials          LearningMaterial[]
 
   @@map("faculty")
 }
@@ -387,4 +402,124 @@ model AttendanceAuditLog {
   @@index([sessionId])
   @@index([classId])
   @@map("attendance_audit_logs")
+}
+
+model StoredFile {
+  id                   String                @id @default(uuid()) @db.Uuid
+  storageProvider      String                @default("local") @map("storage_provider") @db.VarChar(32)
+  storageKey           String                @unique @map("storage_key") @db.VarChar(180)
+  originalName         String                @map("original_name") @db.VarChar(180)
+  detectedMimeType     String                @map("detected_mime_type") @db.VarChar(128)
+  extension            String                @db.VarChar(16)
+  sizeBytes            Int                   @map("size_bytes")
+  sha256               String                @db.VarChar(64)
+  uploadedByUserId     String?               @map("uploaded_by_user_id") @db.Uuid
+  createdAt            DateTime              @default(now()) @map("created_at")
+  uploadedBy           User?                 @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  assignmentBrief      Assignment?           @relation("AssignmentBriefFile")
+  assignmentSubmission AssignmentSubmission? @relation("SubmissionAttachmentFile")
+  learningMaterial     LearningMaterial?     @relation("MaterialFile")
+
+  @@index([uploadedByUserId])
+  @@map("stored_files")
+}
+
+model Assignment {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  classId             String                 @map("class_id") @db.Uuid
+  facultyId           String                 @map("faculty_id") @db.Uuid
+  courseCode          String                 @map("course_code") @db.VarChar(32)
+  courseTitle         String                 @map("course_title") @db.VarChar(160)
+  title               String                 @db.VarChar(180)
+  description         String                 @db.Text
+  dueAt               DateTime               @map("due_at")
+  allowResubmission   Boolean                @default(true) @map("allow_resubmission")
+  allowLateSubmission Boolean                @default(true) @map("allow_late_submission")
+  attachmentFileId    String?                @unique @map("attachment_file_id") @db.Uuid
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  classSection        ClassSection           @relation(fields: [classId], references: [id], onDelete: Restrict)
+  faculty             FacultyProfile         @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  attachmentFile      StoredFile?            @relation("AssignmentBriefFile", fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  submissions         AssignmentSubmission[]
+  comments            AssignmentComment[]
+
+  @@index([classId, dueAt])
+  @@index([facultyId, createdAt])
+  @@map("assignments")
+}
+
+model AssignmentSubmission {
+  id               String                     @id @default(uuid()) @db.Uuid
+  assignmentId     String                     @map("assignment_id") @db.Uuid
+  studentId        String                     @map("student_id") @db.Uuid
+  attachmentFileId String                     @unique @map("attachment_file_id") @db.Uuid
+  submittedAt      DateTime                   @default(now()) @map("submitted_at")
+  isLate           Boolean                    @default(false) @map("is_late")
+  status           AssignmentSubmissionStatus @default(SUBMITTED)
+  scoreLabel       String?                    @map("score_label") @db.VarChar(32)
+  feedback         String?                    @db.VarChar(500)
+  updatedAt        DateTime                   @updatedAt @map("updated_at")
+  assignment       Assignment                 @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student          StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attachmentFile   StoredFile                 @relation("SubmissionAttachmentFile", fields: [attachmentFileId], references: [id], onDelete: Restrict)
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@map("assignment_submissions")
+}
+
+model AssignmentComment {
+  id              String         @id @default(uuid()) @db.Uuid
+  assignmentId    String         @map("assignment_id") @db.Uuid
+  threadStudentId String         @map("thread_student_id") @db.Uuid
+  authorUserId    String         @map("author_user_id") @db.Uuid
+  authorRole      String         @map("author_role") @db.VarChar(24)
+  visibility      String         @default("private") @db.VarChar(24)
+  body            String         @db.Text
+  createdAt       DateTime       @default(now()) @map("created_at")
+  assignment      Assignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  threadStudent   StudentProfile @relation(fields: [threadStudentId], references: [id], onDelete: Cascade)
+  author          User           @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, threadStudentId, createdAt])
+  @@map("assignment_comments")
+}
+
+model LearningMaterial {
+  id           String         @id @default(uuid()) @db.Uuid
+  classId      String         @map("class_id") @db.Uuid
+  facultyId    String         @map("faculty_id") @db.Uuid
+  courseCode   String         @map("course_code") @db.VarChar(32)
+  courseTitle  String         @map("course_title") @db.VarChar(160)
+  title        String         @db.VarChar(180)
+  fileType     String         @map("file_type") @db.VarChar(24)
+  fileId       String         @unique @map("file_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  classSection ClassSection   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  faculty      FacultyProfile @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  file         StoredFile     @relation("MaterialFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([classId, createdAt])
+  @@index([facultyId, createdAt])
+  @@map("learning_materials")
+}
+
+model AcademicContentAuditLog {
+  id          String       @id @default(uuid()) @db.Uuid
+  entityType  String       @map("entity_type") @db.VarChar(48)
+  entityId    String       @map("entity_id") @db.Uuid
+  classId     String       @map("class_id") @db.Uuid
+  actorUserId String?      @map("actor_user_id") @db.Uuid
+  action      String       @db.VarChar(64)
+  summary     String       @db.VarChar(255)
+  metadata    Json?
+  createdAt   DateTime     @default(now()) @map("created_at")
+  classSection ClassSection @relation(fields: [classId], references: [id], onDelete: Cascade)
+  actor       User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([classId, createdAt])
+  @@index([entityId])
+  @@map("academic_content_audit_logs")
 }

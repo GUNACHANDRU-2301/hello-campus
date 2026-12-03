@@ -1,5 +1,4 @@
 import { apiRequest } from '../api/apiClient';
-import { BackendNotConnectedError } from '../api/apiErrors';
 import { getTemporaryDefaultTimetableConfig } from '../features/timetable/slotHelpers';
 import type {
   DayOrderIndex,
@@ -214,8 +213,9 @@ export const realFacultyRepository: FacultyRepository = {
   },
 
   async getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]> {
-    throw new BackendNotConnectedError(
-      'Assignment pending reviews endpoint is not connected yet (Phase B4).'
+    const res = await apiRequest<{ readonly pendingReviews: readonly FacultyPendingReviewItem[] }>(
+      '/api/v1/assignments/pending-reviews'
     );
+    return res.pendingReviews;
   },
 };

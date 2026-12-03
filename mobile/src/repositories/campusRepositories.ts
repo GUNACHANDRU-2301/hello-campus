@@ -1,68 +1,30 @@
+import { realAssignmentRepository } from './assignmentApiRepository';
 import { realAttendanceRepository } from './attendanceApiRepository';
 import { BackendNotConnectedError } from './authRepository';
+import { realMaterialRepository } from './materialApiRepository';
 import { realFacultyRepository, realTimetableRepository } from './timetableApiRepository';
 import type {
   AnnouncementItemModel,
   AnnouncementRepository,
-  AssignmentAttachment,
-  AssignmentCommentItem,
-  AssignmentItem,
   AssignmentRepository,
   AttendanceRepository,
   CreateAnnouncementInput,
-  CreateAssignmentInput,
   FacultyRepository,
-  FacultySubmissionItem,
-  MaterialItemModel,
-  MaterialOpenResult,
   MaterialRepository,
   NotificationItemModel,
   NotificationPreferences,
   ProfileRepository,
   ReadOnlyProfileDetails,
   TimetableRepository,
-  UploadMaterialInput,
 } from './types';
 
 export const defaultTimetableRepository: TimetableRepository = realTimetableRepository;
 
 export const defaultAttendanceRepository: AttendanceRepository = realAttendanceRepository;
 
-export const defaultAssignmentRepository: AssignmentRepository = {
-  async listAssignments(): Promise<readonly AssignmentItem[]> {
-    throw new BackendNotConnectedError();
-  },
-  async submitAssignment(
-    _assignmentId: string,
-    _attachment: AssignmentAttachment
-  ): Promise<AssignmentItem> {
-    throw new BackendNotConnectedError();
-  },
-  async listComments(_assignmentId: string): Promise<readonly AssignmentCommentItem[]> {
-    throw new BackendNotConnectedError();
-  },
-  async postComment(): Promise<AssignmentCommentItem> {
-    throw new BackendNotConnectedError();
-  },
-  async createAssignment(_input: CreateAssignmentInput): Promise<AssignmentItem> {
-    throw new BackendNotConnectedError();
-  },
-  async listSubmissions(_assignmentId: string): Promise<readonly FacultySubmissionItem[]> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultAssignmentRepository: AssignmentRepository = realAssignmentRepository;
 
-export const defaultMaterialRepository: MaterialRepository = {
-  async listMaterials(_courseCode?: string): Promise<readonly MaterialItemModel[]> {
-    throw new BackendNotConnectedError();
-  },
-  async openMaterial(_material: MaterialItemModel): Promise<MaterialOpenResult | void> {
-    throw new BackendNotConnectedError();
-  },
-  async uploadMaterial(_input: UploadMaterialInput): Promise<MaterialItemModel> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultMaterialRepository: MaterialRepository = realMaterialRepository;
 
 export const defaultAnnouncementRepository: AnnouncementRepository = {
   async listAnnouncements(): Promise<readonly AnnouncementItemModel[]> {

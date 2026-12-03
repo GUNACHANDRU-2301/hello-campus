@@ -10,6 +10,13 @@ import { createAuthMiddleware } from './middleware/authMiddleware';
 import { createCorsMiddleware } from './middleware/corsConfig';
 import { createRateLimiters } from './middleware/rateLimiter';
 import { createRequestLoggerMiddleware } from './middleware/requestLogger';
+import { createAssignmentsController } from './modules/assignments/assignments.controller';
+import {
+  type AssignmentsRepository,
+  createAssignmentsRepository,
+} from './modules/assignments/assignments.repository';
+import { createAssignmentsRoutes } from './modules/assignments/assignments.routes';
+import { createAssignmentsService } from './modules/assignments/assignments.service';
 import { createAuthController } from './modules/auth/auth.controller';
 import { type AuthRepository, createAuthRepository } from './modules/auth/auth.repository';
 import { createAuthRoutes } from './modules/auth/auth.routes';
@@ -21,6 +28,19 @@ import {
 } from './modules/attendance/attendance.repository';
 import { createAttendanceRoutes } from './modules/attendance/attendance.routes';
 import { createAttendanceService } from './modules/attendance/attendance.service';
+import { createFilesController } from './modules/files/files.controller';
+import { createFilesRepository, type FilesRepository } from './modules/files/files.repository';
+import { createFilesRoutes } from './modules/files/files.routes';
+import { createFilesService } from './modules/files/files.service';
+import { createLocalDiskStorage } from './modules/files/localDiskStorage';
+import type { StorageProvider } from './modules/files/storage.interface';
+import { createMaterialsController } from './modules/materials/materials.controller';
+import {
+  createMaterialsRepository,
+  type MaterialsRepository,
+} from './modules/materials/materials.repository';
+import { createMaterialsRoutes } from './modules/materials/materials.routes';
+import { createMaterialsService } from './modules/materials/materials.service';
 import { createCalendarController } from './modules/calendar/calendar.controller';
 import {
   createCalendarRepository,
@@ -74,9 +94,13 @@ export interface AppDependencies {
   readonly calendarRepo?: CalendarRepository;
   readonly timetablesRepo?: TimetablesRepository;
   readonly attendanceRepo?: AttendanceRepository;
+  readonly filesRepo?: FilesRepository;
+  readonly assignmentsRepo?: AssignmentsRepository;
+  readonly materialsRepo?: MaterialsRepository;
+  readonly storageProvider?: StorageProvider;
 }
 
-/** Assembles configured Express application with B1 infrastructure and B2/B3/B4a domain routes. */
+/** Assembles configured Express application with B1-B4b domain routes and auth guards. */
 export function createApp(deps: AppDependencies): Express {
   const { env } = deps;
   const logger = deps.logger ?? createLogger(env);
@@ -89,9 +113,13 @@ export function createApp(deps: AppDependencies): Express {
     deps.usersRepo &&
     deps.calendarRepo &&
     deps.timetablesRepo &&
-    deps.attendanceRepo
+    deps.attendanceRepo &&
+    deps.filesRepo &&
+    deps.assignmentsRepo &&
+    deps.materialsRepo
   );
   const prisma = allMocked ? null : getPrismaClient(env.databaseUrl);
+  const storage = deps.storageProvider ?? createLocalDiskStorage(env.uploadDir);
 
   const healthRepo = deps.healthRepo ?? createHealthRepository(prisma!);
   const authRepo = deps.authRepo ?? createAuthRepository(prisma!);
@@ -102,6 +130,9 @@ export function createApp(deps: AppDependencies): Express {
   const calendarRepo = deps.calendarRepo ?? createCalendarRepository(prisma!);
   const timetablesRepo = deps.timetablesRepo ?? createTimetablesRepository(prisma!);
   const attendanceRepo = deps.attendanceRepo ?? createAttendanceRepository(prisma!);
+  const filesRepo = deps.filesRepo ?? createFilesRepository(prisma!);
+  const assignmentsRepo = deps.assignmentsRepo ?? createAssignmentsRepository(prisma!);
+  const materialsRepo = deps.materialsRepo ?? createMaterialsRepository(prisma!);
 
   const app = express();
   app.set('trust proxy', 1);
@@ -162,6 +193,28 @@ export function createApp(deps: AppDependencies): Express {
     createAttendanceRoutes(createAttendanceController(createAttendanceService(attendanceRepo)), {
       requireAuth,
     })
+  );
+  app.use(
+    '/api/v1/files',
+    createFilesRoutes(createFilesController(createFilesService(filesRepo, storage)), {
+      requireAuth,
+    })
+  );
+  app.use(
+    '/api/v1/assignments',
+    createAssignmentsRoutes(
+      createAssignmentsController(
+        createAssignmentsService(assignmentsRepo, storage, env.maxUploadBytes)
+      ),
+      { requireAuth, maxUploadBytes: env.maxUploadBytes }
+    )
+  );
+  app.use(
+    '/api/v1/materials',
+    createMaterialsRoutes(
+      createMaterialsController(createMaterialsService(materialsRepo, storage, env.maxUploadBytes)),
+      { requireAuth, maxUploadBytes: env.maxUploadBytes }
+    )
   );
 
   app.use(notFoundMiddleware);
