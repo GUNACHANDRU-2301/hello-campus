@@ -13,9 +13,9 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
-import { CAMPUS_RULES } from '../../config/campusRules';
 import { StudentAttendanceSkeleton } from '../../features/attendance/AttendanceSkeleton';
 import { StudentAttendanceContent } from '../../features/attendance/StudentAttendanceContent';
 import { useStudentAttendance } from '../../features/attendance/useStudentAttendance';
@@ -94,14 +94,15 @@ export function StudentAttendanceScreen({
         <VStack gap={4}>
           <Text variant="h1">Attendance</Text>
           <Text variant="bodySmall" tone="secondary">
-            Overall standing and subject breakdown (minimum{' '}
-            {CAMPUS_RULES.lowAttendanceThresholdPercent}% required)
+            Overall standing and subject breakdown (minimum {threshold}% required)
           </Text>
         </VStack>
 
         {__DEV__ ? (
           <DevRoleSwitcher onOpenDesignSystem={() => nav.navigate('DesignSystem')} />
         ) : null}
+
+        <WakingUpBanner />
 
         <OfflineBanner
           visible={isOffline}

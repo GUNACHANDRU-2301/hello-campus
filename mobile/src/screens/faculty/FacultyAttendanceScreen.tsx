@@ -13,6 +13,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { CAMPUS_RULES } from '../../config/campusRules';
@@ -143,6 +144,8 @@ export function FacultyAttendanceScreen({
         {__DEV__ ? (
           <DevRoleSwitcher onOpenDesignSystem={() => nav.navigate('DesignSystem')} />
         ) : null}
+
+        <WakingUpBanner />
 
         <OfflineBanner
           visible={isOffline}

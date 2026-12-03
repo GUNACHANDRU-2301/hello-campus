@@ -42,9 +42,8 @@ export function StudentHomeContent({
 }: StudentHomeContentProps) {
   const { theme } = useTheme();
   const { colors, radii, spacing } = theme;
-  const lowSubjects = data.attendance.subjects.filter(
-    (s) => s.percentage < CAMPUS_RULES.lowAttendanceThresholdPercent
-  );
+  const threshold = data.attendance.thresholdPercent ?? CAMPUS_RULES.lowAttendanceThresholdPercent;
+  const lowSubjects = (data.attendance.subjects ?? []).filter((s) => s.percentage < threshold);
 
   return (
     <VStack gap={20} testID="student-home-content">
@@ -74,13 +73,13 @@ export function StudentHomeContent({
                 percentage={data.attendance.overallPercentage}
                 attended={data.attendance.totalAttended}
                 total={data.attendance.totalConducted}
-                thresholdPercent={CAMPUS_RULES.lowAttendanceThresholdPercent}
+                thresholdPercent={threshold}
               />
               <VStack gap={8} style={styles.flex}>
                 <Text variant="title">Overall Standing</Text>
                 <Text variant="bodySmall" tone="secondary">
                   {data.attendance.totalAttended} of {data.attendance.totalConducted} classes
-                  attended. Target is {CAMPUS_RULES.lowAttendanceThresholdPercent}%.
+                  attended. Target is {threshold}%.
                 </Text>
                 {lowSubjects.length > 0 ? (
                   <View
@@ -91,8 +90,7 @@ export function StudentHomeContent({
                     }}
                   >
                     <Text variant="caption" tone="danger">
-                      {lowSubjects.length} course(s) below{' '}
-                      {CAMPUS_RULES.lowAttendanceThresholdPercent}%
+                      {lowSubjects.length} course(s) below {threshold}%
                     </Text>
                   </View>
                 ) : null}

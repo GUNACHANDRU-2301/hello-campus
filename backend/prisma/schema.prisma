@@ -22,6 +22,13 @@ enum TimetableSlotType {
   FREE
 }
 
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  ON_DUTY
+}
+
 model User {
   id                 String               @id @default(uuid()) @db.Uuid
   email              String               @unique @db.VarChar(320)
@@ -43,6 +50,8 @@ model User {
   createdTimetables  Timetable[]          @relation("TimetableCreatedBy")
   publishedTimetables Timetable[]         @relation("TimetablePublishedBy")
   timetableAudits    TimetableAuditLog[]
+  markedAttendance   AttendanceRecord[]
+  attendanceAudits   AttendanceAuditLog[]
 
   @@map("users")
 }
@@ -163,6 +172,8 @@ model ClassSection {
   timetableConfig TimetableConfig?
   timetables      Timetable[]
   audits          TimetableAuditLog[]
+  attendanceSessions AttendanceSession[]
+  attendanceAudits   AttendanceAuditLog[]
 
   @@unique([departmentId, code])
   @@index([departmentId])
@@ -180,6 +191,7 @@ model StudentProfile {
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   department   Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   classSection ClassSection @relation(fields: [classId], references: [id], onDelete: Restrict)
+  attendanceRecords AttendanceRecord[]
 
   @@index([departmentId])
   @@index([classId])
@@ -197,6 +209,7 @@ model FacultyProfile {
   user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   departments FacultyDepartment[]
   slotLinks   TimetableSlotFaculty[]
+  attendanceSessions AttendanceSession[]
 
   @@map("faculty")
 }
@@ -280,6 +293,7 @@ model TimetableSlot {
   batchOrSection String?                @map("batch_or_section") @db.VarChar(32)
   timetable      Timetable              @relation(fields: [timetableId], references: [id], onDelete: Cascade)
   facultyLinks   TimetableSlotFaculty[]
+  attendanceSessions AttendanceSession[]
 
   @@index([timetableId, dayOrder])
   @@map("timetable_slots")
@@ -312,4 +326,65 @@ model TimetableAuditLog {
   @@index([classId])
   @@index([timetableId])
   @@map("timetable_audit_logs")
+}
+
+model AttendanceSession {
+  id              String               @id @default(uuid()) @db.Uuid
+  timetableSlotId String               @map("timetable_slot_id") @db.Uuid
+  classId         String               @map("class_id") @db.Uuid
+  facultyId       String               @map("faculty_id") @db.Uuid
+  sessionDate     DateTime             @map("session_date") @db.Date
+  dayOrder        Int                  @map("day_order")
+  periodNumber    Int                  @map("period_number")
+  periodSpan      Int                  @default(1) @map("period_span")
+  courseCode      String               @map("course_code") @db.VarChar(32)
+  courseTitle     String               @map("course_title") @db.VarChar(160)
+  editableUntil   DateTime             @map("editable_until")
+  submittedAt     DateTime             @default(now()) @map("submitted_at")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+  timetableSlot   TimetableSlot        @relation(fields: [timetableSlotId], references: [id], onDelete: Restrict)
+  classSection    ClassSection         @relation(fields: [classId], references: [id], onDelete: Restrict)
+  faculty         FacultyProfile       @relation(fields: [facultyId], references: [id], onDelete: Restrict)
+  records         AttendanceRecord[]
+  audits          AttendanceAuditLog[]
+
+  @@unique([timetableSlotId, sessionDate])
+  @@index([classId, sessionDate])
+  @@index([facultyId, sessionDate])
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id             String            @id @default(uuid()) @db.Uuid
+  sessionId      String            @map("session_id") @db.Uuid
+  studentId      String            @map("student_id") @db.Uuid
+  status         AttendanceStatus
+  markedByUserId String?           @map("marked_by_user_id") @db.Uuid
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  session        AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student        StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy       User?             @relation(fields: [markedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+  @@map("attendance_records")
+}
+
+model AttendanceAuditLog {
+  id          String            @id @default(uuid()) @db.Uuid
+  sessionId   String            @map("session_id") @db.Uuid
+  classId     String            @map("class_id") @db.Uuid
+  actorUserId String?           @map("actor_user_id") @db.Uuid
+  action      String            @db.VarChar(64)
+  summary     String            @db.VarChar(255)
+  metadata    Json?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  session     AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  classSection ClassSection     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  actor       User?             @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([classId])
+  @@map("attendance_audit_logs")
 }

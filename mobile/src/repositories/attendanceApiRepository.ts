@@ -1,0 +1,87 @@
+import { apiRequest } from '../api/apiClient';
+import type {
+  AttendanceRepository,
+  AttendanceStatus,
+  FacultyAttendanceRosterRow,
+  FacultyTodayAttendanceSession,
+  StudentAttendanceOverview,
+} from './types';
+
+interface BackendTodaySessionsResponse {
+  readonly date: string;
+  readonly dayOrder: number | null;
+  readonly sessions: readonly {
+    readonly slotId: string;
+    readonly date: string;
+    readonly courseCode: string;
+    readonly courseTitle: string;
+    readonly periodLabel: string;
+    readonly isSubmitted: boolean;
+    readonly isEditable: boolean;
+    readonly editableUntilIso: string;
+  }[];
+}
+
+interface BackendSlotRosterResponse {
+  readonly editableUntilIso: string;
+  readonly rows: readonly FacultyAttendanceRosterRow[];
+}
+
+function parseSessionKey(sessionKey: string): {
+  readonly slotId: string;
+  readonly date?: string;
+} {
+  const idx = sessionKey.indexOf('::');
+  if (idx === -1) return { slotId: sessionKey };
+  return {
+    slotId: sessionKey.slice(0, idx),
+    date: sessionKey.slice(idx + 2),
+  };
+}
+
+/** Live Attendance repository backed by Phase B4a endpoints. */
+export const realAttendanceRepository: AttendanceRepository = {
+  getStudentOverview(): Promise<StudentAttendanceOverview> {
+    return apiRequest<StudentAttendanceOverview>('/api/v1/attendance/me/summary');
+  },
+
+  async getTodaySessions(): Promise<readonly FacultyTodayAttendanceSession[]> {
+    const res = await apiRequest<BackendTodaySessionsResponse>('/api/v1/attendance/today-sessions');
+    return res.sessions.map((item) => ({
+      sessionId: `${item.slotId}::${item.date}`,
+      courseCode: item.courseCode,
+      courseTitle: item.courseTitle,
+      periodLabel: item.periodLabel,
+      isSubmitted: item.isSubmitted,
+      isEditable: item.isEditable,
+      editableUntilIso: item.editableUntilIso,
+    }));
+  },
+
+  async getSessionRoster(sessionId: string) {
+    const { slotId, date } = parseSessionKey(sessionId);
+    const query = date ? `?date=${encodeURIComponent(date)}` : '';
+    const res = await apiRequest<BackendSlotRosterResponse>(
+      `/api/v1/attendance/slots/${encodeURIComponent(slotId)}/roster${query}`
+    );
+    return {
+      sessionId,
+      editableUntilIso: res.editableUntilIso,
+      rows: res.rows,
+    };
+  },
+
+  async submitSessionAttendance(
+    sessionId: string,
+    records: readonly { studentId: string; status: AttendanceStatus }[]
+  ): Promise<void> {
+    const { slotId, date } = parseSessionKey(sessionId);
+    await apiRequest(`/api/v1/attendance/slots/${encodeURIComponent(slotId)}/submit`, {
+      method: 'POST',
+      body: {
+        ...(date ? { date } : {}),
+        records,
+      },
+    });
+  },
+};

@@ -1,0 +1,239 @@
+import { ATTENDANCE_RULES } from '../../config/attendanceRules';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../errors/AppError';
+import { hasAnyPermission } from '../../middleware/rbacMiddleware';
+import { assertDepartmentScope } from '../../middleware/scopeHelpers';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import {
+  assertValidClassAttendanceRecords,
+  computeEditWindowDeadline,
+  computeStudentAttendanceSummary,
+  resolveAttendanceSubmitAction,
+  resolveSessionDateString,
+  toDbAttendanceStatus,
+  toUtcDate,
+} from './attendance.helpers';
+import { buildAttendanceRosterDto, buildTodaySessionsList } from './attendance.mappers';
+import type { AttendanceRepository } from './attendance.repository';
+import type { SubmitAttendanceInput } from './attendance.schema';
+import type {
+  AttendanceAuditLogDto,
+  AttendanceRosterDto,
+  FacultyTodaySessionDto,
+  SlotWithContextRecord,
+  StudentAttendanceSummaryDto,
+  SubmitAttendanceResultDto,
+} from './attendance.types';
+
+export interface AttendanceService {
+  getMyStudentSummary(actor: AuthenticatedUser): Promise<StudentAttendanceSummaryDto>;
+  getTodaySessions(
+    actor: AuthenticatedUser,
+    dateStr?: string
+  ): Promise<{
+    readonly date: string;
+    readonly dayOrder: number | null;
+    readonly sessions: readonly FacultyTodaySessionDto[];
+  }>;
+  getSlotRoster(
+    actor: AuthenticatedUser,
+    slotId: string,
+    dateStr?: string
+  ): Promise<AttendanceRosterDto>;
+  submitSlotAttendance(
+    actor: AuthenticatedUser,
+    slotId: string,
+    input: SubmitAttendanceInput
+  ): Promise<SubmitAttendanceResultDto>;
+  listClassAudits(
+    actor: AuthenticatedUser,
+    classId: string
+  ): Promise<readonly AttendanceAuditLogDto[]>;
+}
+
+/** Coordinates student summaries, faculty slot roll-call, 24h edit lock, and HOD overrides. */
+export function createAttendanceService(repo: AttendanceRepository): AttendanceService {
+  async function assertPublishedTeachingSlot(slotId: string): Promise<SlotWithContextRecord> {
+    const slot = await repo.findSlotWithContext(slotId);
+    if (!slot) throw new NotFoundError('Timetable slot not found');
+    if (slot.timetableStatus !== 'PUBLISHED') {
+      throw new ForbiddenError('Attendance can only be marked on published timetables');
+    }
+    if (slot.slotType === 'FREE') {
+      throw new ValidationError('Attendance cannot be marked for a FREE period');
+    }
+    return slot;
+  }
+
+  async function resolveSlotActorAccess(actor: AuthenticatedUser, slot: SlotWithContextRecord) {
+    const canCorrect = hasAnyPermission(actor.permissions, ['attendance:correct']);
+    const faculty = await repo.findFacultyProfileByUserId(actor.id);
+    const isAssignedFaculty = Boolean(faculty && slot.facultyIds.includes(faculty.id));
+
+    if (isAssignedFaculty && faculty) {
+      return { isAssignedFaculty: true, facultyId: faculty.id, canCorrect };
+    }
+    if (canCorrect) {
+      assertDepartmentScope(actor, slot.departmentId);
+      const fallbackFacultyId = slot.facultyIds[0];
+      if (!fallbackFacultyId) {
+        throw new ValidationError('Timetable slot has no assigned faculty profile');
+      }
+      return { isAssignedFaculty: false, facultyId: fallbackFacultyId, canCorrect: true };
+    }
+    throw new ForbiddenError('Faculty may only mark attendance for their own timetable slots');
+  }
+
+  return {
+    async getMyStudentSummary(actor) {
+      const student = await repo.findStudentProfileByUserId(actor.id);
+      if (!student) throw new NotFoundError('Student enrollment not found');
+      const records = await repo.listStudentAttendanceRecords(student.id);
+      return computeStudentAttendanceSummary(
+        records,
+        ATTENDANCE_RULES.lowAttendanceThresholdPercent
+      );
+    },
+
+    async getTodaySessions(actor, rawDate) {
+      const dateStr = resolveSessionDateString(rawDate);
+      const sessionDate = toUtcDate(dateStr);
+      const faculty = await repo.findFacultyProfileByUserId(actor.id);
+      if (!faculty) {
+        return { date: dateStr, dayOrder: null, sessions: [] };
+      }
+
+      const slots = await repo.listFacultyPublishedSlots(faculty.id);
+      const uniqueDepts = [...new Set(slots.map((s) => s.departmentId))];
+      const deptCalendar = new Map<
+        string,
+        { readonly dayOrder: number | null; readonly isHoliday: boolean } | null
+      >();
+
+      for (const deptId of uniqueDepts) {
+        deptCalendar.set(deptId, await repo.resolveCalendarDayForDate(sessionDate, deptId));
+      }
+
+      const matchingSlots = slots.filter((slot) => {
+        const cal = deptCalendar.get(slot.departmentId);
+        return cal && !cal.isHoliday && cal.dayOrder === slot.dayOrder;
+      });
+
+      const existingSessions = await repo.listSessionsForSlotsOnDate(
+        matchingSlots.map((s) => s.id),
+        sessionDate
+      );
+      const bySlotId = new Map(existingSessions.map((row) => [row.timetableSlotId, row]));
+      const now = new Date();
+
+      return {
+        date: dateStr,
+        dayOrder: matchingSlots[0]?.dayOrder ?? null,
+        sessions: buildTodaySessionsList({
+          slots: matchingSlots,
+          existingBySlotId: bySlotId,
+          dateStr,
+          now,
+        }),
+      };
+    },
+
+    async getSlotRoster(actor, slotId, rawDate) {
+      const slot = await assertPublishedTeachingSlot(slotId);
+      const access = await resolveSlotActorAccess(actor, slot);
+      const dateStr = resolveSessionDateString(rawDate);
+      const sessionDate = toUtcDate(dateStr);
+
+      const [students, existing] = await Promise.all([
+        repo.listClassStudents(slot.classId),
+        repo.findSessionBySlotAndDate(slot.id, sessionDate),
+      ]);
+
+      return buildAttendanceRosterDto({
+        slot,
+        dateStr,
+        students,
+        existing,
+        canCorrect: access.canCorrect,
+        now: new Date(),
+      });
+    },
+
+    async submitSlotAttendance(actor, slotId, input) {
+      const slot = await assertPublishedTeachingSlot(slotId);
+      const access = await resolveSlotActorAccess(actor, slot);
+      const dateStr = resolveSessionDateString(input.date);
+      const sessionDate = toUtcDate(dateStr);
+
+      const cal = await repo.resolveCalendarDayForDate(sessionDate, slot.departmentId);
+      if (cal?.isHoliday) {
+        throw new ValidationError('Attendance cannot be marked on a declared holiday');
+      }
+
+      const [classStudents, existing] = await Promise.all([
+        repo.listClassStudents(slot.classId),
+        repo.findSessionBySlotAndDate(slot.id, sessionDate),
+      ]);
+
+      const validStudentIds = new Set(classStudents.map((s) => s.studentId));
+      assertValidClassAttendanceRecords(input.records, validStudentIds);
+
+      const now = new Date();
+      const { action, withinWindow } = resolveAttendanceSubmitAction({
+        existingSession: existing,
+        isAssignedFaculty: access.isAssignedFaculty,
+        canCorrect: access.canCorrect,
+        now,
+      });
+      if (action === 'ATTENDANCE_HOD_CORRECTION') {
+        assertDepartmentScope(actor, slot.departmentId);
+      }
+
+      const saved = await repo.saveSessionInTransaction({
+        existingSessionId: existing?.id ?? null,
+        slotId: slot.id,
+        classId: slot.classId,
+        facultyId: existing?.facultyId ?? access.facultyId,
+        sessionDate,
+        dayOrder: slot.dayOrder,
+        periodNumber: slot.periodNumber,
+        periodSpan: slot.periodSpan,
+        courseCode: slot.courseCode,
+        courseTitle: slot.courseTitle,
+        actorUserId: actor.id,
+        submittedAt: now,
+        editableUntil: existing?.editableUntil ?? computeEditWindowDeadline(now),
+        action,
+        summary: `${action} for ${slot.courseCode} (${slot.classCode}) on ${dateStr}`,
+        metadata: {
+          date: dateStr,
+          courseCode: slot.courseCode,
+          periodNumber: slot.periodNumber,
+          recordCount: input.records.length,
+          afterEditWindow: !withinWindow,
+          reason: input.reason ?? null,
+        },
+        records: input.records.map((rec) => ({
+          studentId: rec.studentId,
+          status: toDbAttendanceStatus(rec.status),
+        })),
+      });
+
+      return {
+        sessionId: saved.sessionId,
+        slotId: slot.id,
+        date: dateStr,
+        action,
+        recordCount: saved.recordCount,
+        submittedAtIso: saved.submittedAtIso,
+        editableUntilIso: saved.editableUntilIso,
+      };
+    },
+
+    async listClassAudits(actor, classId) {
+      const cls = await repo.findClassDepartment(classId);
+      if (!cls) throw new NotFoundError('Class not found');
+      assertDepartmentScope(actor, cls.departmentId);
+      return repo.listClassAudits(cls.id);
+    },
+  };
+}

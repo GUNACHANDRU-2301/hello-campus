@@ -4,7 +4,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', '.expo/*', 'coverage/*'],
+    ignores: ['dist/*', '.expo/*', '.expo-release-check/*', 'coverage/*'],
   },
   {
     // Targeted exemption for lazy require() strictly inside a __DEV__ guard so Metro

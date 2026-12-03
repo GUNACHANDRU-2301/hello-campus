@@ -80,7 +80,18 @@ export interface StudentAttendanceOverview {
   readonly overallPercentage: number;
   readonly totalAttended: number;
   readonly totalConducted: number;
+  readonly thresholdPercent?: number;
   readonly subjects: readonly SubjectAttendanceSummary[];
+}
+
+export interface FacultyTodayAttendanceSession {
+  readonly sessionId: string;
+  readonly courseCode: string;
+  readonly courseTitle: string;
+  readonly periodLabel: string;
+  readonly isSubmitted?: boolean;
+  readonly isEditable?: boolean;
+  readonly editableUntilIso?: string;
 }
 
 export interface FacultyAttendanceRosterRow {

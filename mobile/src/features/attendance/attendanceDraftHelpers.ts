@@ -25,7 +25,19 @@ export async function fetchLiveFacultyAttendance(params: {
   let sessions: readonly FacultyAttendanceSessionOption[] = [];
   let targetSessionId = selectedSessionId ?? initialSessionId;
 
-  if (facultyRepository) {
+  if (attendanceRepository.getTodaySessions) {
+    const todaySessions = await attendanceRepository.getTodaySessions();
+    sessions = todaySessions.map((item) => ({
+      sessionId: item.sessionId,
+      courseCode: item.courseCode,
+      courseTitle: item.courseTitle,
+      periodLabel: item.periodLabel,
+    }));
+    if (sessions.length === 0) {
+      return { sessions: [], activeSessionId: '', editableUntilIso: '', rows: [] };
+    }
+    targetSessionId = selectedSessionId ?? sessions[0]!.sessionId;
+  } else if (facultyRepository) {
     const schedule = await facultyRepository.getTodaySchedule();
     sessions = schedule.classes.slice(0, CAMPUS_RULES.periodsPerDay).map((slot) => ({
       sessionId: slot.id,

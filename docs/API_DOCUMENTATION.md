@@ -102,3 +102,21 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 | `PUT` | `/api/v1/timetables/classes/:classId/draft` | `timetable:manage` (HOD own dept / Admin) | `{ academicTerm, slots[] }` -> validates bounds against `TimetableConfig`, intra-class overlaps, `FREE` slot faculty exclusion, and **cross-class faculty period-span conflicts** (`409` on overlap) -> saves `DRAFT` + audit row. |
 | `POST` | `/api/v1/timetables/:timetableId/publish` | `timetable:manage` (HOD own dept / Admin) | Re-checks cross-class faculty conflicts (`409` on conflict), archives prior `PUBLISHED` version for `(classId, academicTerm)`, promotes target to `PUBLISHED`, logs `TIMETABLE_PUBLISHED`. |
 | `GET` | `/api/v1/timetables/classes/:classId/audit` | `timetable:manage` (HOD own dept / Admin) | Returns chronological timetable config/draft/publish audit log entries. |
+
+---
+
+## 7. Attendance Sessions, Student Summary & Audits (`/api/v1/attendance`)
+
+**Attendance Rules & Enforcements:**
+- **Student Isolation:** `GET /api/v1/attendance/me/summary` resolves caller identity strictly from `req.authUser.id` (`attendance:read_own`). Students receive `403` on all faculty/HOD attendance endpoints. `PRESENT`, `LATE`, and `ON_DUTY` count toward attended classes; `thresholdPercent` comes from backend `ATTENDANCE_RULES` (`75`).
+- **Faculty Slot Ownership:** Faculty (`attendance:mark`) can view rosters and mark attendance **only for their own assigned slots on `PUBLISHED` timetables** (`403` for other faculty slots or `FREE`/unpublished slots).
+- **24-Hour Edit Window & HOD Corrections:** On initial session creation, `editable_until = submitted_at + 24h` (and is never extended on subsequent edits). Faculty edits after `editable_until` are blocked with `403`; HOD (`DEPARTMENT_ADMIN` own dept) or Campus Admin (`attendance:correct`) may submit corrections with a mandatory audit entry.
+- **Atomic Bulk Submit & Duplicate Protection:** `POST /slots/:slotId/submit` persists `attendance_sessions`, upserts all student `attendance_records`, and writes `attendance_audit_logs` inside a single `prisma.$transaction`, protected by `UNIQUE(timetable_slot_id, session_date)`.
+
+| Method | Path | Permission / Scope | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/attendance/me/summary` | `attendance:read_own` | Student -> `{ overallPercentage, totalAttended, totalConducted, thresholdPercent, subjects[] }`. |
+| `GET` | `/api/v1/attendance/today-sessions?date=YYYY-MM-DD` | `attendance:mark` | Faculty -> `{ date, dayOrder, sessions[] }` listing faculty's non-holiday `PUBLISHED` teaching slots for that date's Day Order. |
+| `GET` | `/api/v1/attendance/slots/:slotId/roster?date=YYYY-MM-DD` | `attendance:mark` (own slot) or `attendance:correct` (HOD own dept / Admin) | Returns enrolled class students with saved status (defaulting unmarked rows to `'present'`), `isSubmitted`, `isEditable`, and `editableUntilIso`. |
+| `POST` | `/api/v1/attendance/slots/:slotId/submit` | `attendance:mark` (own slot within 24h) or `attendance:correct` (HOD own dept / Admin) | `{ date?, reason?, records: [{ studentId, status }] }` -> validates class enrollment & holiday calendar, saves session + records + audit atomically (`ATTENDANCE_MARKED`, `ATTENDANCE_UPDATED`, or `ATTENDANCE_HOD_CORRECTION`). |
+| `GET` | `/api/v1/attendance/classes/:classId/audit` | `attendance:correct` (HOD own dept / Admin) | Returns attendance mark/update/HOD correction audit logs for the class. |

@@ -1,9 +1,15 @@
-import { PrismaClient, TimetableSlotType, TimetableStatus } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
 import { loadEnvFiles } from '../src/config/env';
 import { hashPassword } from '../src/lib/crypto';
 import { seedRbacAndSuperAdmin } from './seed';
-import { DEV_SAMPLE_BREAKS, DEV_SAMPLE_PERIODS, upsertDemoAccount } from './seedDevFixtures';
+import { seedDevAttendanceSamples } from './seedDevAttendance';
+import {
+  DEV_SAMPLE_BREAKS,
+  DEV_SAMPLE_PERIODS,
+  ensureDevPublishedTimetable,
+  upsertDemoAccount,
+} from './seedDevFixtures';
 
 /** Populates generic non-sensitive sample dev fixtures (1 dept, 1 class, HOD/faculty/students, calendar, published timetable). */
 export async function seedDevSampleData(prisma: PrismaClient, rawPassword: string) {
@@ -100,16 +106,19 @@ export async function seedDevSampleData(prisma: PrismaClient, rawPassword: strin
     });
   }
 
+  const studentProfiles = [];
   for (const [stu, roll] of [
     [stu1, 'DEMO2601'],
     [stu2, 'DEMO2602'],
   ] as const) {
-    await prisma.studentProfile.upsert({
+    const profile = await prisma.studentProfile.upsert({
       where: { userId: stu.id },
       update: { departmentId: dept.id, classId: cls.id },
       create: { userId: stu.id, rollNumber: roll, departmentId: dept.id, classId: cls.id },
     });
+    studentProfiles.push(profile);
   }
+  const [stu1Profile, stu2Profile] = studentProfiles;
 
   await prisma.timetableConfig.upsert({
     where: { classId: cls.id },
@@ -146,61 +155,34 @@ export async function seedDevSampleData(prisma: PrismaClient, rawPassword: strin
     });
   }
 
-  const published = await prisma.timetable.findFirst({
-    where: { classId: cls.id, academicTerm: 'DEMO-2026', status: TimetableStatus.PUBLISHED },
+  const published = await ensureDevPublishedTimetable(prisma, {
+    classId: cls.id,
+    hodUserId: hod.id,
+    fac1Id: fac1.id,
+    fac2Id: fac2.id,
   });
-  if (!published) {
-    await prisma.timetable.create({
-      data: {
-        classId: cls.id,
-        academicTerm: 'DEMO-2026',
-        version: 1,
-        status: TimetableStatus.PUBLISHED,
-        createdByUserId: hod.id,
-        publishedByUserId: hod.id,
-        publishedAt: new Date(),
-        slots: {
-          create: [
-            {
-              dayOrder: 1,
-              periodNumber: 1,
-              periodSpan: 1,
-              slotType: TimetableSlotType.THEORY,
-              courseCode: 'CS101',
-              courseTitle: 'Algorithms & Data Structures',
-              room: 'Room 101',
-              facultyLinks: { create: [{ facultyId: fac1.id }] },
-            },
-            {
-              dayOrder: 1,
-              periodNumber: 2,
-              periodSpan: 2,
-              slotType: TimetableSlotType.PRACTICAL,
-              courseCode: 'CS102L',
-              courseTitle: 'Systems Lab',
-              room: 'Lab 2',
-              facultyLinks: { create: [{ facultyId: fac2.id }] },
-            },
-            {
-              dayOrder: 1,
-              periodNumber: 4,
-              periodSpan: 1,
-              slotType: TimetableSlotType.FREE,
-              courseCode: 'FREE',
-              courseTitle: 'Free Period',
-              room: '-',
-            },
-          ],
-        },
-        audits: {
-          create: {
-            classId: cls.id,
-            actorUserId: hod.id,
-            action: 'TIMETABLE_PUBLISHED',
-            summary: 'Initial sample dev timetable published',
-          },
-        },
+
+  const cs101Slot = published.slots.find((slot) => slot.courseCode === 'CS101');
+  const cs102Slot = published.slots.find((slot) => slot.courseCode === 'CS102L');
+  if (cs101Slot && cs102Slot && stu1Profile && stu2Profile) {
+    await seedDevAttendanceSamples(prisma, {
+      classId: cls.id,
+      cs101Slot: {
+        id: cs101Slot.id,
+        periodNumber: cs101Slot.periodNumber,
+        periodSpan: cs101Slot.periodSpan,
       },
+      cs102Slot: {
+        id: cs102Slot.id,
+        periodNumber: cs102Slot.periodNumber,
+        periodSpan: cs102Slot.periodSpan,
+      },
+      fac1Id: fac1.id,
+      fac1UserId: fac1User.id,
+      fac2Id: fac2.id,
+      fac2UserId: fac2User.id,
+      stu1ProfileId: stu1Profile.id,
+      stu2ProfileId: stu2Profile.id,
     });
   }
   return { departmentId: dept.id, classId: cls.id };

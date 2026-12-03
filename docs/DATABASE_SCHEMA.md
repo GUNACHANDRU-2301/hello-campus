@@ -1,4 +1,4 @@
-# HELLO CAMPUS — Database Schema & ER Diagram (Phase B1–B3)
+# HELLO CAMPUS — Database Schema & ER Diagram (Phase B1–B4a)
 
 Target engine: **PostgreSQL 16+ (Neon)** managed via **Prisma ORM** (`prisma/schema.prisma`, `DATABASE_URL` pooled + `DIRECT_URL` direct for migrations).
 
@@ -31,6 +31,14 @@ erDiagram
     faculty ||--o{ timetable_slot_faculty : teaches
     timetables ||--o{ timetable_audit_logs : tracks
     classes ||--o{ timetable_audit_logs : audited_for
+
+    timetable_slots ||--o{ attendance_sessions : conducted_for
+    classes ||--o{ attendance_sessions : hosts
+    faculty ||--o{ attendance_sessions : conducts
+    attendance_sessions ||--o{ attendance_records : contains
+    students ||--o{ attendance_records : recorded_in
+    attendance_sessions ||--o{ attendance_audit_logs : logs
+    classes ||--o{ attendance_audit_logs : audits
 ```
 
 ---
@@ -58,3 +66,8 @@ erDiagram
 - **`timetable_slots`**: `id`, `timetable_id` (FK -> `timetables`), `day_order`, `period_number`, `period_span`, `slot_type` (`THEORY | PRACTICAL | PROJECT | LIBRARY | FREE`), `course_code`, `course_title`, `room`, `batch_or_section`.
 - **`timetable_slot_faculty`**: Composite PK `(slot_id, faculty_id)` enabling multi-faculty slots, faculty conflict overlap checks across classes/spans, and derived faculty timetables from `PUBLISHED` class slots.
 - **`timetable_audit_logs`**: Tracks `TIMETABLE_CONFIG_UPDATED`, `TIMETABLE_DRAFT_SAVED`, and `TIMETABLE_PUBLISHED` events per class/timetable.
+
+### Phase B4a — Attendance
+- **`attendance_sessions`**: `id` (UUID PK), `timetable_slot_id` (FK -> `timetable_slots`), `class_id` (FK -> `classes`), `faculty_id` (FK -> `faculty`), `session_date` (`DATE`), `day_order`, `period_number`, `period_span`, `course_code`, `course_title`, `submitted_at`, `editable_until`. Enforces duplicate-session protection via `UNIQUE(timetable_slot_id, session_date)`.
+- **`attendance_records`**: `id` (UUID PK), `session_id` (FK -> `attendance_sessions`), `student_id` (FK -> `students`), `status` (`AttendanceStatus`: `PRESENT | ABSENT | LATE | ON_DUTY`), `marked_by_user_id` (FK -> `users`). Enforces `UNIQUE(session_id, student_id)`.
+- **`attendance_audit_logs`**: `id` (UUID PK), `session_id` (FK -> `attendance_sessions`), `class_id` (FK -> `classes`), `actor_user_id` (FK -> `users`), `action` (`ATTENDANCE_MARKED | ATTENDANCE_UPDATED | ATTENDANCE_HOD_CORRECTION`), `summary`, `metadata` (`JSONB`).

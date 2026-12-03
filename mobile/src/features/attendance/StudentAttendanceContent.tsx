@@ -20,10 +20,15 @@ export interface StudentAttendanceContentProps {
   readonly overview: StudentAttendanceOverview;
 }
 
-function SubjectAttendanceRow({ subject }: { readonly subject: SubjectAttendanceSummary }) {
+function SubjectAttendanceRow({
+  subject,
+  threshold,
+}: {
+  readonly subject: SubjectAttendanceSummary;
+  readonly threshold: number;
+}) {
   const { theme } = useTheme();
   const { colors, radii } = theme;
-  const threshold = CAMPUS_RULES.lowAttendanceThresholdPercent;
   const clampedPct = Math.max(0, Math.min(100, Math.round(subject.percentage)));
   const isLow = subject.percentage < threshold;
   const fillColor = isLow ? colors.semantic.danger.fg : colors.semantic.success.fg;
@@ -86,7 +91,7 @@ function SubjectAttendanceRow({ subject }: { readonly subject: SubjectAttendance
 
 /** Student attendance summary ring, threshold warning, and per-subject breakdown. */
 export function StudentAttendanceContent({ overview }: StudentAttendanceContentProps) {
-  const threshold = CAMPUS_RULES.lowAttendanceThresholdPercent;
+  const threshold = overview.thresholdPercent ?? CAMPUS_RULES.lowAttendanceThresholdPercent;
   const isOverallLow = overview.overallPercentage < threshold;
   const lowSubjects = overview.subjects.filter((s) => s.percentage < threshold);
 
@@ -143,7 +148,11 @@ export function StudentAttendanceContent({ overview }: StudentAttendanceContentP
         {overview.subjects.length > 0 ? (
           <VStack gap={12}>
             {overview.subjects.map((subject) => (
-              <SubjectAttendanceRow key={subject.courseCode} subject={subject} />
+              <SubjectAttendanceRow
+                key={subject.courseCode}
+                subject={subject}
+                threshold={threshold}
+              />
             ))}
           </VStack>
         ) : (

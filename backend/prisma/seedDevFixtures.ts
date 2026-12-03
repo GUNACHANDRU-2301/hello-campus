@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import { type PrismaClient, TimetableSlotType, TimetableStatus } from '@prisma/client';
 
 export const DEV_SAMPLE_PERIODS = [
   { periodNumber: 1, startTime: '09:00', endTime: '09:50' },
@@ -48,4 +48,75 @@ export async function upsertDemoAccount(
     },
   });
   return user;
+}
+
+/** Creates the demo PUBLISHED timetable once (preserving slots on repeat seed:dev runs). */
+export async function ensureDevPublishedTimetable(
+  prisma: PrismaClient,
+  opts: {
+    readonly classId: string;
+    readonly hodUserId: string;
+    readonly fac1Id: string;
+    readonly fac2Id: string;
+  }
+) {
+  const existing = await prisma.timetable.findFirst({
+    where: { classId: opts.classId, academicTerm: 'DEMO-2026', status: TimetableStatus.PUBLISHED },
+    include: { slots: true },
+  });
+  if (existing) return existing;
+
+  return prisma.timetable.create({
+    data: {
+      classId: opts.classId,
+      academicTerm: 'DEMO-2026',
+      version: 1,
+      status: TimetableStatus.PUBLISHED,
+      createdByUserId: opts.hodUserId,
+      publishedByUserId: opts.hodUserId,
+      publishedAt: new Date(),
+      slots: {
+        create: [
+          {
+            dayOrder: 1,
+            periodNumber: 1,
+            periodSpan: 1,
+            slotType: TimetableSlotType.THEORY,
+            courseCode: 'CS101',
+            courseTitle: 'Algorithms & Data Structures',
+            room: 'Room 101',
+            facultyLinks: { create: [{ facultyId: opts.fac1Id }] },
+          },
+          {
+            dayOrder: 1,
+            periodNumber: 2,
+            periodSpan: 2,
+            slotType: TimetableSlotType.PRACTICAL,
+            courseCode: 'CS102L',
+            courseTitle: 'Systems Lab',
+            room: 'Lab 2',
+            facultyLinks: { create: [{ facultyId: opts.fac2Id }] },
+          },
+          {
+            dayOrder: 1,
+            periodNumber: 4,
+            periodSpan: 1,
+            slotType: TimetableSlotType.FREE,
+            courseCode: 'FREE',
+            courseTitle: 'Free Period',
+            room: '-',
+          },
+        ],
+      },
+      audits: {
+        create: {
+          classId: opts.classId,
+          actorUserId: opts.hodUserId,
+          action: 'TIMETABLE_PUBLISHED',
+          summary: 'Initial sample dev timetable published',
+        },
+      },
+    },
+    include: { slots: true },
+  });
 }

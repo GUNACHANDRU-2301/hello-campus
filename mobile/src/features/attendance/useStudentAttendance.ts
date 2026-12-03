@@ -34,7 +34,7 @@ export function useStudentAttendance(
   });
 
   const data = query.data;
-  const threshold = CAMPUS_RULES.lowAttendanceThresholdPercent;
+  const threshold = data?.thresholdPercent ?? CAMPUS_RULES.lowAttendanceThresholdPercent;
   const lowSubjectsCount = data
     ? data.subjects.filter((subj) => subj.percentage < threshold).length
     : 0;

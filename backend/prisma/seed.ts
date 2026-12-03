@@ -18,6 +18,15 @@ export const SYSTEM_PERMISSIONS = [
   { code: 'calendar:write', description: 'Set academic day-order calendar dates' },
   { code: 'timetable:read_published', description: 'Read published timetables and config' },
   { code: 'timetable:manage', description: 'Draft, edit, configure, and publish timetables' },
+  { code: 'attendance:read_own', description: 'Read own student attendance summary' },
+  {
+    code: 'attendance:mark',
+    description: 'Mark and edit attendance for own timetable slots within 24h',
+  },
+  {
+    code: 'attendance:correct',
+    description: 'Audit and correct class attendance post-window (HOD/Admin)',
+  },
   { code: 'audit:read', description: 'View security and authorization audit logs' },
 ] as const;
 
@@ -28,7 +37,7 @@ export const SYSTEM_ROLES = [
     description: 'Enrolled student mobile access',
     isSystem: true,
     isWebOnly: false,
-    permissions: ['auth:self', 'calendar:read', 'timetable:read_published'],
+    permissions: ['auth:self', 'calendar:read', 'timetable:read_published', 'attendance:read_own'],
   },
   {
     code: 'FACULTY',
@@ -36,7 +45,7 @@ export const SYSTEM_ROLES = [
     description: 'Teaching faculty mobile access',
     isSystem: true,
     isWebOnly: false,
-    permissions: ['auth:self', 'calendar:read', 'timetable:read_published'],
+    permissions: ['auth:self', 'calendar:read', 'timetable:read_published', 'attendance:mark'],
   },
   {
     code: 'DEPARTMENT_ADMIN',
@@ -56,6 +65,7 @@ export const SYSTEM_ROLES = [
       'calendar:write',
       'timetable:read_published',
       'timetable:manage',
+      'attendance:correct',
     ],
   },
   {
@@ -78,6 +88,7 @@ export const SYSTEM_ROLES = [
       'calendar:write',
       'timetable:read_published',
       'timetable:manage',
+      'attendance:correct',
       'audit:read',
     ],
   },
@@ -102,6 +113,7 @@ export const SYSTEM_ROLES = [
       'calendar:write',
       'timetable:read_published',
       'timetable:manage',
+      'attendance:correct',
       'audit:read',
     ],
   },

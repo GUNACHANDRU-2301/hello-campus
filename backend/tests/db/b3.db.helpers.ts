@@ -136,17 +136,27 @@ export async function cleanupB3Records(
   emails: readonly string[],
   deptCodes: readonly string[]
 ): Promise<void> {
-  if (emails.length > 0) {
-    await prisma.user.deleteMany({ where: { email: { in: [...emails] } } }).catch(() => {});
-  }
   if (deptCodes.length > 0) {
     const depts = await prisma.department.findMany({ where: { code: { in: [...deptCodes] } } });
     const ids = depts.map((d) => d.id);
     if (ids.length > 0) {
+      const classes = await prisma.classSection.findMany({
+        where: { departmentId: { in: ids } },
+        select: { id: true },
+      });
+      const classIds = classes.map((c) => c.id);
+      if (classIds.length > 0) {
+        await prisma.attendanceSession
+          .deleteMany({ where: { classId: { in: classIds } } })
+          .catch(() => {});
+      }
       await prisma.classSection
         .deleteMany({ where: { departmentId: { in: ids } } })
         .catch(() => {});
       await prisma.department.deleteMany({ where: { id: { in: ids } } }).catch(() => {});
     }
+  }
+  if (emails.length > 0) {
+    await prisma.user.deleteMany({ where: { email: { in: [...emails] } } }).catch(() => {});
   }
 }

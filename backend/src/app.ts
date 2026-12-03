@@ -14,6 +14,13 @@ import { createAuthController } from './modules/auth/auth.controller';
 import { type AuthRepository, createAuthRepository } from './modules/auth/auth.repository';
 import { createAuthRoutes } from './modules/auth/auth.routes';
 import { createAuthService } from './modules/auth/auth.service';
+import { createAttendanceController } from './modules/attendance/attendance.controller';
+import {
+  type AttendanceRepository,
+  createAttendanceRepository,
+} from './modules/attendance/attendance.repository';
+import { createAttendanceRoutes } from './modules/attendance/attendance.routes';
+import { createAttendanceService } from './modules/attendance/attendance.service';
 import { createCalendarController } from './modules/calendar/calendar.controller';
 import {
   createCalendarRepository,
@@ -66,9 +73,10 @@ export interface AppDependencies {
   readonly usersRepo?: UsersRepository;
   readonly calendarRepo?: CalendarRepository;
   readonly timetablesRepo?: TimetablesRepository;
+  readonly attendanceRepo?: AttendanceRepository;
 }
 
-/** Assembles configured Express application with B1 infrastructure and B2/B3 domain routes. */
+/** Assembles configured Express application with B1 infrastructure and B2/B3/B4a domain routes. */
 export function createApp(deps: AppDependencies): Express {
   const { env } = deps;
   const logger = deps.logger ?? createLogger(env);
@@ -80,7 +88,8 @@ export function createApp(deps: AppDependencies): Express {
     deps.classesRepo &&
     deps.usersRepo &&
     deps.calendarRepo &&
-    deps.timetablesRepo
+    deps.timetablesRepo &&
+    deps.attendanceRepo
   );
   const prisma = allMocked ? null : getPrismaClient(env.databaseUrl);
 
@@ -92,6 +101,7 @@ export function createApp(deps: AppDependencies): Express {
   const usersRepo = deps.usersRepo ?? createUsersRepository(prisma!);
   const calendarRepo = deps.calendarRepo ?? createCalendarRepository(prisma!);
   const timetablesRepo = deps.timetablesRepo ?? createTimetablesRepository(prisma!);
+  const attendanceRepo = deps.attendanceRepo ?? createAttendanceRepository(prisma!);
 
   const app = express();
   app.set('trust proxy', 1);
@@ -144,6 +154,12 @@ export function createApp(deps: AppDependencies): Express {
   app.use(
     '/api/v1/timetables',
     createTimetablesRoutes(createTimetablesController(createTimetablesService(timetablesRepo)), {
+      requireAuth,
+    })
+  );
+  app.use(
+    '/api/v1/attendance',
+    createAttendanceRoutes(createAttendanceController(createAttendanceService(attendanceRepo)), {
       requireAuth,
     })
   );

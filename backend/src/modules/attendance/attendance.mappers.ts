@@ -1,0 +1,96 @@
+import type { AttendanceStatus } from '@prisma/client';
+
+import {
+  computeEditWindowDeadline,
+  formatSessionPeriodLabel,
+  isWithinAttendanceEditWindow,
+  toApiAttendanceStatus,
+} from './attendance.helpers';
+import type {
+  AttendanceRosterDto,
+  FacultyTodaySessionDto,
+  SlotWithContextRecord,
+} from './attendance.types';
+
+/** Maps a faculty's today matching timetable slots + existing sessions into response DTOs. */
+export function buildTodaySessionsList(params: {
+  readonly slots: readonly SlotWithContextRecord[];
+  readonly existingBySlotId: ReadonlyMap<
+    string,
+    { readonly id: string; readonly editableUntil: Date }
+  >;
+  readonly dateStr: string;
+  readonly now: Date;
+}): readonly FacultyTodaySessionDto[] {
+  return params.slots.map((slot) => {
+    const existing = params.existingBySlotId.get(slot.id);
+    const editableUntil = existing?.editableUntil ?? computeEditWindowDeadline(params.now);
+    return {
+      sessionId: existing?.id ?? `${slot.id}::${params.dateStr}`,
+      slotId: slot.id,
+      date: params.dateStr,
+      classId: slot.classId,
+      classCode: slot.classCode,
+      dayOrder: slot.dayOrder,
+      periodNumber: slot.periodNumber,
+      periodSpan: slot.periodSpan,
+      courseCode: slot.courseCode,
+      courseTitle: slot.courseTitle,
+      room: slot.room,
+      periodLabel: formatSessionPeriodLabel(slot.periodNumber, slot.periodSpan, slot.classCode),
+      isSubmitted: Boolean(existing),
+      isEditable: existing
+        ? isWithinAttendanceEditWindow(existing.editableUntil, params.now)
+        : true,
+      editableUntilIso: editableUntil.toISOString(),
+    };
+  });
+}
+
+/** Builds roster DTO merging existing saved records or default `'present'` statuses. */
+export function buildAttendanceRosterDto(params: {
+  readonly slot: SlotWithContextRecord;
+  readonly dateStr: string;
+  readonly students: readonly {
+    readonly studentId: string;
+    readonly rollNumber: string;
+    readonly fullName: string;
+  }[];
+  readonly existing: {
+    readonly id: string;
+    readonly editableUntil: Date;
+    readonly records: readonly { readonly studentId: string; readonly status: AttendanceStatus }[];
+  } | null;
+  readonly canCorrect: boolean;
+  readonly now: Date;
+}): AttendanceRosterDto {
+  const existingMap = new Map(
+    (params.existing?.records ?? []).map((record) => [record.studentId, record.status])
+  );
+  const withinWindow = params.existing
+    ? isWithinAttendanceEditWindow(params.existing.editableUntil, params.now)
+    : true;
+  const editableUntil = params.existing?.editableUntil ?? computeEditWindowDeadline(params.now);
+
+  return {
+    sessionId: params.existing?.id ?? `${params.slot.id}::${params.dateStr}`,
+    slotId: params.slot.id,
+    date: params.dateStr,
+    classId: params.slot.classId,
+    classCode: params.slot.classCode,
+    courseCode: params.slot.courseCode,
+    courseTitle: params.slot.courseTitle,
+    isSubmitted: Boolean(params.existing),
+    isEditable: withinWindow || params.canCorrect,
+    editableUntilIso: editableUntil.toISOString(),
+    rows: params.students.map((student) => {
+      const dbStatus = existingMap.get(student.studentId);
+      return {
+        studentId: student.studentId,
+        rollNumber: student.rollNumber,
+        fullName: student.fullName,
+        status: dbStatus ? toApiAttendanceStatus(dbStatus) : 'present',
+      };
+    }),
+  };
+}

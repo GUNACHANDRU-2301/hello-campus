@@ -1,3 +1,4 @@
+import { realAttendanceRepository } from './attendanceApiRepository';
 import { BackendNotConnectedError } from './authRepository';
 import { realFacultyRepository, realTimetableRepository } from './timetableApiRepository';
 import type {
@@ -10,7 +11,6 @@ import type {
   AttendanceRepository,
   CreateAnnouncementInput,
   CreateAssignmentInput,
-  FacultyAttendanceRosterRow,
   FacultyRepository,
   FacultySubmissionItem,
   MaterialItemModel,
@@ -20,28 +20,13 @@ import type {
   NotificationPreferences,
   ProfileRepository,
   ReadOnlyProfileDetails,
-  StudentAttendanceOverview,
   TimetableRepository,
   UploadMaterialInput,
 } from './types';
 
 export const defaultTimetableRepository: TimetableRepository = realTimetableRepository;
 
-export const defaultAttendanceRepository: AttendanceRepository = {
-  async getStudentOverview(): Promise<StudentAttendanceOverview> {
-    throw new BackendNotConnectedError();
-  },
-  async getSessionRoster(_sessionId: string): Promise<{
-    readonly sessionId: string;
-    readonly editableUntilIso: string;
-    readonly rows: readonly FacultyAttendanceRosterRow[];
-  }> {
-    throw new BackendNotConnectedError();
-  },
-  async submitSessionAttendance(): Promise<void> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultAttendanceRepository: AttendanceRepository = realAttendanceRepository;
 
 export const defaultAssignmentRepository: AssignmentRepository = {
   async listAssignments(): Promise<readonly AssignmentItem[]> {

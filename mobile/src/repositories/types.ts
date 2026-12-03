@@ -17,6 +17,7 @@ import type {
   FacultyAttendanceRosterRow,
   FacultyPendingReviewItem,
   FacultySubmissionItem,
+  FacultyTodayAttendanceSession,
   MaterialItemModel,
   NotificationItemModel,
   NotificationPreferences,
@@ -79,6 +80,7 @@ export interface TimetableRepository {
 
 export interface AttendanceRepository {
   getStudentOverview(): Promise<StudentAttendanceOverview>;
+  getTodaySessions?(): Promise<readonly FacultyTodayAttendanceSession[]>;
   getSessionRoster(sessionId: string): Promise<{
     readonly sessionId: string;
     readonly editableUntilIso: string;

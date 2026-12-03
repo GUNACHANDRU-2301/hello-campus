@@ -19,6 +19,16 @@ export function hasAllPermissions(
   return requiredPermissions.every((perm) => set.has(perm));
 }
 
+/** Checks whether authenticated user holds at least one listed permission code. */
+export function hasAnyPermission(
+  userPermissions: readonly string[],
+  allowedPermissions: readonly string[]
+): boolean {
+  if (allowedPermissions.length === 0) return false;
+  const set = new Set(userPermissions);
+  return allowedPermissions.some((perm) => set.has(perm));
+}
+
 /** Express guard enforcing that `req.authUser` holds at least one of the listed role codes. */
 export function requireRoles(...allowedRoles: string[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -42,6 +52,21 @@ export function requirePermissions(...requiredPermissions: string[]) {
       return;
     }
     if (!hasAllPermissions(req.authUser.permissions, requiredPermissions)) {
+      next(new ForbiddenError('Insufficient permissions'));
+      return;
+    }
+    next();
+  };
+}
+
+/** Express guard enforcing that `req.authUser` holds at least one specified permission code. */
+export function requireAnyPermission(...allowedPermissions: string[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.authUser) {
+      next(new UnauthorizedError());
+      return;
+    }
+    if (!hasAnyPermission(req.authUser.permissions, allowedPermissions)) {
       next(new ForbiddenError('Insufficient permissions'));
       return;
     }
