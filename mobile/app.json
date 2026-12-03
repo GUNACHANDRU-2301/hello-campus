@@ -21,7 +21,8 @@
           }
         }
       ],
-      "expo-image"
+      "expo-image",
+      "expo-secure-store"
     ],
     "ios": {
       "supportsTablet": false

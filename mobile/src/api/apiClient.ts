@@ -1,0 +1,162 @@
+import {
+  API_REQUEST_TIMEOUT_MS,
+  COLD_START_NOTICE_DELAY_MS,
+  getApiBaseUrl,
+} from '../config/apiConfig';
+import { useSessionStore } from '../store/sessionStore';
+import { useUiStore } from '../store/uiStore';
+import { ApiHttpError, BackendNotConnectedError } from './apiErrors';
+import { type BackendLoginResponseDto, mapBackendUserToSession } from './authMapper';
+import { clearTokens, getAccessToken, getRefreshToken, saveTokenPair } from './tokenStorage';
+
+export interface ApiRequestOptions {
+  readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  readonly body?: unknown;
+  readonly auth?: boolean;
+  readonly isRetry?: boolean;
+}
+
+let inFlightRefresh: Promise<string | null> | null = null;
+let wakingRequestsCount = 0;
+
+function beginColdStartWatch(): () => void {
+  let triggered = false;
+  const timer = setTimeout(() => {
+    triggered = true;
+    wakingRequestsCount += 1;
+    useUiStore.getState().setServerWakingUp(true);
+  }, COLD_START_NOTICE_DELAY_MS);
+
+  return () => {
+    clearTimeout(timer);
+    if (triggered) {
+      wakingRequestsCount = Math.max(0, wakingRequestsCount - 1);
+      if (wakingRequestsCount === 0) {
+        useUiStore.getState().setServerWakingUp(false);
+      }
+    }
+  };
+}
+
+async function parseErrorEnvelope(
+  res: Response
+): Promise<{ readonly code: string; readonly message: string }> {
+  try {
+    const json = (await res.json()) as {
+      readonly error?: { readonly code?: string; readonly message?: string };
+      readonly message?: string;
+    };
+    return {
+      code: json.error?.code ?? 'API_ERROR',
+      message: json.error?.message ?? json.message ?? `Request failed (${res.status})`,
+    };
+  } catch {
+    return { code: 'API_ERROR', message: `Request failed with status ${res.status}` };
+  }
+}
+
+async function rawFetch(baseUrl: string, path: string, init: RequestInit): Promise<Response> {
+  const stopWatch = beginColdStartWatch();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
+
+  try {
+    return await fetch(`${baseUrl}${path}`, { ...init, signal: controller.signal });
+  } catch {
+    throw new BackendNotConnectedError(
+      'Server not connected. Check backend availability and network connection.'
+    );
+  } finally {
+    clearTimeout(timeoutId);
+    stopWatch();
+  }
+}
+
+async function forceClearSession(): Promise<void> {
+  await clearTokens();
+  useSessionStore.getState().clearSession();
+}
+
+async function performRefreshWithRotation(baseUrl: string): Promise<string | null> {
+  const refreshToken = await getRefreshToken();
+  if (!refreshToken) {
+    await forceClearSession();
+    return null;
+  }
+
+  let res: Response;
+  try {
+    res = await rawFetch(baseUrl, '/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch (err) {
+    await forceClearSession();
+    throw err;
+  }
+
+  if (!res.ok) {
+    await forceClearSession();
+    const errInfo = await parseErrorEnvelope(res);
+    throw new ApiHttpError(res.status, errInfo.code, errInfo.message);
+  }
+
+  const data = (await res.json()) as BackendLoginResponseDto;
+  await saveTokenPair({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+  useSessionStore.getState().setSession(mapBackendUserToSession(data.user, data.accessToken));
+  return data.accessToken;
+}
+
+function refreshSessionOnce(baseUrl: string): Promise<string | null> {
+  if (!inFlightRefresh) {
+    inFlightRefresh = performRefreshWithRotation(baseUrl).finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return inFlightRefresh;
+}
+
+/**
+ * Typed HTTP JSON client with SecureStore bearer attachment, single-flight 401 refresh rotation,
+ * session clearing on refresh failure, and Neon cold-start detection.
+ */
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new BackendNotConnectedError();
+  }
+
+  const requireAuth = options.auth !== false;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (requireAuth) {
+    const token = await getAccessToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  const res = await rawFetch(baseUrl, path, {
+    method: options.method ?? 'GET',
+    headers,
+    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+  });
+
+  if (res.status === 401 && requireAuth && !options.isRetry) {
+    const nextToken = await refreshSessionOnce(baseUrl);
+    if (!nextToken) {
+      throw new ApiHttpError(401, 'UNAUTHORIZED', 'Session expired. Please sign in again.');
+    }
+    return apiRequest<T>(path, { ...options, isRetry: true });
+  }
+
+  if (!res.ok) {
+    const errInfo = await parseErrorEnvelope(res);
+    throw new ApiHttpError(res.status, errInfo.code, errInfo.message);
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}

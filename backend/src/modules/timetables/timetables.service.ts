@@ -98,7 +98,9 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
         const facultyId = await repo.findFacultyId(actor.id);
         if (!facultyId) throw new NotFoundError('Faculty profile not found');
         const facultySlots = await repo.getPublishedForFaculty(facultyId);
-        return { mode: 'faculty', facultySlots };
+        const firstClassId = facultySlots[0]?.classId;
+        const config = firstClassId ? await repo.getConfig(firstClassId) : null;
+        return { mode: 'faculty', config, facultySlots };
       }
       throw new ForbiddenError('Personal timetable view is for student and faculty roles');
     },

@@ -11,6 +11,7 @@ import {
   cleanupB3Records,
   createClass,
   createDept,
+  fetchAuditActions,
   loadSafeTestUrl,
   loginToken,
   provisionAccount,
@@ -201,6 +202,14 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
     expect(afterFac.body.facultySlots).toHaveLength(1);
     expect(afterFac.body.facultySlots[0].startTime).toBe('09:50');
     expect(afterFac.body.facultySlots[0].endTime).toBe('11:30');
+    expect(afterFac.body.config.periodsPerDay).toBe(4);
+
+    const stuMe = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${stuATok}`)
+      .expect(200);
+    expect(stuMe.body.user.department).toBe('Dept A');
+    expect(stuMe.body.user.classOrSection).toBe('Class A1');
 
     await saveDraft(
       app,
@@ -221,12 +230,7 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       409
     );
 
-    const auditsRes = await request(app)
-      .get(`/api/v1/timetables/classes/${clsA1.id}/audit`)
-      .set('Authorization', `Bearer ${hodTok}`)
-      .expect(200);
-    const auditActions = (auditsRes.body.audits as Array<{ action: string }>).map((a) => a.action);
-    expect(auditActions).toEqual(
+    expect(await fetchAuditActions(app, hodTok, clsA1.id)).toEqual(
       expect.arrayContaining([
         'TIMETABLE_CONFIG_UPDATED',
         'TIMETABLE_DRAFT_SAVED',

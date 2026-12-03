@@ -1,6 +1,6 @@
 # HELLO CAMPUS — Backend API Documentation (Phase B1–B3)
 
-Base URL (local dev): `http://localhost:4000`  
+Base URL (local dev): `http://localhost:4000` (for Expo Go on a physical phone, set `EXPO_PUBLIC_API_BASE_URL=http://<YOUR_LAPTOP_LAN_IP>:4000` in `mobile/.env`).  
 JSON error envelope returned by centralized error middleware on all `4xx`/`5xx` failures:
 
 ```json

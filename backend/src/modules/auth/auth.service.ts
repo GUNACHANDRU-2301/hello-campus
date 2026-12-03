@@ -16,6 +16,21 @@ function computeRefreshExpiry(ttlDays: number): Date {
   return new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
 }
 
+function toPublicUserDto(user: AuthenticatedUser): AuthTokenPairResponse['user'] {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    ...(user.department ? { department: user.department } : {}),
+    ...(user.classOrSection ? { classOrSection: user.classOrSection } : {}),
+    ...(user.rollOrStaffId ? { rollOrStaffId: user.rollOrStaffId } : {}),
+    roles: user.roles,
+    permissions: user.permissions,
+    mustRotatePassword: user.mustRotatePassword,
+    assignments: user.assignments,
+  };
+}
+
 function buildAuthResponse(
   user: AuthenticatedUser,
   accessToken: string,
@@ -27,15 +42,7 @@ function buildAuthResponse(
     refreshToken,
     tokenType: 'Bearer',
     expiresIn,
-    user: {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      roles: user.roles,
-      permissions: user.permissions,
-      mustRotatePassword: user.mustRotatePassword,
-      assignments: user.assignments,
-    },
+    user: toPublicUserDto(user),
   };
 }
 
@@ -202,15 +209,7 @@ export function createAuthService(
       if (!user || !user.isActive) {
         throw new UnauthorizedError('Authenticated user unavailable');
       }
-      return {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        roles: user.roles,
-        permissions: user.permissions,
-        mustRotatePassword: user.mustRotatePassword,
-        assignments: user.assignments,
-      };
+      return toPublicUserDto(user);
     },
   };
 }

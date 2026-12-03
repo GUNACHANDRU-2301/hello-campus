@@ -7,3 +7,5 @@ export type { OfflineBannerProps } from './OfflineBanner';
 export { RefreshControl } from './RefreshControl';
 export { Skeleton, SkeletonCard, SkeletonList } from './Skeleton';
 export type { SkeletonProps } from './Skeleton';
+export { WakingUpBanner } from './WakingUpBanner';
+export type { WakingUpBannerProps } from './WakingUpBanner';

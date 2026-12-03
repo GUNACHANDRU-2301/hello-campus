@@ -14,6 +14,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { StudentHomeContent } from '../../features/student/home/StudentHomeContent';
@@ -113,6 +114,8 @@ export function StudentHomeScreen({ repositories, isOffline = false }: StudentHo
           onRetry={() => void refetch()}
           testID="student-home-offline"
         />
+
+        <WakingUpBanner testID="student-home-waking-up" />
 
         {isLoading ? (
           <StudentHomeSkeleton />

@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { CAMPUS_RULES } from '../../../config/campusRules';
+import { BackendNotConnectedError } from '../../../repositories/authRepository';
 import {
   defaultStudentHomeRepositories,
   type StudentHomeRepositories,
 } from '../../../repositories/campusRepositories';
-import type { TimetableSlotItem } from '../../../repositories/types';
+import type { StudentAttendanceOverview, TimetableSlotItem } from '../../../repositories/types';
 import { useSessionStore } from '../../../store/sessionStore';
 import { useUiStore } from '../../../store/uiStore';
 import { getGreetingForHour } from '../../shared/dateFormat';
@@ -41,14 +42,29 @@ export function useStudentHomeData(
         if (sample) return sample;
       }
 
-      const [today, attendance, assignments, announcements] = await Promise.all([
-        repositories.timetable.getTodayDayOrder(),
-        repositories.attendance.getStudentOverview(),
-        repositories.assignments.listAssignments(),
-        repositories.announcements.listAnnouncements(),
-      ]);
-
+      const today = await repositories.timetable.getTodayDayOrder();
       const slots = await repositories.timetable.getSlotsForDayOrder(today.dayOrder);
+
+      const optional = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+        try {
+          return await fn();
+        } catch (err) {
+          if (err instanceof BackendNotConnectedError) return fallback;
+          throw err;
+        }
+      };
+
+      const emptyAttendance: StudentAttendanceOverview = {
+        overallPercentage: 0,
+        totalAttended: 0,
+        totalConducted: 0,
+        subjects: [],
+      };
+      const [attendance, assignments, announcements] = await Promise.all([
+        optional(() => repositories.attendance.getStudentOverview(), emptyAttendance),
+        optional(() => repositories.assignments.listAssignments(), []),
+        optional(() => repositories.announcements.listAnnouncements(), []),
+      ]);
 
       return {
         dayOrder: today.dayOrder,

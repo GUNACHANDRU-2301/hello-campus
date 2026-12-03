@@ -18,6 +18,22 @@ const userWithRolesInclude = {
       },
     },
   },
+  studentProfile: {
+    select: {
+      rollNumber: true,
+      department: { select: { name: true } },
+      classSection: { select: { name: true } },
+    },
+  },
+  facultyProfile: {
+    select: {
+      staffId: true,
+      departments: {
+        orderBy: { isPrimary: 'desc' },
+        select: { department: { select: { name: true } } },
+      },
+    },
+  },
 } satisfies Prisma.UserInclude;
 
 type DbUserWithRoles = Prisma.UserGetPayload<{ include: typeof userWithRolesInclude }>;
@@ -41,10 +57,20 @@ function mapUserRecord(row: DbUserWithRoles): UserWithPasswordRecord {
     }
   }
 
+  const department =
+    row.studentProfile?.department.name ??
+    row.facultyProfile?.departments[0]?.department.name ??
+    undefined;
+  const classOrSection = row.studentProfile?.classSection.name ?? undefined;
+  const rollOrStaffId = row.studentProfile?.rollNumber ?? row.facultyProfile?.staffId ?? undefined;
+
   return {
     id: row.id,
     email: row.email,
     fullName: row.fullName,
+    ...(department ? { department } : {}),
+    ...(classOrSection ? { classOrSection } : {}),
+    ...(rollOrStaffId ? { rollOrStaffId } : {}),
     passwordHash: row.passwordHash,
     isActive: row.isActive,
     tokenVersion: row.tokenVersion,

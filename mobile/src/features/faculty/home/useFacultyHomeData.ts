@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { CAMPUS_RULES } from '../../../config/campusRules';
+import { BackendNotConnectedError } from '../../../repositories/authRepository';
 import {
   defaultFacultyHomeRepositories,
   type FacultyHomeRepositories,
@@ -31,10 +32,18 @@ export function useFacultyHomeData(
         if (sample) return sample;
       }
 
-      const [schedule, pendingReviews, announcements] = await Promise.all([
-        repositories.faculty.getTodaySchedule(),
-        repositories.faculty.getPendingReviews(),
-        repositories.announcements.listAnnouncements(),
+      const schedule = await repositories.faculty.getTodaySchedule();
+      const optionalList = async <T>(fn: () => Promise<readonly T[]>): Promise<readonly T[]> => {
+        try {
+          return await fn();
+        } catch (err) {
+          if (err instanceof BackendNotConnectedError) return [];
+          throw err;
+        }
+      };
+      const [pendingReviews, announcements] = await Promise.all([
+        optionalList(() => repositories.faculty.getPendingReviews()),
+        optionalList(() => repositories.announcements.listAnnouncements()),
       ]);
 
       return {

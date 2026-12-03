@@ -10,6 +10,9 @@ export interface AuthenticatedUser {
   readonly id: string;
   readonly email: string;
   readonly fullName: string;
+  readonly department?: string;
+  readonly classOrSection?: string;
+  readonly rollOrStaffId?: string;
   readonly isActive: boolean;
   readonly tokenVersion: number;
   readonly mustRotatePassword: boolean;
@@ -42,6 +45,9 @@ export interface AuthTokenPairResponse {
     readonly id: string;
     readonly email: string;
     readonly fullName: string;
+    readonly department?: string;
+    readonly classOrSection?: string;
+    readonly rollOrStaffId?: string;
     readonly roles: readonly string[];
     readonly permissions: readonly string[];
     readonly mustRotatePassword: boolean;

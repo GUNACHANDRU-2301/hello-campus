@@ -5,20 +5,24 @@ import {
   PlusJakartaSans_700Bold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from './src/components';
+import { getApiBaseUrl } from './src/config/apiConfig';
+import { createAppQueryClient } from './src/config/queryClient';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { defaultAuthRepository } from './src/repositories/authRepository';
+import { useSessionStore } from './src/store/sessionStore';
 import { ThemeProvider } from './src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore splash prevent errors in test/web environments.
 });
 
-const queryClient = new QueryClient();
+const queryClient = createAppQueryClient();
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -27,6 +31,24 @@ export default function App() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
+
+  useEffect(() => {
+    if (!getApiBaseUrl()) return;
+    let active = true;
+    defaultAuthRepository
+      .getCurrentSession()
+      .then((restored) => {
+        if (active && restored && !useSessionStore.getState().session) {
+          useSessionStore.getState().setSession(restored);
+        }
+      })
+      .catch(() => {
+        // Invalid/unreachable session keeps user on Login safely.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {

@@ -1,4 +1,5 @@
 import { BackendNotConnectedError } from './authRepository';
+import { realFacultyRepository, realTimetableRepository } from './timetableApiRepository';
 import type {
   AnnouncementItemModel,
   AnnouncementRepository,
@@ -9,9 +10,7 @@ import type {
   AttendanceRepository,
   CreateAnnouncementInput,
   CreateAssignmentInput,
-  DayOrderIndex,
   FacultyAttendanceRosterRow,
-  FacultyPendingReviewItem,
   FacultyRepository,
   FacultySubmissionItem,
   MaterialItemModel,
@@ -22,23 +21,11 @@ import type {
   ProfileRepository,
   ReadOnlyProfileDetails,
   StudentAttendanceOverview,
-  TimetableConfig,
   TimetableRepository,
-  TimetableSlotItem,
   UploadMaterialInput,
 } from './types';
 
-export const defaultTimetableRepository: TimetableRepository = {
-  async getTodayDayOrder(): Promise<{ dayOrder: DayOrderIndex; dateIso: string }> {
-    throw new BackendNotConnectedError();
-  },
-  async getTimetableConfig(): Promise<TimetableConfig> {
-    throw new BackendNotConnectedError();
-  },
-  async getSlotsForDayOrder(_dayOrder: DayOrderIndex): Promise<readonly TimetableSlotItem[]> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultTimetableRepository: TimetableRepository = realTimetableRepository;
 
 export const defaultAttendanceRepository: AttendanceRepository = {
   async getStudentOverview(): Promise<StudentAttendanceOverview> {
@@ -127,14 +114,7 @@ export const defaultStudentHomeRepositories: StudentHomeRepositories = {
   announcements: defaultAnnouncementRepository,
 };
 
-export const defaultFacultyRepository: FacultyRepository = {
-  async getTodaySchedule() {
-    throw new BackendNotConnectedError();
-  },
-  async getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultFacultyRepository: FacultyRepository = realFacultyRepository;
 
 export const defaultProfileRepository: ProfileRepository = {
   async getProfile(): Promise<ReadOnlyProfileDetails> {

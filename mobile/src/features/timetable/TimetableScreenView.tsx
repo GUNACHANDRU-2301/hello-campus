@@ -15,6 +15,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { useTabBarBottomPadding } from '../../navigation/components/FloatingPillTabBar';
@@ -123,6 +124,8 @@ export function TimetableScreenView({
         {__DEV__ ? (
           <DevRoleSwitcher onOpenDesignSystem={() => nav.navigate('DesignSystem')} />
         ) : null}
+
+        <WakingUpBanner testID="timetable-waking-up" />
 
         <SegmentedControl<TimetableViewMode>
           options={VIEW_OPTIONS}

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -121,11 +122,9 @@ describe('Phase D Screen 10: Change Password & Fail-Safe Logout', () => {
 
     expect(logout).toHaveBeenCalledTimes(1);
     expect(useSessionStore.getState().session).toBeNull();
-    expect(AsyncStorage.multiRemove).toHaveBeenCalledWith([
-      'hello_campus.auth_token',
-      'hello_campus.refresh_token',
-      'hello_campus.cached_profile',
-    ]);
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('hello_campus.access_token');
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith('hello_campus.refresh_token');
+    expect(AsyncStorage.multiRemove).toHaveBeenCalledWith(['hello_campus.cached_profile']);
     expect(settingsTree.getByTestId('logout-notice-banner')).toBeTruthy();
     await settingsTree.unmount();
 

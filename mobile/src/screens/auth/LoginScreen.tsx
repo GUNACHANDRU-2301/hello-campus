@@ -11,6 +11,7 @@ import {
   Text,
   TextInput,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { useLoginForm } from '../../features/auth/useLoginForm';
@@ -102,6 +103,7 @@ export function LoginScreen({ repository }: LoginScreenProps) {
 
                 <Box bg="surface" p={20} radius="xl" border elevation="sm">
                   <VStack gap={16}>
+                    <WakingUpBanner testID="login-waking-up-banner" />
                     {submitError ? (
                       <Banner
                         testID="login-error-banner"

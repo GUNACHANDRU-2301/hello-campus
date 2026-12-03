@@ -115,6 +115,14 @@ export async function saveDraft(
   return res.body.draft as { id: string } | undefined;
 }
 
+export async function fetchAuditActions(app: Express, token: string, classId: string) {
+  const res = await request(app)
+    .get(`/api/v1/timetables/classes/${classId}/audit`)
+    .set('Authorization', `Bearer ${token}`)
+    .expect(200);
+  return (res.body.audits as Array<{ action: string }>).map((a) => a.action);
+}
+
 export const DEMO_CLEANUP_EMAILS = [
   'hod.demo@campus.edu',
   'faculty1.demo@campus.edu',

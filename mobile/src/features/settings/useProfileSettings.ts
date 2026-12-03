@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
+import { clearTokens } from '../../api/tokenStorage';
 import { useToast } from '../../components';
 import { defaultAuthRepository } from '../../repositories/authRepository';
 import { defaultProfileRepository } from '../../repositories/campusRepositories';
@@ -14,11 +15,7 @@ import { useSessionStore } from '../../store/sessionStore';
 import { useUiStore } from '../../store/uiStore';
 import { usePasswordChange, useProfileQueries } from './usePasswordChange';
 
-const CACHE_AND_TOKEN_KEYS = [
-  'hello_campus.auth_token',
-  'hello_campus.refresh_token',
-  'hello_campus.cached_profile',
-] as const;
+const CACHE_STORAGE_KEYS = ['hello_campus.cached_profile'] as const;
 
 export interface UseProfileSettingsOptions {
   readonly authRepository?: AuthRepository;
@@ -113,7 +110,7 @@ export function useProfileSettings({
       backendUnreachable = true;
     } finally {
       try {
-        await AsyncStorage.multiRemove([...CACHE_AND_TOKEN_KEYS]);
+        await Promise.all([clearTokens(), AsyncStorage.multiRemove([...CACHE_STORAGE_KEYS])]);
       } catch {
         // Storage cleanup error must never retain active in-memory session.
       }

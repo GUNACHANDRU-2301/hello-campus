@@ -14,6 +14,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { FacultyHomeContent } from '../../features/faculty/home/FacultyHomeContent';
@@ -114,6 +115,8 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
           onRetry={() => void refetch()}
           testID="faculty-home-offline"
         />
+
+        <WakingUpBanner testID="faculty-home-waking-up" />
 
         {isLoading ? (
           <FacultyHomeSkeleton />

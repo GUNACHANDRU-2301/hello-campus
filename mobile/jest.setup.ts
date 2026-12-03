@@ -30,6 +30,21 @@ jest.mock('@react-native-async-storage/async-storage', () => {
   };
 });
 
+jest.mock('expo-secure-store', () => {
+  const secureMap = new Map<string, string>();
+  return {
+    getItemAsync: jest.fn((key: string) => Promise.resolve(secureMap.get(key) ?? null)),
+    setItemAsync: jest.fn((key: string, value: string) => {
+      secureMap.set(key, value);
+      return Promise.resolve();
+    }),
+    deleteItemAsync: jest.fn((key: string) => {
+      secureMap.delete(key);
+      return Promise.resolve();
+    }),
+  };
+});
+
 jest.mock('expo-document-picker', () => ({
   getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: null })),
 }));
