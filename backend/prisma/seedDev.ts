@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { loadEnvFiles } from '../src/config/env';
 import { hashPassword } from '../src/lib/crypto';
 import { seedRbacAndSuperAdmin } from './seed';
+import { seedDevB5Content } from './seedDevAnnouncements';
 import { seedDevAttendanceSamples } from './seedDevAttendance';
 import { seedDevB4bContent } from './seedDevContent';
 import {
@@ -11,6 +12,7 @@ import {
   ensureDevPublishedTimetable,
   upsertDemoAccount,
 } from './seedDevFixtures';
+import { assertSafeDevSeedEnvironment } from './seedDevGuard';
 
 /** Populates generic non-sensitive sample dev fixtures (dept, class, accounts, calendar, timetable, attendance, B4b). */
 export async function seedDevSampleData(
@@ -201,12 +203,23 @@ export async function seedDevSampleData(
       stu1UserId: stu1.id,
       uploadDir: uploadDir ?? process.env.UPLOAD_DIR,
     });
+    await seedDevB5Content(prisma, {
+      departmentId: dept.id,
+      classId: cls.id,
+      hodUserId: hod.id,
+      fac1UserId: fac1User.id,
+      fac1ProfileId: fac1.id,
+      stu1UserId: stu1.id,
+      uploadDir: uploadDir ?? process.env.UPLOAD_DIR,
+    });
   }
   return { departmentId: dept.id, classId: cls.id };
 }
 
 async function main() {
+  assertSafeDevSeedEnvironment(process.env.NODE_ENV, process.env.DATABASE_URL);
   loadEnvFiles();
+  assertSafeDevSeedEnvironment(process.env.NODE_ENV, process.env.DATABASE_URL);
   const pw = process.env.DEV_SEED_PASSWORD;
   if (!pw) throw new Error('Set DEV_SEED_PASSWORD before running npm run seed:dev');
   const prisma = new PrismaClient();

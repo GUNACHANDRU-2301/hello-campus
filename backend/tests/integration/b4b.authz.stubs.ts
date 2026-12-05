@@ -167,7 +167,11 @@ export function buildB4bAuthzTestStubs() {
 
   const filesRepo: FilesRepository = {
     findStudentClassId: (uid) => Promise.resolve(uid === stu1User ? clsA : clsB),
+    findStudentContext: (uid) =>
+      Promise.resolve({ classId: uid === stu1User ? clsA : clsB, departmentId: deptA }),
     findFacultyProfileId: (uid) => Promise.resolve(uid === fac1User ? fac1Prof : fac2Prof),
+    findFacultyDepartmentIds: () => Promise.resolve([deptA]),
+    facultyTeachesClass: (fid, cid) => Promise.resolve(fid === fac1Prof && cid === clsA),
     findFileAccessContext: (fid) => {
       if (fid === subFileId) {
         return Promise.resolve({
@@ -179,6 +183,7 @@ export function buildB4bAuthzTestStubs() {
           uploadedByUserId: stu1User,
           learningMaterial: null,
           assignmentBrief: null,
+          announcementImage: null,
           assignmentSubmission: {
             studentUserId: stu1User,
             classId: clsA,
@@ -197,6 +202,7 @@ export function buildB4bAuthzTestStubs() {
           uploadedByUserId: fac1User,
           learningMaterial: { classId: clsA, departmentId: deptA, facultyId: fac1Prof },
           assignmentBrief: null,
+          announcementImage: null,
           assignmentSubmission: null,
         });
       }

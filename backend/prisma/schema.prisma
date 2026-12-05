@@ -34,6 +34,41 @@ enum AssignmentSubmissionStatus {
   GRADED
 }
 
+enum AnnouncementCategory {
+  ACADEMIC
+  EXAM
+  CAMPUS
+  URGENT
+}
+
+enum AnnouncementPriority {
+  NORMAL
+  IMPORTANT
+  URGENT
+  HIGH
+}
+
+enum AnnouncementAudience {
+  CLASS
+  DEPARTMENT
+  ALL
+}
+
+enum NotificationTargetKind {
+  ANNOUNCEMENT
+  ASSIGNMENT
+  ATTENDANCE
+  TIMETABLE
+  MATERIALS
+}
+
+enum PushDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED_NO_CREDENTIALS
+}
+
 model User {
   id                 String               @id @default(uuid()) @db.Uuid
   email              String               @unique @db.VarChar(320)
@@ -60,6 +95,13 @@ model User {
   uploadedFiles      StoredFile[]
   assignmentComments AssignmentComment[]
   contentAudits      AcademicContentAuditLog[]
+  authoredAnnouncements Announcement[]       @relation("AnnouncementAuthor")
+  deletedAnnouncements  Announcement[]       @relation("AnnouncementDeletedBy")
+  announcementReads     AnnouncementRead[]
+  notifications         Notification[]
+  notificationPref      NotificationPreference?
+  announcementAudits    AnnouncementAuditLog[]
+  fcmDeviceTokens       FcmDeviceToken[]
 
   @@map("users")
 }
@@ -161,6 +203,7 @@ model Department {
   students     StudentProfile[]
   facultyLinks FacultyDepartment[]
   calendarDays AcademicCalendarDay[]
+  announcements Announcement[]
 
   @@map("departments")
 }
@@ -185,6 +228,7 @@ model ClassSection {
   assignments        Assignment[]
   materials          LearningMaterial[]
   contentAudits      AcademicContentAuditLog[]
+  announcements      Announcement[]
 
   @@unique([departmentId, code])
   @@index([departmentId])
@@ -205,6 +249,7 @@ model StudentProfile {
   attendanceRecords AttendanceRecord[]
   assignmentSubmissions AssignmentSubmission[]
   assignmentThreads     AssignmentComment[]
+  thresholdState        AttendanceThresholdState?
 
   @@index([departmentId])
   @@index([classId])
@@ -225,6 +270,7 @@ model FacultyProfile {
   attendanceSessions AttendanceSession[]
   assignments        Assignment[]
   materials          LearningMaterial[]
+  announcements      Announcement[]
 
   @@map("faculty")
 }
@@ -419,6 +465,7 @@ model StoredFile {
   assignmentBrief      Assignment?           @relation("AssignmentBriefFile")
   assignmentSubmission AssignmentSubmission? @relation("SubmissionAttachmentFile")
   learningMaterial     LearningMaterial?     @relation("MaterialFile")
+  announcementImage    AnnouncementImage?    @relation("AnnouncementImageFile")
 
   @@index([uploadedByUserId])
   @@map("stored_files")
@@ -522,4 +569,168 @@ model AcademicContentAuditLog {
   @@index([classId, createdAt])
   @@index([entityId])
   @@map("academic_content_audit_logs")
+}
+
+model Announcement {
+  id                   String               @id @default(uuid()) @db.Uuid
+  title                String               @db.VarChar(180)
+  body                 String               @db.Text
+  category             AnnouncementCategory @default(ACADEMIC)
+  priority             AnnouncementPriority @default(NORMAL)
+  audience             AnnouncementAudience
+  targetClassId        String?              @map("target_class_id") @db.Uuid
+  targetDepartmentId   String?              @map("target_department_id") @db.Uuid
+  isPinned             Boolean              @default(false) @map("is_pinned")
+  publishedAt          DateTime               @default(now()) @map("published_at")
+  editedAt             DateTime?              @map("edited_at")
+  deletedAt            DateTime?              @map("deleted_at")
+  deletedByUserId      String?                @map("deleted_by_user_id") @db.Uuid
+  eventTitle           String?                @map("event_title") @db.VarChar(180)
+  registrationUrl      String?                @map("registration_url") @db.VarChar(512)
+  registrationDeadline DateTime?            @map("registration_deadline")
+  eventStart           DateTime?            @map("event_start")
+  eventEnd             DateTime?            @map("event_end")
+  venue                String?              @db.VarChar(160)
+  authorUserId         String               @map("author_user_id") @db.Uuid
+  authorFacultyId      String?              @map("author_faculty_id") @db.Uuid
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+  targetClass          ClassSection?        @relation(fields: [targetClassId], references: [id], onDelete: Cascade)
+  targetDepartment     Department?          @relation(fields: [targetDepartmentId], references: [id], onDelete: Cascade)
+  authorUser           User                   @relation("AnnouncementAuthor", fields: [authorUserId], references: [id], onDelete: Restrict)
+  deletedByUser        User?                  @relation("AnnouncementDeletedBy", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+  authorFaculty        FacultyProfile?        @relation(fields: [authorFacultyId], references: [id], onDelete: SetNull)
+  images               AnnouncementImage[]
+  reads                AnnouncementRead[]
+  audits               AnnouncementAuditLog[]
+
+  @@index([audience, publishedAt])
+  @@index([targetClassId, publishedAt])
+  @@index([targetDepartmentId, publishedAt])
+  @@index([deletedAt])
+  @@map("announcements")
+}
+
+model AnnouncementImage {
+  id             String       @id @default(uuid()) @db.Uuid
+  announcementId String       @map("announcement_id") @db.Uuid
+  fileId         String       @unique @map("file_id") @db.Uuid
+  width          Int
+  height         Int
+  altText        String?      @map("alt_text") @db.VarChar(240)
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  file           StoredFile   @relation("AnnouncementImageFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([announcementId, sortOrder])
+  @@map("announcement_images")
+}
+
+model AnnouncementRead {
+  id             String       @id @default(uuid()) @db.Uuid
+  announcementId String       @map("announcement_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  readAt         DateTime     @default(now()) @map("read_at")
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+  @@index([userId])
+  @@map("announcement_reads")
+}
+
+model Notification {
+  id         String                 @id @default(uuid()) @db.Uuid
+  userId     String                 @map("user_id") @db.Uuid
+  dedupeKey  String?                @map("dedupe_key") @db.VarChar(180)
+  title      String                 @db.VarChar(180)
+  body       String                 @db.VarChar(400)
+  targetKind NotificationTargetKind @map("target_kind")
+  targetId   String?                @map("target_id") @db.Uuid
+  isUnread   Boolean                @default(true) @map("is_unread")
+  createdAt  DateTime               @default(now()) @map("created_at")
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, isUnread, createdAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId                 String   @id @map("user_id") @db.Uuid
+  announcements          Boolean  @default(true)
+  assignments            Boolean  @default(true)
+  timetableAndAttendance Boolean  @default(true) @map("timetable_and_attendance")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model AnnouncementAuditLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  announcementId String?       @map("announcement_id") @db.Uuid
+  actorUserId    String?       @map("actor_user_id") @db.Uuid
+  action         String        @db.VarChar(64)
+  summary        String        @db.VarChar(255)
+  metadata       Json?
+  createdAt      DateTime      @default(now()) @map("created_at")
+  announcement   Announcement? @relation(fields: [announcementId], references: [id], onDelete: SetNull)
+  actor          User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([announcementId])
+  @@map("announcement_audit_logs")
+}
+
+model AttendanceThresholdState {
+  id               String         @id @default(uuid()) @db.Uuid
+  studentId        String         @unique @map("student_id") @db.Uuid
+  isBelowThreshold Boolean        @default(false) @map("is_below_threshold")
+  alertCycle       Int            @default(0) @map("alert_cycle")
+  lastPercentage   Int            @default(100) @map("last_percentage")
+  lastEvaluatedAt  DateTime       @default(now()) @map("last_evaluated_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("attendance_threshold_states")
+}
+
+model FcmDeviceToken {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  token         String    @unique @db.VarChar(512)
+  platform      String    @db.VarChar(16)
+  deviceLabel   String?   @map("device_label") @db.VarChar(120)
+  isActive      Boolean   @default(true) @map("is_active")
+  lastUsedAt    DateTime  @default(now()) @map("last_used_at")
+  invalidatedAt DateTime? @map("invalidated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+  @@map("fcm_device_tokens")
+}
+
+model PushDeliveryOutbox {
+  id            String                 @id @default(uuid()) @db.Uuid
+  userId        String                 @map("user_id") @db.Uuid
+  dedupeKey     String?                @map("dedupe_key") @db.VarChar(180)
+  title         String                 @db.VarChar(180)
+  body          String                 @db.VarChar(400)
+  targetKind    NotificationTargetKind @map("target_kind")
+  targetId      String?                @map("target_id") @db.Uuid
+  status        PushDeliveryStatus     @default(PENDING)
+  attempts      Int                    @default(0)
+  nextAttemptAt DateTime               @default(now()) @map("next_attempt_at")
+  lastError     String?                @map("last_error") @db.VarChar(300)
+  processedAt   DateTime?              @map("processed_at")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+
+  @@unique([userId, dedupeKey])
+  @@index([status, nextAttemptAt])
+  @@map("push_delivery_outbox")
 }

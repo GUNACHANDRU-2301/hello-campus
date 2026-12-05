@@ -16,7 +16,7 @@ export interface FilesService {
   openAuthorizedDownload(actor: AuthenticatedUser, fileId: string): Promise<AuthorizedFileDownload>;
 }
 
-/** Enforces strict student/faculty/HOD/admin authorization before streaming stored files. */
+/** Enforces student/faculty/HOD/admin authorization and soft-delete checks before streaming files. */
 export function createFilesService(repo: FilesRepository, storage: StorageProvider): FilesService {
   async function assertClassSharedFileAccess(
     actor: AuthenticatedUser,
@@ -65,6 +65,51 @@ export function createFilesService(repo: FilesRepository, storage: StorageProvid
     throw new ForbiddenError('Access denied for requested submission file');
   }
 
+  async function assertAnnouncementImageAccess(
+    actor: AuthenticatedUser,
+    img: NonNullable<StoredFileAccessRecord['announcementImage']>
+  ): Promise<void> {
+    if (img.deletedAt !== null) {
+      throw new NotFoundError('Announcement image is no longer available');
+    }
+    if (!actor.permissions.includes('announcement:read')) {
+      throw new ForbiddenError('Insufficient permissions to view announcement images');
+    }
+    if (isCampusAdmin(actor)) return;
+    if (img.publishedAt.getTime() > Date.now() && img.authorUserId !== actor.id) {
+      throw new NotFoundError('Announcement image is not yet published');
+    }
+    if (img.audience === 'ALL') return;
+
+    if (actor.roles.includes('DEPARTMENT_ADMIN')) {
+      const deptId =
+        img.audience === 'DEPARTMENT' ? img.targetDepartmentId : img.targetClassDepartmentId;
+      if (!deptId) throw new ForbiddenError('Access denied for announcement image');
+      assertDepartmentScope(actor, deptId);
+      return;
+    }
+    if (actor.roles.includes('STUDENT')) {
+      const student = await repo.findStudentContext(actor.id);
+      if (!student) throw new ForbiddenError('Student profile not found');
+      if (img.audience === 'DEPARTMENT' && student.departmentId === img.targetDepartmentId) return;
+      if (img.audience === 'CLASS' && student.classId === img.targetClassId) return;
+      throw new ForbiddenError('Students cannot access images outside their announcement audience');
+    }
+    if (actor.roles.includes('FACULTY')) {
+      if (img.authorUserId === actor.id) return;
+      if (img.audience === 'DEPARTMENT' && img.targetDepartmentId) {
+        const deptIds = await repo.findFacultyDepartmentIds(actor.id);
+        if (deptIds.includes(img.targetDepartmentId)) return;
+      }
+      if (img.audience === 'CLASS' && img.targetClassId) {
+        const facultyId = await repo.findFacultyProfileId(actor.id);
+        if (facultyId && (await repo.facultyTeachesClass(facultyId, img.targetClassId))) return;
+      }
+      throw new ForbiddenError('Faculty cannot access images outside their teaching audience');
+    }
+    throw new ForbiddenError('Access denied for announcement image');
+  }
+
   return {
     async openAuthorizedDownload(actor, fileId) {
       const file = await repo.findFileAccessContext(fileId);
@@ -76,6 +121,8 @@ export function createFilesService(repo: FilesRepository, storage: StorageProvid
         await assertClassSharedFileAccess(actor, file.learningMaterial);
       } else if (file.assignmentBrief) {
         await assertClassSharedFileAccess(actor, file.assignmentBrief);
+      } else if (file.announcementImage) {
+        await assertAnnouncementImageAccess(actor, file.announcementImage);
       } else if (!isCampusAdmin(actor) && file.uploadedByUserId !== actor.id) {
         throw new ForbiddenError('Access denied for unlinked file');
       }

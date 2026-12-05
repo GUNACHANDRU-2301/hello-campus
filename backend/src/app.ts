@@ -11,6 +11,13 @@ import { createCorsMiddleware } from './middleware/corsConfig';
 import { createRateLimiters } from './middleware/rateLimiter';
 import { createRequestLoggerMiddleware } from './middleware/requestLogger';
 import { createAssignmentsController } from './modules/assignments/assignments.controller';
+import { createAnnouncementsController } from './modules/announcements/announcements.controller';
+import {
+  type AnnouncementsRepository,
+  createAnnouncementsRepository,
+} from './modules/announcements/announcements.repository';
+import { createAnnouncementsRoutes } from './modules/announcements/announcements.routes';
+import { createAnnouncementsService } from './modules/announcements/announcements.service';
 import {
   type AssignmentsRepository,
   createAssignmentsRepository,
@@ -96,6 +103,7 @@ export interface AppDependencies {
   readonly attendanceRepo?: AttendanceRepository;
   readonly filesRepo?: FilesRepository;
   readonly assignmentsRepo?: AssignmentsRepository;
+  readonly announcementsRepo?: AnnouncementsRepository;
   readonly materialsRepo?: MaterialsRepository;
   readonly storageProvider?: StorageProvider;
 }
@@ -116,6 +124,7 @@ export function createApp(deps: AppDependencies): Express {
     deps.attendanceRepo &&
     deps.filesRepo &&
     deps.assignmentsRepo &&
+    deps.announcementsRepo &&
     deps.materialsRepo
   );
   const prisma = allMocked ? null : getPrismaClient(env.databaseUrl);
@@ -132,6 +141,7 @@ export function createApp(deps: AppDependencies): Express {
   const attendanceRepo = deps.attendanceRepo ?? createAttendanceRepository(prisma!);
   const filesRepo = deps.filesRepo ?? createFilesRepository(prisma!);
   const assignmentsRepo = deps.assignmentsRepo ?? createAssignmentsRepository(prisma!);
+  const announcementsRepo = deps.announcementsRepo ?? createAnnouncementsRepository(prisma!);
   const materialsRepo = deps.materialsRepo ?? createMaterialsRepository(prisma!);
 
   const app = express();
@@ -214,6 +224,13 @@ export function createApp(deps: AppDependencies): Express {
     createMaterialsRoutes(
       createMaterialsController(createMaterialsService(materialsRepo, storage, env.maxUploadBytes)),
       { requireAuth, maxUploadBytes: env.maxUploadBytes }
+    )
+  );
+  app.use(
+    '/api/v1/announcements',
+    createAnnouncementsRoutes(
+      createAnnouncementsController(createAnnouncementsService(announcementsRepo, storage)),
+      { requireAuth }
     )
   );
 

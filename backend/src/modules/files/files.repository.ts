@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import { type PrismaClient, TimetableStatus } from '@prisma/client';
 
 export interface StoredFileAccessRecord {
   readonly id: string;
@@ -23,15 +23,30 @@ export interface StoredFileAccessRecord {
     readonly departmentId: string;
     readonly facultyId: string;
   } | null;
+  readonly announcementImage: {
+    readonly announcementId: string;
+    readonly audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
+    readonly publishedAt: Date;
+    readonly deletedAt: Date | null;
+    readonly targetClassId: string | null;
+    readonly targetDepartmentId: string | null;
+    readonly targetClassDepartmentId: string | null;
+    readonly authorUserId: string;
+  } | null;
 }
 
 export interface FilesRepository {
   findFileAccessContext(fileId: string): Promise<StoredFileAccessRecord | null>;
   findStudentClassId(userId: string): Promise<string | null>;
+  findStudentContext(
+    userId: string
+  ): Promise<{ readonly classId: string; readonly departmentId: string } | null>;
   findFacultyProfileId(userId: string): Promise<string | null>;
+  findFacultyDepartmentIds(userId: string): Promise<readonly string[]>;
+  facultyTeachesClass(facultyId: string, classId: string): Promise<boolean>;
 }
 
-/** Prisma repository resolving file metadata alongside owning assignment/material authorization context. */
+/** Prisma repository resolving file metadata and authorization context without public URLs. */
 export function createFilesRepository(prisma: PrismaClient): FilesRepository {
   return {
     async findFileAccessContext(fileId) {
@@ -60,6 +75,22 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
                   classId: true,
                   facultyId: true,
                   classSection: { select: { departmentId: true } },
+                },
+              },
+            },
+          },
+          announcementImage: {
+            select: {
+              announcementId: true,
+              announcement: {
+                select: {
+                  audience: true,
+                  publishedAt: true,
+                  deletedAt: true,
+                  targetClassId: true,
+                  targetDepartmentId: true,
+                  authorUserId: true,
+                  targetClass: { select: { departmentId: true } },
                 },
               },
             },
@@ -97,6 +128,19 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
               facultyId: row.assignmentSubmission.assignment.facultyId,
             }
           : null,
+        announcementImage: row.announcementImage
+          ? {
+              announcementId: row.announcementImage.announcementId,
+              audience: row.announcementImage.announcement.audience,
+              publishedAt: row.announcementImage.announcement.publishedAt,
+              deletedAt: row.announcementImage.announcement.deletedAt,
+              targetClassId: row.announcementImage.announcement.targetClassId,
+              targetDepartmentId: row.announcementImage.announcement.targetDepartmentId,
+              targetClassDepartmentId:
+                row.announcementImage.announcement.targetClass?.departmentId ?? null,
+              authorUserId: row.announcementImage.announcement.authorUserId,
+            }
+          : null,
       };
     },
 
@@ -108,12 +152,37 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
       return student?.classId ?? null;
     },
 
+    findStudentContext(userId) {
+      return prisma.studentProfile.findUnique({
+        where: { userId },
+        select: { classId: true, departmentId: true },
+      });
+    },
+
     async findFacultyProfileId(userId) {
       const faculty = await prisma.facultyProfile.findUnique({
         where: { userId },
         select: { id: true },
       });
       return faculty?.id ?? null;
+    },
+
+    async findFacultyDepartmentIds(userId) {
+      const faculty = await prisma.facultyProfile.findUnique({
+        where: { userId },
+        select: { departments: { select: { departmentId: true } } },
+      });
+      return faculty ? faculty.departments.map((d) => d.departmentId) : [];
+    },
+
+    async facultyTeachesClass(facultyId, classId) {
+      const count = await prisma.timetableSlot.count({
+        where: {
+          timetable: { classId, status: TimetableStatus.PUBLISHED },
+          facultyLinks: { some: { facultyId } },
+        },
+      });
+      return count > 0;
     },
   };
 }
