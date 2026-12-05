@@ -1,20 +1,17 @@
-import type { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+
+import { type PrismaClient, TimetableSlotType, TimetableStatus } from '@prisma/client';
 import type { Express } from 'express';
-import request from 'supertest';
 
 import { seedRbacAndSuperAdmin } from '../../prisma/seed';
-import {
-  B3_SAMPLE_CONFIG,
-  createClass,
-  createDept,
-  loginToken,
-  provisionAccount,
-  saveDraft,
-} from './b3.db.helpers';
+import { hashPassword } from '../../src/lib/crypto';
+import { signAccessToken } from '../../src/lib/jwt';
+import { B3_SAMPLE_CONFIG, buildB3TestEnv } from './b3.db.helpers';
 
+/** Provisions an isolated attendance/content/announcements Neon test scenario using batched creates. */
 export async function provisionB4aAttendanceScenario(
   prisma: PrismaClient,
-  app: Express,
+  _app: Express,
   tag: string,
   cleanupEmails: string[],
   cleanupDeptCodes: string[]
@@ -28,105 +25,213 @@ export async function provisionB4aAttendanceScenario(
     `b4a-stu2-${tag}@campus.edu`,
   ];
   cleanupEmails.push(saEmail, hodEmail, fac1Email, fac2Email, stu1Email, stu2Email);
-
-  await seedRbacAndSuperAdmin(prisma, {
-    email: saEmail,
-    password: 'B4aSuperAdmin!Password123',
-    fullName: 'B4a Super Admin',
-  });
-  const saTok = await loginToken(app, saEmail, 'B4aSuperAdmin!Password123');
   const deptCode = `B4D-${tag}`;
   cleanupDeptCodes.push(deptCode);
-  const dept = await createDept(app, saTok, deptCode, 'Attendance Dept');
-  const cls = await createClass(app, saTok, dept.id, 'A1', 'Class A1');
 
-  await provisionAccount(app, saTok, {
-    accountType: 'DEPARTMENT_ADMIN',
-    departmentId: dept.id,
-    email: hodEmail,
-    fullName: 'HOD Attendance',
-    password: 'Password123!',
-  });
-  const fac1 = await provisionAccount(app, saTok, {
-    accountType: 'FACULTY',
-    departmentIds: [dept.id],
-    staffId: `F1-${tag}`,
-    initials: 'F1',
-    email: fac1Email,
-    fullName: 'Fac One',
-    password: 'Password123!',
-  });
-  const fac2 = await provisionAccount(app, saTok, {
-    accountType: 'FACULTY',
-    departmentIds: [dept.id],
-    staffId: `F2-${tag}`,
-    initials: 'F2',
-    email: fac2Email,
-    fullName: 'Fac Two',
-    password: 'Password123!',
-  });
-  for (const [stuEmail, roll, fullName] of [
-    [stu1Email, `S1-${tag}`, 'Student One'],
-    [stu2Email, `S2-${tag}`, 'Student Two'],
-  ] as const) {
-    await provisionAccount(app, saTok, {
-      accountType: 'STUDENT',
-      departmentId: dept.id,
-      classId: cls.id,
-      rollNumber: roll,
-      email: stuEmail,
-      fullName,
-      password: 'Password123!',
-    });
-  }
-
-  const hodTok = await loginToken(app, hodEmail, 'Password123!');
-  const todayStr = new Date().toISOString().slice(0, 10);
-  await request(app)
-    .put('/api/v1/calendar')
-    .set('Authorization', `Bearer ${hodTok}`)
-    .send({ date: todayStr, departmentId: dept.id, dayOrder: 1, isHoliday: false })
-    .expect(200);
-  await request(app)
-    .put(`/api/v1/timetables/classes/${cls.id}/config`)
-    .set('Authorization', `Bearer ${hodTok}`)
-    .send(B3_SAMPLE_CONFIG)
-    .expect(200);
-
-  const draft = await saveDraft(app, hodTok, cls.id, [
-    {
-      dayOrder: 1,
-      periodNumber: 1,
-      periodSpan: 1,
-      slotType: 'THEORY',
-      courseCode: 'CS401',
-      courseTitle: 'Distributed Systems',
-      room: 'R101',
-      facultyIds: [fac1.faculty?.id],
-    },
-    {
-      dayOrder: 1,
-      periodNumber: 2,
-      periodSpan: 1,
-      slotType: 'THEORY',
-      courseCode: 'CS402',
-      courseTitle: 'Compilers',
-      room: 'R102',
-      facultyIds: [fac2.faculty?.id],
-    },
+  await seedRbacAndSuperAdmin(prisma);
+  const [roles, saHash, userHash] = await Promise.all([
+    prisma.role.findMany({
+      where: { code: { in: ['SUPER_ADMIN', 'DEPARTMENT_ADMIN', 'FACULTY', 'STUDENT'] } },
+      select: { id: true, code: true },
+    }),
+    hashPassword('B4aSuperAdmin!Password123'),
+    hashPassword('Password123!'),
   ]);
-  await request(app)
-    .post(`/api/v1/timetables/${draft!.id}/publish`)
-    .set('Authorization', `Bearer ${hodTok}`)
-    .expect(200);
+  const roleMap = new Map(roles.map((r) => [r.code, r.id]));
 
+  const [saUserId, hodUserId, fac1UserId, fac2UserId, stu1UserId, stu2UserId] = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ];
+  const [deptId, clsId, fac1ProfId, fac2ProfId, ttId, slot1Id, slot2Id] = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ];
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  await Promise.all([
+    prisma.department.create({ data: { id: deptId, code: deptCode, name: 'Attendance Dept' } }),
+    prisma.user.createMany({
+      data: [
+        {
+          id: saUserId,
+          email: saEmail,
+          fullName: 'B4a Super Admin',
+          passwordHash: saHash,
+          isActive: true,
+        },
+        {
+          id: hodUserId,
+          email: hodEmail,
+          fullName: 'HOD Attendance',
+          passwordHash: userHash,
+          isActive: true,
+        },
+        {
+          id: fac1UserId,
+          email: fac1Email,
+          fullName: 'Fac One',
+          passwordHash: userHash,
+          isActive: true,
+        },
+        {
+          id: fac2UserId,
+          email: fac2Email,
+          fullName: 'Fac Two',
+          passwordHash: userHash,
+          isActive: true,
+        },
+        {
+          id: stu1UserId,
+          email: stu1Email,
+          fullName: 'Student One',
+          passwordHash: userHash,
+          isActive: true,
+        },
+        {
+          id: stu2UserId,
+          email: stu2Email,
+          fullName: 'Student Two',
+          passwordHash: userHash,
+          isActive: true,
+        },
+      ],
+    }),
+  ]);
+
+  await Promise.all([
+    prisma.classSection.create({
+      data: {
+        id: clsId,
+        departmentId: deptId,
+        code: 'A1',
+        name: 'Class A1',
+        academicBatch: '2026',
+        semester: 1,
+      },
+    }),
+    prisma.userRoleAssignment.createMany({
+      data: [
+        { userId: saUserId, roleId: roleMap.get('SUPER_ADMIN')!, scopeType: 'CAMPUS', scopeId: '' },
+        {
+          userId: hodUserId,
+          roleId: roleMap.get('DEPARTMENT_ADMIN')!,
+          scopeType: 'DEPARTMENT',
+          scopeId: deptId,
+        },
+        { userId: fac1UserId, roleId: roleMap.get('FACULTY')!, scopeType: 'CAMPUS', scopeId: '' },
+        { userId: fac2UserId, roleId: roleMap.get('FACULTY')!, scopeType: 'CAMPUS', scopeId: '' },
+        { userId: stu1UserId, roleId: roleMap.get('STUDENT')!, scopeType: 'CLASS', scopeId: clsId },
+        { userId: stu2UserId, roleId: roleMap.get('STUDENT')!, scopeType: 'CLASS', scopeId: clsId },
+      ],
+    }),
+    prisma.facultyProfile.createMany({
+      data: [
+        { id: fac1ProfId, userId: fac1UserId, staffId: `F1-${tag}`, initials: 'F1' },
+        { id: fac2ProfId, userId: fac2UserId, staffId: `F2-${tag}`, initials: 'F2' },
+      ],
+    }),
+  ]);
+
+  await Promise.all([
+    prisma.facultyDepartment.createMany({
+      data: [
+        { facultyId: fac1ProfId, departmentId: deptId, isPrimary: true },
+        { facultyId: fac2ProfId, departmentId: deptId, isPrimary: true },
+      ],
+    }),
+    prisma.studentProfile.createMany({
+      data: [
+        { userId: stu1UserId, rollNumber: `S1-${tag}`, departmentId: deptId, classId: clsId },
+        { userId: stu2UserId, rollNumber: `S2-${tag}`, departmentId: deptId, classId: clsId },
+      ],
+    }),
+    prisma.academicCalendarDay.create({
+      data: {
+        calendarDate: new Date(`${todayStr}T00:00:00.000Z`),
+        scopeKey: deptId,
+        departmentId: deptId,
+        dayOrder: 1,
+        isHoliday: false,
+        updatedByUserId: hodUserId,
+      },
+    }),
+    prisma.timetableConfig.create({
+      data: {
+        classId: clsId,
+        dayOrderCycleLength: B3_SAMPLE_CONFIG.dayOrderCycleLength,
+        periodsPerDay: B3_SAMPLE_CONFIG.periodsPerDay,
+        periodsJson: B3_SAMPLE_CONFIG.periods,
+        breaksJson: B3_SAMPLE_CONFIG.breaks,
+      },
+    }),
+    prisma.timetable.create({
+      data: {
+        id: ttId,
+        classId: clsId,
+        academicTerm: '2026-EVEN',
+        version: 1,
+        status: TimetableStatus.PUBLISHED,
+        createdByUserId: hodUserId,
+        publishedByUserId: hodUserId,
+        publishedAt: new Date(),
+      },
+    }),
+  ]);
+
+  await prisma.timetableSlot.createMany({
+    data: [
+      {
+        id: slot1Id,
+        timetableId: ttId,
+        dayOrder: 1,
+        periodNumber: 1,
+        periodSpan: 1,
+        slotType: TimetableSlotType.THEORY,
+        courseCode: 'CS401',
+        courseTitle: 'Distributed Systems',
+        room: 'R101',
+      },
+      {
+        id: slot2Id,
+        timetableId: ttId,
+        dayOrder: 1,
+        periodNumber: 2,
+        periodSpan: 1,
+        slotType: TimetableSlotType.THEORY,
+        courseCode: 'CS402',
+        courseTitle: 'Compilers',
+        room: 'R102',
+      },
+    ],
+  });
+  await prisma.timetableSlotFaculty.createMany({
+    data: [
+      { slotId: slot1Id, facultyId: fac1ProfId },
+      { slotId: slot2Id, facultyId: fac2ProfId },
+    ],
+  });
+
+  const jwtEnv = buildB3TestEnv('');
   return {
-    cls,
+    cls: { id: clsId, code: 'A1' },
     todayStr,
-    hodTok,
-    fac1Tok: await loginToken(app, fac1Email, 'Password123!'),
-    fac2Tok: await loginToken(app, fac2Email, 'Password123!'),
-    stu1Tok: await loginToken(app, stu1Email, 'Password123!'),
-    stu2Tok: await loginToken(app, stu2Email, 'Password123!'),
+    hodTok: signAccessToken(
+      { userId: hodUserId, tokenVersion: 0, roles: ['DEPARTMENT_ADMIN'] },
+      jwtEnv
+    ),
+    fac1Tok: signAccessToken({ userId: fac1UserId, tokenVersion: 0, roles: ['FACULTY'] }, jwtEnv),
+    fac2Tok: signAccessToken({ userId: fac2UserId, tokenVersion: 0, roles: ['FACULTY'] }, jwtEnv),
+    stu1Tok: signAccessToken({ userId: stu1UserId, tokenVersion: 0, roles: ['STUDENT'] }, jwtEnv),
+    stu2Tok: signAccessToken({ userId: stu2UserId, tokenVersion: 0, roles: ['STUDENT'] }, jwtEnv),
   };
 }
