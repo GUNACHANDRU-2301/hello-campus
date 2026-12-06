@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 
@@ -23,6 +27,7 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
   let testDbUrl = '';
   const cleanupDeptCodes: string[] = [];
   const cleanupEmails: string[] = [];
+  const uploadTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-b3-seed-'));
 
   beforeAll(async () => {
     testDbUrl = loadSafeTestUrl();
@@ -31,8 +36,9 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
   }, 30_000);
 
   afterAll(async () => {
+    fs.rmSync(uploadTmpDir, { recursive: true, force: true });
     if (!prisma) return;
-    await cleanupB3Records(prisma, cleanupEmails, cleanupDeptCodes);
+    await cleanupB3Records(prisma, cleanupEmails, cleanupDeptCodes, uploadTmpDir);
     await prisma.$disconnect();
   }, 30_000);
 
@@ -235,7 +241,7 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
   it('executes seedDevSampleData idempotently on Neon test DB without hardcoded credentials', async () => {
     cleanupDeptCodes.push('CS-DEMO');
     cleanupEmails.push(...DEMO_CLEANUP_EMAILS);
-    const seeded = await seedDevSampleData(prisma, 'EphemeralTestSeed!123');
+    const seeded = await seedDevSampleData(prisma, 'EphemeralTestSeed!123', uploadTmpDir);
     expect(seeded.departmentId).toBeTruthy();
     expect(seeded.classId).toBeTruthy();
   }, 45_000);

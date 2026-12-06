@@ -138,8 +138,32 @@ export const DEMO_CLEANUP_EMAILS = [
 export async function cleanupB3Records(
   prisma: PrismaClient,
   emails: readonly string[],
-  deptCodes: readonly string[]
+  deptCodes: readonly string[],
+  uploadDir?: string
 ): Promise<void> {
+  const resolvedUploadDir = path.resolve(uploadDir ?? './uploads');
+  const userIds =
+    emails.length > 0
+      ? (
+          await prisma.user
+            .findMany({ where: { email: { in: [...emails] } }, select: { id: true } })
+            .catch(() => [])
+        ).map((u) => u.id)
+      : [];
+  const files =
+    userIds.length > 0
+      ? await prisma.storedFile
+          .findMany({
+            where: { uploadedByUserId: { in: userIds } },
+            select: { id: true, storageKey: true },
+          })
+          .catch(() => [])
+      : [];
+  if (userIds.length > 0) {
+    await prisma.announcement
+      .deleteMany({ where: { authorUserId: { in: userIds } } })
+      .catch(() => {});
+  }
   if (deptCodes.length > 0) {
     const depts = await prisma.department.findMany({ where: { code: { in: [...deptCodes] } } });
     const ids = depts.map((d) => d.id);
@@ -162,15 +186,29 @@ export async function cleanupB3Records(
         await prisma.learningMaterial
           .deleteMany({ where: { classId: { in: classIds } } })
           .catch(() => {});
+        await prisma.announcement
+          .deleteMany({ where: { targetClassId: { in: classIds } } })
+          .catch(() => {});
       }
+      await prisma.announcement
+        .deleteMany({ where: { targetDepartmentId: { in: ids } } })
+        .catch(() => {});
       await prisma.classSection
         .deleteMany({ where: { departmentId: { in: ids } } })
         .catch(() => {});
       await prisma.department.deleteMany({ where: { id: { in: ids } } }).catch(() => {});
     }
   }
-  if (emails.length > 0) {
-    await prisma.user.deleteMany({ where: { email: { in: [...emails] } } }).catch(() => {});
+  for (const f of files) {
+    fs.rmSync(path.join(resolvedUploadDir, f.storageKey), { force: true });
+  }
+  if (files.length > 0) {
+    await prisma.storedFile
+      .deleteMany({ where: { id: { in: files.map((f) => f.id) } } })
+      .catch(() => {});
+  }
+  if (userIds.length > 0) {
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } }).catch(() => {});
   }
   await disconnectPrisma().catch(() => {});
 }
