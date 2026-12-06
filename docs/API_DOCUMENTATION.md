@@ -153,3 +153,22 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 | `GET` | `/api/v1/materials?courseCode=` | `material:read` | Student -> enrolled class materials (newest first). Faculty -> own uploaded materials. |
 | `POST` | `/api/v1/materials` | `material:write` | Multipart `{ title, courseCode, classId?, file }` -> validates faculty published teaching target + magic bytes -> saves `StoredFile`, `LearningMaterial`, and `MATERIAL_UPLOADED` audit atomically. |
 | `GET` | `/api/v1/files/:fileId/download` | `file:download` + resource scope | Streams authorized file blob privately (`401` unauthenticated, `403` unauthorized). |
+
+---
+
+## 10. Announcements & Authorized Poster Images (`/api/v1/announcements`)
+
+**Creation, Read Visibility & Media Rules:**
+- **Creation Permissions:** `announcement:write_class` (Faculty: assigned published classes only), `announcement:write_department` (HOD: own department or class in own department), `announcement:write_college` (College Admin / Super Admin: college-wide). Client-supplied user/department IDs are never trusted.
+- **Read Visibility:** Excludes soft-deleted rows (`404` on detail/image download). Student: published own class + own dept + college-wide; Faculty: assigned published classes + own depts + college-wide + own authored; HOD: own dept + classes in own dept + college-wide; College/Super Admin: all non-deleted (including unpublished).
+- **Images & Links:** Max `3` images per announcement, max `5 MB` each, verified via JPG/PNG/WebP magic-byte signatures and safe header pixel bounds (`1..8000` px, `<= 25 MP`); HTML/SVG/PDF/extension spoofs rejected `400`. `registrationUrl` allows `https://` only with no embedded credentials (`400` otherwise).
+- **Edited Indicator & Soft-Delete:** `PATCH` updates `editedAt` (`isEdited: true`) only when fields actually change; `DELETE` sets `deletedAt`/`deletedByUserId` while retaining audit logs.
+
+| Method | Path | Permission / Scope | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/announcements` | `announcement:read` | Filters: `category`, `priority`, `unreadOnly`, `pinnedOnly`, `search`. Pinned first, then `publishedAt` desc. |
+| `GET` | `/api/v1/announcements/:announcementId` | `announcement:read` + visibility | Returns announcement detail with authorized image URLs (`/api/v1/files/:fileId/download`). |
+| `POST` | `/api/v1/announcements` | `announcement:write_*` + scope | Multipart (`images` up to 3, `imageAltTexts`) or JSON -> validates scope, media, `https://`, event times; writes `ANNOUNCEMENT_CREATED`. |
+| `PATCH` | `/api/v1/announcements/:announcementId` | Author / dept HOD / Campus Admin | Minimal diff update; sets `editedAt` + writes `ANNOUNCEMENT_UPDATED` only on real change. |
+| `DELETE` | `/api/v1/announcements/:announcementId` | Author / dept HOD / Campus Admin | Soft-deletes announcement (`204`), blocks reads/image downloads (`404`), logs `ANNOUNCEMENT_SOFT_DELETED`. |
+| `POST` | `/api/v1/announcements/:announcementId/read` | `announcement:read` + visibility | Idempotent per-user read receipt (`AnnouncementRead`, `204`). |

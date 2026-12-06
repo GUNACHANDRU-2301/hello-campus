@@ -158,6 +158,9 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
       if (input.endsWith('/api/v1/assignments')) {
         return jsonResponse(200, { assignments: [] });
       }
+      if (input.endsWith('/api/v1/announcements')) {
+        return jsonResponse(200, { announcements: [] });
+      }
       return jsonResponse(200, {
         mode: 'student',
         config: {

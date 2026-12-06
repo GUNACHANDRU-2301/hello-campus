@@ -13,9 +13,14 @@ import {
   Text,
   VStack,
 } from '../../components';
-import type { AnnouncementItemModel, AnnouncementPriority } from '../../repositories/types';
+import type {
+  AnnouncementItemModel,
+  AnnouncementPriority,
+  UpdateAnnouncementInput,
+} from '../../repositories/types';
 import { isDeadlinePassed, parseSafeHttpsUrl } from '../../utils/urlValidator';
 import { formatShortMonthDay } from '../shared/dateFormat';
+import { AnnouncementEditCard, DeleteAnnouncementModal } from './AnnouncementManageModals';
 import {
   AnnouncementEventInfoCard,
   ExternalLinkConfirmModal,
@@ -27,8 +32,16 @@ export interface AnnouncementDetailViewProps {
   readonly isMarkingRead: boolean;
   readonly markReadError: string | null;
   readonly markReadSuccess: string | null;
+  readonly canManage?: boolean;
+  readonly isUpdating?: boolean;
+  readonly editError?: string | null;
+  readonly isDeleting?: boolean;
+  readonly deleteError?: string | null;
   readonly onBack: () => void;
   readonly onMarkAsRead: () => void;
+  readonly onSaveEdit?: (input: UpdateAnnouncementInput) => Promise<boolean>;
+  readonly onConfirmDelete?: () => void;
+  readonly onClearManageErrors?: () => void;
 }
 
 const PRIORITY_BADGE: Record<
@@ -47,14 +60,24 @@ export function AnnouncementDetailView({
   isMarkingRead,
   markReadError,
   markReadSuccess,
+  canManage = false,
+  isUpdating = false,
+  editError = null,
+  isDeleting = false,
+  deleteError = null,
   onBack,
   onMarkAsRead,
+  onSaveEdit,
+  onConfirmDelete,
+  onClearManageErrors,
 }: AnnouncementDetailViewProps) {
   const [zoomedIdx, setZoomedIdx] = useState<number | null>(null);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
 
   const priorityMeta = PRIORITY_BADGE[announcement.priority];
-  const images = (announcement.images ?? []).slice(0, 5);
+  const images = (announcement.images ?? []).slice(0, 3);
   const zoomedImage = zoomedIdx !== null ? (images[zoomedIdx] ?? null) : null;
   const safeLink = parseSafeHttpsUrl(announcement.registrationUrl);
   const deadlineClosed = isDeadlinePassed(announcement.registrationDeadlineIso);
@@ -136,15 +159,33 @@ export function AnnouncementDetailView({
             {announcement.audience ? (
               <Tag label={`Audience: ${announcement.audience}`} tone="info" size="sm" />
             ) : null}
+            {announcement.isEdited ? (
+              <Tag testID="announcement-edited-tag" label="Edited" tone="neutral" size="sm" />
+            ) : null}
           </HStack>
 
           <Text variant="h2">{announcement.title}</Text>
           <Text variant="caption" tone="secondary">
+            {announcement.authorName ? `${announcement.authorName} · ` : ''}
             Published {formatShortMonthDay(announcement.publishedAtIso, 'Recent')}
           </Text>
           <Text variant="body">{announcement.body}</Text>
         </VStack>
       </Card>
+
+      {canManage && isEditing && onSaveEdit ? (
+        <AnnouncementEditCard
+          key={announcement.id}
+          announcement={announcement}
+          isSaving={isUpdating}
+          editError={editError}
+          onCancel={() => {
+            onClearManageErrors?.();
+            setIsEditing(false);
+          }}
+          onSave={onSaveEdit}
+        />
+      ) : null}
 
       {hasEventInfo ? (
         <AnnouncementEventInfoCard
@@ -208,12 +249,46 @@ export function AnnouncementDetailView({
         </VStack>
       ) : null}
 
+      {canManage && onSaveEdit && onConfirmDelete ? (
+        <HStack gap={12}>
+          <Button
+            testID="announcement-edit-btn"
+            variant="secondary"
+            size="sm"
+            label={isEditing ? 'Close edit' : 'Edit'}
+            onPress={() => {
+              onClearManageErrors?.();
+              setIsEditing((prev) => !prev);
+            }}
+          />
+          <Button
+            testID="announcement-delete-btn"
+            variant="danger"
+            size="sm"
+            label="Delete"
+            onPress={() => {
+              onClearManageErrors?.();
+              setDeleteVisible(true);
+            }}
+          />
+        </HStack>
+      ) : null}
+
       <ImageZoomModal image={zoomedImage} onClose={() => setZoomedIdx(null)} />
       <ExternalLinkConfirmModal
         visible={confirmVisible && safeLink !== null}
         domain={safeLink?.hostname ?? ''}
         onCancel={() => setConfirmVisible(false)}
         onConfirm={handleConfirmExternal}
+      />
+      <DeleteAnnouncementModal
+        visible={deleteVisible}
+        isDeleting={isDeleting}
+        deleteError={deleteError}
+        onCancel={() => {
+          if (!isDeleting) setDeleteVisible(false);
+        }}
+        onConfirm={() => onConfirmDelete?.()}
       />
     </VStack>
   );

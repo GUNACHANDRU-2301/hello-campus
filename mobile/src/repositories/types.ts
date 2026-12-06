@@ -4,6 +4,7 @@
  */
 import type {
   AnnouncementItemModel,
+  AnnouncementListFilters,
   AssignmentAttachment,
   AssignmentCommentItem,
   AssignmentCommentVisibility,
@@ -24,6 +25,7 @@ import type {
   ReadOnlyProfileDetails,
   StudentAttendanceOverview,
   TimetableSlotItem,
+  UpdateAnnouncementInput,
 } from './domainModels';
 
 export * from './domainModels';
@@ -139,9 +141,16 @@ export interface MaterialRepository {
 }
 
 export interface AnnouncementRepository {
-  listAnnouncements(): Promise<readonly AnnouncementItemModel[]>;
+  listAnnouncements(filters?: AnnouncementListFilters): Promise<readonly AnnouncementItemModel[]>;
+  getAnnouncement?(announcementId: string): Promise<AnnouncementItemModel>;
   markAsRead(announcementId: string): Promise<void>;
   createAnnouncement?(input: CreateAnnouncementInput): Promise<AnnouncementItemModel>;
+  updateAnnouncement?(
+    announcementId: string,
+    input: UpdateAnnouncementInput
+  ): Promise<AnnouncementItemModel>;
+  deleteAnnouncement?(announcementId: string): Promise<void>;
+  listClassOptions?(): Promise<readonly CourseSelectOption[]>;
   listNotifications?(): Promise<readonly NotificationItemModel[]>;
   markNotificationAsRead?(notificationId: string): Promise<void>;
   markAllNotificationsRead?(): Promise<void>;

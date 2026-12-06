@@ -93,3 +93,10 @@ erDiagram
 - **`assignment_comments`**: `id` (UUID PK), `assignment_id` (FK -> `assignments`), `thread_student_id` (FK -> `students`), `author_user_id` (FK -> `users`), `author_role`, `visibility` (`'private'`), `body`. Enforces isolated 1:1 student-faculty threads.
 - **`learning_materials`**: `id` (UUID PK), `class_id` (FK -> `classes`), `faculty_id` (FK -> `faculty`), `course_code`, `course_title`, `title`, `file_type`, `file_id` (unique FK -> `stored_files`).
 - **`academic_content_audit_logs`**: Tracks `ASSIGNMENT_CREATED`, `ASSIGNMENT_SUBMITTED`, `ASSIGNMENT_RESUBMITTED`, `ASSIGNMENT_COMMENT_POSTED`, and `MATERIAL_UPLOADED`.
+
+### Phase B5 — Announcements, Read Receipts & Notification Structures (`20261203180000_phase_b5_announcements_profile_notifications`)
+- **`announcements`**: `id` (UUID PK), `title`, `body`, `category` (`ACADEMIC | EXAM | CAMPUS | URGENT`), `priority` (`NORMAL | IMPORTANT | URGENT | HIGH`), `audience` (`CLASS | DEPARTMENT | ALL`), `target_class_id` (nullable FK -> `classes`), `target_department_id` (nullable FK -> `departments`), `is_pinned`, `published_at`, `edited_at` (set only on real edits), `deleted_at`, `deleted_by_user_id` (soft-delete audit), event metadata (`event_title`, `registration_url`, `registration_deadline`, `event_start`, `event_end`, `venue`), `author_user_id`, `author_faculty_id`.
+- **`announcement_images`**: `id`, `announcement_id` (cascade), `file_id` (unique FK -> `stored_files`), `width`, `height`, `alt_text`, `sort_order`. Served privately via `/api/v1/files/:fileId/download` gated on current announcement visibility & non-deleted status.
+- **`announcement_reads`**: Per-user read receipts (`UNIQUE(announcement_id, user_id)`).
+- **`announcement_audit_logs`**: Tracks `ANNOUNCEMENT_CREATED`, `ANNOUNCEMENT_UPDATED`, and `ANNOUNCEMENT_SOFT_DELETED` actions.
+- **Notification & Push Tables Provisioned in Migration (Engine/Dispatch Pending 4b/Batch 5):** `notifications` (`dedupe_key` unique idempotency), `notification_preferences`, `attendance_threshold_states`, `fcm_device_tokens`, and `push_delivery_outbox`.

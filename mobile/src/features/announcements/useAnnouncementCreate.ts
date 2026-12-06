@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
-import { useToast } from '../../components';
+import { type SelectOption, useToast } from '../../components';
 import { BackendNotConnectedError } from '../../repositories/authRepository';
 import { defaultAnnouncementRepository } from '../../repositories/campusRepositories';
 import type {
@@ -11,6 +11,7 @@ import type {
   AnnouncementItemModel,
   AnnouncementRepository,
   NotificationItemModel,
+  UserRole,
 } from '../../repositories/types';
 import { validateOptionalHttpsUrl } from '../../utils/urlValidator';
 import { MAX_ANNOUNCEMENT_IMAGES, pickAndCompressAnnouncementImages } from '../shared/imagePicker';
@@ -26,14 +27,18 @@ export type CreatePriority = 'normal' | 'important' | 'urgent';
 /** Coordinates Faculty/Staff announcement creation with media, event details, and strict HTTPS validation. */
 export function useAnnouncementCreate(
   repository: AnnouncementRepository = defaultAnnouncementRepository,
-  queryKey: readonly unknown[]
+  queryKey: readonly unknown[],
+  role: UserRole = 'faculty'
 ) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [audience, setAudience] = useState<AnnouncementAudience>('all');
+  const [audience, setAudience] = useState<AnnouncementAudience>(
+    role === 'admin' ? 'all' : 'class'
+  );
+  const [targetClassId, setTargetClassId] = useState('');
   const [priority, setPriority] = useState<CreatePriority>('normal');
   const [category, setCategory] = useState<AnnouncementCategory>('academic');
   const [images, setImages] = useState<readonly AnnouncementImageItem[]>([]);
@@ -52,12 +57,23 @@ export function useAnnouncementCreate(
   const [formErrors, setFormErrors] = useState<{
     title?: string;
     body?: string;
+    targetClassId?: string;
     registrationUrl?: string;
     eventTime?: string;
   }>({});
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
+
+  const hasClassOptionsFetcher = Boolean(repository.listClassOptions);
+  const classOptionsQuery = useQuery<readonly SelectOption<string>[]>({
+    queryKey: ['announcement-class-options'],
+    enabled: hasClassOptionsFetcher && role !== 'student',
+    queryFn: () =>
+      repository.listClassOptions ? repository.listClassOptions() : Promise.resolve([]),
+  });
+  const classOptions = classOptionsQuery.data ?? [];
+  const effectiveTargetClassId = targetClassId || classOptions[0]?.value || '';
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -83,6 +99,9 @@ export function useAnnouncementCreate(
         title: title.trim(),
         body: body.trim(),
         audience,
+        ...(audience === 'class' && effectiveTargetClassId
+          ? { targetClassId: effectiveTargetClassId }
+          : {}),
         priority,
         category: priority === 'urgent' ? 'urgent' : category,
         ...(normalizedImages.length > 0 ? { images: normalizedImages } : {}),
@@ -103,7 +122,7 @@ export function useAnnouncementCreate(
       }));
       setTitle('');
       setBody('');
-      setAudience('all');
+      setAudience(role === 'admin' ? 'all' : 'class');
       setPriority('normal');
       setImages([]);
       setImageError(null);
@@ -151,10 +170,18 @@ export function useAnnouncementCreate(
 
   const submitCreate = () => {
     if (isSubmittingRef.current || mutation.isPending) return;
-    const errors: { title?: string; body?: string; registrationUrl?: string; eventTime?: string } =
-      {};
+    const errors: {
+      title?: string;
+      body?: string;
+      targetClassId?: string;
+      registrationUrl?: string;
+      eventTime?: string;
+    } = {};
     if (!title.trim()) errors.title = 'Enter an announcement title.';
     if (!body.trim()) errors.body = 'Enter announcement details.';
+    if (audience === 'class' && hasClassOptionsFetcher && !effectiveTargetClassId) {
+      errors.targetClassId = 'No published class assigned to your timetable yet.';
+    }
     const urlErr = validateOptionalHttpsUrl(registrationUrl);
     if (urlErr) errors.registrationUrl = urlErr;
 
@@ -190,6 +217,13 @@ export function useAnnouncementCreate(
     },
     audience,
     setAudience,
+    targetClassId: effectiveTargetClassId,
+    setTargetClassId: (val: string) => {
+      setTargetClassId(val);
+      if (formErrors.targetClassId) setFormErrors((p) => ({ ...p, targetClassId: undefined }));
+    },
+    classOptions,
+    hasClassOptionsFetcher,
     priority,
     setPriority,
     category,

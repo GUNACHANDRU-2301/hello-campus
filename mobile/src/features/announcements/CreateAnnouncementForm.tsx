@@ -11,7 +11,11 @@ import {
   TextInput,
   VStack,
 } from '../../components';
-import type { AnnouncementAudience, AnnouncementImageItem } from '../../repositories/types';
+import type {
+  AnnouncementAudience,
+  AnnouncementImageItem,
+  UserRole,
+} from '../../repositories/types';
 import { CreateAnnouncementMediaFields } from './CreateAnnouncementMediaFields';
 import type { CreatePriority } from './useAnnouncementCreate';
 
@@ -19,6 +23,9 @@ export interface CreateAnnouncementFormProps {
   readonly title: string;
   readonly body: string;
   readonly audience: AnnouncementAudience;
+  readonly targetClassId?: string;
+  readonly classOptions?: readonly SelectOption<string>[];
+  readonly role?: UserRole;
   readonly priority: CreatePriority;
   readonly images: readonly AnnouncementImageItem[];
   readonly imageError: string | null;
@@ -33,6 +40,7 @@ export interface CreateAnnouncementFormProps {
   readonly errors: {
     readonly title?: string;
     readonly body?: string;
+    readonly targetClassId?: string;
     readonly registrationUrl?: string;
     readonly eventTime?: string;
   };
@@ -42,6 +50,7 @@ export interface CreateAnnouncementFormProps {
   readonly onChangeTitle: (val: string) => void;
   readonly onChangeBody: (val: string) => void;
   readonly onChangeAudience: (val: AnnouncementAudience) => void;
+  readonly onChangeTargetClass?: (val: string) => void;
   readonly onChangePriority: (val: CreatePriority) => void;
   readonly onPickImages: () => void;
   readonly onRemoveImage: (index: number) => void;
@@ -75,6 +84,9 @@ export function CreateAnnouncementForm(props: CreateAnnouncementFormProps) {
     title,
     body,
     audience,
+    targetClassId = '',
+    classOptions = [],
+    role = 'faculty',
     priority,
     errors,
     isSubmitting,
@@ -83,9 +95,12 @@ export function CreateAnnouncementForm(props: CreateAnnouncementFormProps) {
     onChangeTitle,
     onChangeBody,
     onChangeAudience,
+    onChangeTargetClass,
     onChangePriority,
     onSubmit,
   } = props;
+  const audienceOptions =
+    role === 'admin' ? AUDIENCE_OPTIONS : AUDIENCE_OPTIONS.filter((o) => o.value === 'class');
 
   return (
     <VStack gap={16} testID="create-announcement-form">
@@ -121,10 +136,26 @@ export function CreateAnnouncementForm(props: CreateAnnouncementFormProps) {
             testID="create-announcement-audience-select"
             label="Audience"
             value={audience}
-            options={AUDIENCE_OPTIONS}
+            options={audienceOptions}
             onChange={onChangeAudience}
-            disabled={isSubmitting}
+            disabled={isSubmitting || audienceOptions.length <= 1}
           />
+
+          {audience === 'class' && onChangeTargetClass && classOptions.length > 0 ? (
+            <Select<string>
+              testID="create-announcement-class-select"
+              label="Target Class"
+              value={targetClassId}
+              options={classOptions}
+              onChange={onChangeTargetClass}
+              error={errors.targetClassId}
+              disabled={isSubmitting}
+            />
+          ) : errors.targetClassId ? (
+            <Text variant="caption" tone="danger">
+              {errors.targetClassId}
+            </Text>
+          ) : null}
 
           <Select<CreatePriority>
             testID="create-announcement-priority-select"

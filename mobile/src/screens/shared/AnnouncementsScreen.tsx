@@ -13,6 +13,7 @@ import {
   Tag,
   Text,
   VStack,
+  WakingUpBanner,
 } from '../../components';
 import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { AnnouncementDetailView } from '../../features/announcements/AnnouncementDetailView';
@@ -57,12 +58,12 @@ export function AnnouncementsScreen({
   const { theme } = useTheme();
   const { colors, spacing } = theme;
   const insets = useSafeAreaInsets();
-  const sessionRole = useSessionStore((s) => s.session?.user.role);
-  const effectiveRole = roleOverride ?? sessionRole ?? 'student';
+  const sessionUser = useSessionStore((s) => s.session?.user);
+  const effectiveRole = roleOverride ?? sessionUser?.role ?? 'student';
   const canCreate = effectiveRole === 'faculty' || effectiveRole === 'admin';
   const nav = navigation as { navigate: (route: string, params?: Record<string, unknown>) => void };
 
-  const state = useAnnouncementsData(repository);
+  const state = useAnnouncementsData(repository, effectiveRole);
 
   const sectionOptions: readonly FilterChipOption<AnnouncementsTabSection>[] = [
     { label: 'Announcements', value: 'announcements', testID: 'section-announcements-chip' },
@@ -148,14 +149,32 @@ export function AnnouncementsScreen({
           testID="announcements-offline"
         />
 
+        <WakingUpBanner />
+
         {state.selectedAnnouncement ? (
           <AnnouncementDetailView
             announcement={state.selectedAnnouncement}
             isMarkingRead={state.isMarkingRead}
             markReadError={state.markReadError}
             markReadSuccess={state.markReadSuccess}
+            canManage={
+              canCreate &&
+              (effectiveRole === 'admin' ||
+                !state.selectedAnnouncement.authorUserId ||
+                state.selectedAnnouncement.authorUserId === sessionUser?.id)
+            }
+            isUpdating={state.isUpdating}
+            editError={state.editError}
+            isDeleting={state.isDeleting}
+            deleteError={state.deleteError}
             onBack={state.closeDetail}
             onMarkAsRead={() => state.markAnnouncementRead(state.selectedAnnouncement!.id)}
+            onSaveEdit={(input) => state.editAnnouncement(state.selectedAnnouncement!.id, input)}
+            onConfirmDelete={() => state.deleteAnnouncement(state.selectedAnnouncement!.id)}
+            onClearManageErrors={() => {
+              state.clearEditError();
+              state.clearDeleteError();
+            }}
           />
         ) : (
           <>
@@ -171,6 +190,9 @@ export function AnnouncementsScreen({
                 title={state.title}
                 body={state.body}
                 audience={state.audience}
+                targetClassId={state.targetClassId}
+                classOptions={state.classOptions}
+                role={effectiveRole}
                 priority={state.priority}
                 images={state.images}
                 imageError={state.imageError}
@@ -189,6 +211,7 @@ export function AnnouncementsScreen({
                 onChangeTitle={state.setTitle}
                 onChangeBody={state.setBody}
                 onChangeAudience={state.setAudience}
+                onChangeTargetClass={state.setTargetClassId}
                 onChangePriority={state.setPriority}
                 onPickImages={() => void state.pickImages()}
                 onRemoveImage={state.removeImage}

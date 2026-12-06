@@ -4,7 +4,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useToast } from '../../components';
 import { BackendNotConnectedError } from '../../repositories/authRepository';
 import { defaultAnnouncementRepository } from '../../repositories/campusRepositories';
-import type { AnnouncementRepository } from '../../repositories/types';
+import type {
+  AnnouncementItemModel,
+  AnnouncementRepository,
+  UserRole,
+} from '../../repositories/types';
 import { useUiStore } from '../../store/uiStore';
 import {
   groupNotificationsByDay,
@@ -12,15 +16,17 @@ import {
   sortPinnedRecentFirst,
 } from './announcementHelpers';
 import { type LoadedAnnouncementsCache, useAnnouncementCreate } from './useAnnouncementCreate';
+import { useAnnouncementManage } from './useAnnouncementManage';
 
 export type { NotificationDayGroup };
 export type AnnouncementsTabSection = 'announcements' | 'notifications' | 'create';
 export type AnnouncementFilterMode =
   'all' | 'unread' | 'pinned' | 'urgent' | 'academic' | 'exam' | 'campus';
 
-/** Coordinates Announcements (pinned-first, filters, search, detail, mark-read) + Notifications + Create. */
+/** Coordinates Announcements (pinned-first, filters, search, detail, mark-read, edit/delete) + Create. */
 export function useAnnouncementsData(
-  repository: AnnouncementRepository = defaultAnnouncementRepository
+  repository: AnnouncementRepository = defaultAnnouncementRepository,
+  role: UserRole = 'student'
 ) {
   const devSampleEnabled = useUiStore((s) => s.devSampleDataEnabled);
   const isSampleActive = __DEV__ && devSampleEnabled;
@@ -86,10 +92,17 @@ export function useAnnouncementsData(
     });
   }, [filter, searchQuery, sortedAnnouncements]);
 
-  const selectedAnnouncement = useMemo(
-    () => sortedAnnouncements.find((a) => a.id === selectedId) ?? null,
-    [selectedId, sortedAnnouncements]
-  );
+  const detailQuery = useQuery({
+    queryKey: ['announcement-detail', selectedId, isSampleActive] as const,
+    enabled: Boolean(selectedId && !isSampleActive && repository.getAnnouncement),
+    queryFn: () => repository.getAnnouncement!(selectedId!),
+  });
+
+  const selectedAnnouncement = useMemo(() => {
+    const cached = sortedAnnouncements.find((a) => a.id === selectedId) ?? null;
+    if (detailQuery.data && detailQuery.data.id === selectedId) return detailQuery.data;
+    return cached;
+  }, [detailQuery.data, selectedId, sortedAnnouncements]);
 
   const notifications = useMemo(() => query.data?.notifications ?? [], [query.data?.notifications]);
   const notificationGroups = useMemo(() => groupNotificationsByDay(notifications), [notifications]);
@@ -108,6 +121,10 @@ export function useAnnouncementsData(
         ),
         notifications: prev?.notifications ?? [],
       }));
+      queryClient.setQueriesData<AnnouncementItemModel>(
+        { queryKey: ['announcement-detail', id] },
+        (prev) => (prev ? { ...prev, isUnread: false } : prev)
+      );
       setMarkReadError(null);
       const msg = 'Marked announcement as read.';
       setMarkReadSuccess(msg);
@@ -176,7 +193,12 @@ export function useAnnouncementsData(
     },
   });
 
-  const createState = useAnnouncementCreate(repository, queryKey);
+  const createState = useAnnouncementCreate(repository, queryKey, role);
+  const manageState = useAnnouncementManage(repository, queryKey, () => {
+    setSelectedId(null);
+    setMarkReadError(null);
+    setMarkReadSuccess(null);
+  });
 
   const errorMessage =
     query.error instanceof Error && query.error.message
@@ -232,6 +254,7 @@ export function useAnnouncementsData(
     notifError,
     notifSuccess,
     ...createState,
+    ...manageState,
     isSampleActive,
     isLoading: query.isLoading,
     isRefetching: query.isRefetching && !query.isLoading,

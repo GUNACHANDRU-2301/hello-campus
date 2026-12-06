@@ -43,7 +43,7 @@ export interface CreateAnnouncementMediaFieldsProps {
   readonly onChangeVenue: (val: string) => void;
 }
 
-/** Optional images (up to 5), event schedule, venue, and HTTPS registration link fields. */
+/** Optional images (up to 3), event schedule, venue, and HTTPS registration link fields. */
 export function CreateAnnouncementMediaFields({
   images,
   imageError,

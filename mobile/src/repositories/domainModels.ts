@@ -189,9 +189,16 @@ export interface AnnouncementItemModel {
   readonly category: AnnouncementCategory;
   readonly priority: AnnouncementPriority;
   readonly publishedAtIso: string;
+  readonly editedAtIso?: string | null;
+  readonly isEdited?: boolean;
   readonly isUnread: boolean;
   readonly isPinned?: boolean;
   readonly audience?: AnnouncementAudience;
+  readonly targetClassId?: string | null;
+  readonly targetDepartmentId?: string | null;
+  readonly eventTitle?: string;
+  readonly authorUserId?: string;
+  readonly authorName?: string;
   readonly images?: readonly AnnouncementImageItem[];
   readonly registrationUrl?: string;
   readonly registrationDeadlineIso?: string;
@@ -200,18 +207,44 @@ export interface AnnouncementItemModel {
   readonly venue?: string;
 }
 
+export interface AnnouncementListFilters {
+  readonly category?: AnnouncementCategory;
+  readonly priority?: AnnouncementPriority;
+  readonly unreadOnly?: boolean;
+  readonly pinnedOnly?: boolean;
+  readonly search?: string;
+}
+
 export interface CreateAnnouncementInput {
   readonly title: string;
   readonly body: string;
   readonly audience: AnnouncementAudience;
+  readonly targetClassId?: string;
+  readonly targetDepartmentId?: string;
   readonly priority: 'normal' | 'important' | 'urgent';
   readonly category?: AnnouncementCategory;
+  readonly isPinned?: boolean;
   readonly images?: readonly AnnouncementImageItem[];
+  readonly eventTitle?: string;
   readonly registrationUrl?: string;
   readonly registrationDeadlineIso?: string;
   readonly eventStartIso?: string;
   readonly eventEndIso?: string;
   readonly venue?: string;
+}
+
+export interface UpdateAnnouncementInput {
+  readonly title?: string;
+  readonly body?: string;
+  readonly category?: AnnouncementCategory;
+  readonly priority?: AnnouncementPriority;
+  readonly isPinned?: boolean;
+  readonly eventTitle?: string | null;
+  readonly registrationUrl?: string | null;
+  readonly registrationDeadlineIso?: string | null;
+  readonly eventStartIso?: string | null;
+  readonly eventEndIso?: string | null;
+  readonly venue?: string | null;
 }
 
 export type NotificationTargetKind =

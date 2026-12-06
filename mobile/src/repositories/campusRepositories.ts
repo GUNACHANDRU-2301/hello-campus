@@ -1,17 +1,15 @@
+import { realAnnouncementRepository } from './announcementApiRepository';
 import { realAssignmentRepository } from './assignmentApiRepository';
 import { realAttendanceRepository } from './attendanceApiRepository';
 import { BackendNotConnectedError } from './authRepository';
 import { realMaterialRepository } from './materialApiRepository';
 import { realFacultyRepository, realTimetableRepository } from './timetableApiRepository';
 import type {
-  AnnouncementItemModel,
   AnnouncementRepository,
   AssignmentRepository,
   AttendanceRepository,
-  CreateAnnouncementInput,
   FacultyRepository,
   MaterialRepository,
-  NotificationItemModel,
   NotificationPreferences,
   ProfileRepository,
   ReadOnlyProfileDetails,
@@ -26,26 +24,7 @@ export const defaultAssignmentRepository: AssignmentRepository = realAssignmentR
 
 export const defaultMaterialRepository: MaterialRepository = realMaterialRepository;
 
-export const defaultAnnouncementRepository: AnnouncementRepository = {
-  async listAnnouncements(): Promise<readonly AnnouncementItemModel[]> {
-    throw new BackendNotConnectedError();
-  },
-  async markAsRead(_announcementId: string): Promise<void> {
-    throw new BackendNotConnectedError();
-  },
-  async createAnnouncement(_input: CreateAnnouncementInput): Promise<AnnouncementItemModel> {
-    throw new BackendNotConnectedError();
-  },
-  async listNotifications(): Promise<readonly NotificationItemModel[]> {
-    throw new BackendNotConnectedError();
-  },
-  async markNotificationAsRead(_notificationId: string): Promise<void> {
-    throw new BackendNotConnectedError();
-  },
-  async markAllNotificationsRead(): Promise<void> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultAnnouncementRepository: AnnouncementRepository = realAnnouncementRepository;
 
 export interface StudentHomeRepositories {
   readonly timetable: TimetableRepository;

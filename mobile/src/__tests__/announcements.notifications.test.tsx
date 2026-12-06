@@ -147,7 +147,7 @@ describe('Phase D Screen 9: Notifications Center & Faculty Create', () => {
         priority: 'important',
         publishedAtIso: new Date().toISOString(),
         isUnread: false,
-        audience: 'department',
+        audience: 'class',
       });
 
     const repo: AnnouncementRepository = {
@@ -184,8 +184,6 @@ describe('Phase D Screen 9: Notifications Center & Faculty Create', () => {
       tree.getByTestId('create-announcement-body-input'),
       'Hall seating posted tomorrow.'
     );
-    await fireEvent.press(tree.getByTestId('create-announcement-audience-select'));
-    await fireEvent.press(tree.getByText('Department'));
     await fireEvent.press(tree.getByTestId('create-announcement-priority-select'));
     await fireEvent.press(tree.getByText('Important'));
     await fireEvent.press(tree.getByTestId('publish-announcement-btn'));
@@ -201,7 +199,7 @@ describe('Phase D Screen 9: Notifications Center & Faculty Create', () => {
     expect(createAnnouncement).toHaveBeenLastCalledWith({
       title: 'Midterm Briefing',
       body: 'Hall seating posted tomorrow.',
-      audience: 'department',
+      audience: 'class',
       priority: 'important',
       category: 'academic',
     });

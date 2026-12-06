@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import type { AnnouncementImageItem } from '../../repositories/types';
 
-export const MAX_ANNOUNCEMENT_IMAGES = 5;
+export const MAX_ANNOUNCEMENT_IMAGES = 3;
 export const MAX_ANNOUNCEMENT_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_UPLOAD_WIDTH_PX = 1600;
 

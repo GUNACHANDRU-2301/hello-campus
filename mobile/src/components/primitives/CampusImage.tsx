@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import React, { useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { getApiBaseUrl } from '../../config/apiConfig';
+import { useSessionStore } from '../../store/sessionStore';
 import { useTheme } from '../../theme';
 import { Skeleton } from '../feedback/Skeleton';
 import { Icon } from './Icon';
@@ -32,13 +34,19 @@ export function CampusImage({
 }: CampusImageProps) {
   const { theme } = useTheme();
   const { colors, radii, spacing } = theme;
-  const trimmedUri = uri.trim();
-  const [isLoading, setIsLoading] = useState(Boolean(trimmedUri));
-  const [hasError, setHasError] = useState(!trimmedUri);
+  const accessToken = useSessionStore((s) => s.session?.accessToken);
+  const rawUri = uri.trim();
+  const baseUrl = getApiBaseUrl();
+  const resolvedUri = rawUri.startsWith('/') && baseUrl ? `${baseUrl}${rawUri}` : rawUri;
+  const isBackendAsset = Boolean(
+    accessToken && baseUrl && (rawUri.startsWith('/') || resolvedUri.startsWith(baseUrl))
+  );
+  const [isLoading, setIsLoading] = useState(Boolean(resolvedUri));
+  const [hasError, setHasError] = useState(!resolvedUri);
   const borderRadius = radius ?? radii.md;
   const a11yLabel = altText?.trim() || fallbackLabel;
 
-  if (hasError || !trimmedUri) {
+  if (hasError || !resolvedUri) {
     return (
       <View
         testID={testID ? `${testID}-fallback` : undefined}
@@ -69,7 +77,11 @@ export function CampusImage({
     <View style={[styles.container, { borderRadius }, style]}>
       <Image
         testID={testID}
-        source={{ uri: trimmedUri }}
+        source={
+          isBackendAsset
+            ? { uri: resolvedUri, headers: { Authorization: `Bearer ${accessToken}` } }
+            : { uri: resolvedUri }
+        }
         contentFit={contentFit}
         transition={150}
         accessible
