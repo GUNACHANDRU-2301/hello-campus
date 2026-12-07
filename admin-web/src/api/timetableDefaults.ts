@@ -1,4 +1,22 @@
-import type { TimetableConfigDto } from "../api/types";
+import type { QueryClient } from "@tanstack/react-query";
+
+import { type ApiErrorDetail, ApiHttpError } from "./apiClient";
+import type { TimetableConfigDto } from "./types";
+
+export function invalidateTimetableQueries(
+  qc: QueryClient,
+  classId: string,
+  academicTerm: string,
+): void {
+  void qc.invalidateQueries({
+    queryKey: ["timetable", "draft", classId, academicTerm],
+  });
+  void qc.invalidateQueries({
+    queryKey: ["timetable", "published", classId, academicTerm],
+  });
+  void qc.invalidateQueries({ queryKey: ["timetable", "versions", classId] });
+  void qc.invalidateQueries({ queryKey: ["timetable", "audits", classId] });
+}
 
 export function buildDefaultTimetableConfig(
   classId?: string,
@@ -25,4 +43,28 @@ export function buildDefaultTimetableConfig(
       },
     ],
   };
+}
+
+export function extractErrorState(err: unknown): {
+  readonly message: string;
+  readonly details: readonly ApiErrorDetail[];
+} {
+  if (err instanceof ApiHttpError) {
+    return { message: err.message, details: err.details };
+  }
+  return {
+    message: err instanceof Error ? err.message : "Operation failed",
+    details: [],
+  };
+}
+
+export function parseConflictCoords(
+  details: readonly ApiErrorDetail[],
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const d of details) {
+    const match = d.field?.match(/dayOrder:(\d+),period:(\d+)/);
+    if (match) keys.add(`${match[1]}:${match[2]}`);
+  }
+  return keys;
 }

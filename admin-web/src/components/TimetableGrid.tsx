@@ -1,0 +1,206 @@
+import type React from "react";
+
+import type {
+  SlotTypeValue,
+  TimetableConfigDto,
+  TimetableSlotDto,
+} from "../api/types";
+import { StatusPill } from "./Feedback";
+
+function slotTone(
+  type: SlotTypeValue,
+): "info" | "warning" | "success" | "neutral" | "danger" {
+  if (type === "PRACTICAL") return "warning";
+  if (type === "PROJECT") return "success";
+  if (type === "THEORY") return "info";
+  return "neutral";
+}
+
+export function TimetableGrid({
+  config,
+  slots,
+  conflictCoords,
+  onAddSlot,
+  onEditSlot,
+}: {
+  readonly config: TimetableConfigDto;
+  readonly slots: readonly TimetableSlotDto[];
+  readonly conflictCoords: ReadonlySet<string>;
+  readonly onAddSlot: (dayOrder: number, periodNumber: number) => void;
+  readonly onEditSlot: (slot: TimetableSlotDto) => void;
+}) {
+  const days = Array.from(
+    { length: config.dayOrderCycleLength },
+    (_, i) => i + 1,
+  );
+  const periods = config.periods;
+
+  return (
+    <div className="hc-card">
+      <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 15 }}>
+        Day Order × Period Grid ({slots.length} slot
+        {slots.length === 1 ? "" : "s"})
+      </div>
+      <div className="hc-table-wrap">
+        <table className="hc-tt-table" data-testid="timetable-grid">
+          <thead>
+            <tr>
+              <th className="hc-tt-th" style={{ width: 92 }}>
+                Day / Period
+              </th>
+              {periods.map((p) => {
+                const breaksAfter = config.breaks.filter(
+                  (b) => b.afterPeriod === p.periodNumber,
+                );
+                return (
+                  <th
+                    key={p.periodNumber}
+                    className="hc-tt-th"
+                    style={
+                      breaksAfter.length > 0
+                        ? { borderRight: "3px dashed var(--hc-accent-text)" }
+                        : undefined
+                    }
+                  >
+                    <div>P{p.periodNumber}</div>
+                    <div
+                      style={{
+                        fontWeight: 500,
+                        color: "var(--hc-text-secondary)",
+                      }}
+                    >
+                      {p.startTime}-{p.endTime}
+                    </div>
+                    {breaksAfter.map((b, idx) => (
+                      <div
+                        key={`${b.label}-${idx}`}
+                        style={{
+                          marginTop: 4,
+                          fontSize: 10,
+                          color: "var(--hc-accent-text)",
+                          fontWeight: 700,
+                        }}
+                      >
+                        After P{p.periodNumber}: {b.label} ({b.startTime}-
+                        {b.endTime})
+                      </div>
+                    ))}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((dayOrder) => {
+              const daySlots = slots.filter((s) => s.dayOrder === dayOrder);
+              const cells: React.ReactNode[] = [];
+              let pNum = 1;
+              while (pNum <= periods.length) {
+                const slot = daySlots.find((s) => s.periodNumber === pNum);
+                if (slot) {
+                  const hasConflict = conflictCoords.has(
+                    `${dayOrder}:${slot.periodNumber}`,
+                  );
+                  cells.push(
+                    <td
+                      key={`d${dayOrder}-p${pNum}`}
+                      colSpan={slot.periodSpan}
+                      className={`hc-tt-cell${hasConflict ? " hc-tt-cell-conflict" : ""}`}
+                      data-testid={`grid-slot-d${dayOrder}-p${pNum}`}
+                    >
+                      <div
+                        className="hc-page-head"
+                        style={{ gap: 4, marginBottom: 4 }}
+                      >
+                        <StatusPill
+                          label={
+                            slot.periodSpan > 1
+                              ? `${slot.slotType} ×${slot.periodSpan}`
+                              : slot.slotType
+                          }
+                          tone={slotTone(slot.slotType)}
+                        />
+                        <button
+                          type="button"
+                          className="hc-btn hc-btn-ghost"
+                          style={{ padding: "2px 8px", fontSize: 11 }}
+                          data-testid={`edit-slot-d${dayOrder}-p${pNum}`}
+                          onClick={() => onEditSlot(slot)}
+                        >
+                          Edit
+                        </button>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>
+                        {slot.courseCode}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--hc-text-secondary)",
+                          marginBottom: 4,
+                        }}
+                      >
+                        {slot.courseTitle}
+                      </div>
+                      <div style={{ fontSize: 11 }}>
+                        Room {slot.room}
+                        {slot.batchOrSection ? ` · ${slot.batchOrSection}` : ""}
+                      </div>
+                      {slot.faculty.length > 0 ? (
+                        <div
+                          className="hc-row"
+                          style={{ marginTop: 4, gap: 4 }}
+                        >
+                          {slot.faculty.map((f) => (
+                            <span
+                              key={f.facultyId}
+                              className="hc-badge"
+                              style={{
+                                fontSize: 11,
+                                background: "var(--hc-surface-muted)",
+                                borderColor: "var(--hc-border)",
+                              }}
+                            >
+                              {f.initials}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </td>,
+                  );
+                  pNum += slot.periodSpan;
+                } else {
+                  const cur = pNum;
+                  cells.push(
+                    <td
+                      key={`d${dayOrder}-p${cur}`}
+                      className="hc-tt-cell"
+                      style={{ verticalAlign: "middle", textAlign: "center" }}
+                    >
+                      <button
+                        type="button"
+                        className="hc-btn hc-btn-ghost"
+                        style={{ fontSize: 12, padding: "6px 10px" }}
+                        data-testid={`add-slot-d${dayOrder}-p${cur}`}
+                        onClick={() => onAddSlot(dayOrder, cur)}
+                      >
+                        + Add
+                      </button>
+                    </td>,
+                  );
+                  pNum += 1;
+                }
+              }
+              return (
+                <tr key={dayOrder}>
+                  <td className="hc-tt-day">Day {dayOrder}</td>
+                  {cells}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

@@ -1,27 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useState } from "react";
+import { useState } from "react";
 
 import { adminApi } from "../api/endpoints";
 import type { DepartmentDto } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { isCampusWideAdmin } from "../auth/roleUtils";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { DataTable, type DataTableColumn } from "../components/DataTable";
+import { DepartmentDrawer } from "../components/DepartmentDrawer";
 import { Banner, StatusPill } from "../components/Feedback";
+import { useToast } from "../components/ToastProvider";
 
 export function DepartmentsPage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
   const canWrite =
-    isCampusWideAdmin(user) && user?.permissions.includes("departments:write");
+    isCampusWideAdmin(user) &&
+    Boolean(user?.permissions.includes("departments:write"));
 
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingDept, setEditingDept] = useState<DepartmentDto | null>(null);
+  const [confirmToggleDept, setConfirmToggleDept] =
+    useState<DepartmentDto | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [feedback, setFeedback] = useState<{
-    tone: "success" | "danger";
-    title: string;
-    message: string;
-  } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["admin", "departments"],
@@ -32,9 +36,11 @@ export function DepartmentsPage() {
     mutationFn: (input: { readonly code: string; readonly name: string }) =>
       adminApi.createDepartment(input),
     onSuccess: (created) => {
+      setDrawerOpen(false);
       setCode("");
       setName("");
-      setFeedback({
+      setFormError(null);
+      showToast({
         tone: "success",
         title: "Department created",
         message: `${created.code} (${created.name}) was saved by the server.`,
@@ -43,13 +49,8 @@ export function DepartmentsPage() {
         queryKey: ["admin", "departments"],
       });
     },
-    onError: (err) => {
-      setFeedback({
-        tone: "danger",
-        title: "Could not create department",
-        message: err instanceof Error ? err.message : "Request failed.",
-      });
-    },
+    onError: (err) =>
+      setFormError(err instanceof Error ? err.message : "Request failed."),
   });
 
   const updateMutation = useMutation({
@@ -63,243 +64,186 @@ export function DepartmentsPage() {
         ...(vars.isActive !== undefined ? { isActive: vars.isActive } : {}),
       }),
     onSuccess: (updated) => {
-      setEditingId(null);
-      setFeedback({
+      setDrawerOpen(false);
+      setEditingDept(null);
+      setConfirmToggleDept(null);
+      setFormError(null);
+      showToast({
         tone: "success",
         title: "Department updated",
-        message: `${updated.code} saved cleanly.`,
+        message: `${updated.code} is now ${updated.isActive ? "Active" : "Inactive"}.`,
       });
       void queryClient.invalidateQueries({
         queryKey: ["admin", "departments"],
       });
     },
     onError: (err) => {
-      setFeedback({
-        tone: "danger",
-        title: "Could not update department",
-        message: err instanceof Error ? err.message : "Request failed.",
-      });
+      setConfirmToggleDept(null);
+      setFormError(err instanceof Error ? err.message : "Request failed.");
     },
   });
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (createMutation.isPending) return;
-    const cleanCode = code.trim().toUpperCase();
+    setFormError(null);
     const cleanName = name.trim();
-    if (!/^[A-Z0-9-]{2,24}$/.test(cleanCode)) {
-      setFeedback({
-        tone: "danger",
-        title: "Invalid code",
-        message:
-          "Department code must be 2–24 uppercase letters, numbers, or hyphens.",
-      });
-      return;
-    }
     if (cleanName.length < 2) {
-      setFeedback({
-        tone: "danger",
-        title: "Invalid name",
-        message: "Enter at least 2 characters.",
-      });
+      setFormError("Department name must be at least 2 characters.");
       return;
     }
-    setFeedback(null);
+    if (editingDept) {
+      updateMutation.mutate({ id: editingDept.id, name: cleanName });
+      return;
+    }
+    const cleanCode = code.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{2,24}$/.test(cleanCode)) {
+      setFormError(
+        "Department code must be 2-24 uppercase letters, numbers, or hyphens.",
+      );
+      return;
+    }
     createMutation.mutate({ code: cleanCode, name: cleanName });
   };
 
-  const startEdit = (dept: DepartmentDto) => {
-    setEditingId(dept.id);
-    setEditName(dept.name);
-    setFeedback(null);
-  };
+  const columns: readonly DataTableColumn<DepartmentDto>[] = [
+    {
+      key: "code",
+      label: "Code",
+      sortValue: (d) => d.code,
+      render: (d) => <strong>{d.code}</strong>,
+    },
+    {
+      key: "name",
+      label: "Name",
+      sortValue: (d) => d.name,
+      render: (d) => d.name,
+    },
+    {
+      key: "status",
+      label: "Status",
+      sortValue: (d) => (d.isActive ? 1 : 0),
+      render: (d) => (
+        <StatusPill
+          label={d.isActive ? "Active" : "Inactive"}
+          tone={d.isActive ? "success" : "warning"}
+        />
+      ),
+    },
+  ];
 
   return (
-    <div
-      data-testid="departments-page"
-      style={{ display: "flex", flexDirection: "column", gap: 20 }}
-    >
-      <div>
-        <h1 style={{ margin: "0 0 4px", fontSize: 24 }}>Departments</h1>
-        <p
-          style={{ margin: 0, fontSize: 14, color: "var(--hc-text-secondary)" }}
-        >
-          {canWrite
-            ? "Create and manage academic departments."
-            : "Viewing your assigned department (read-only for HOD)."}
-        </p>
+    <div data-testid="departments-page" className="hc-page">
+      <div className="hc-page-head">
+        <div>
+          <h1 className="hc-title">Departments</h1>
+          <p className="hc-subtitle">
+            {canWrite
+              ? "Create and manage academic departments."
+              : "Departments are managed by the College Admin."}
+          </p>
+        </div>
+        {canWrite ? (
+          <button
+            type="button"
+            className="hc-btn hc-btn-primary"
+            data-testid="dept-open-create-btn"
+            onClick={() => {
+              setEditingDept(null);
+              setCode("");
+              setName("");
+              setFormError(null);
+              setDrawerOpen(true);
+            }}
+          >
+            + Add Department
+          </button>
+        ) : null}
       </div>
 
-      {feedback ? (
+      {!canWrite ? (
         <Banner
-          tone={feedback.tone}
-          title={feedback.title}
-          message={feedback.message}
-          testId="dept-feedback"
+          tone="info"
+          title="Read-Only Scope"
+          message="Departments are managed by the College Admin."
+          testId="departments-hod-note"
+        />
+      ) : null}
+      {listQuery.error ? (
+        <Banner
+          tone="danger"
+          title="Failed to load departments"
+          message={
+            listQuery.error instanceof Error ? listQuery.error.message : "Error"
+          }
+        />
+      ) : (
+        <DataTable
+          testId="departments-table"
+          rows={listQuery.data ?? []}
+          columns={columns}
+          getRowKey={(d) => d.id}
+          getSearchText={(d) => `${d.code} ${d.name}`}
+          searchPlaceholder="Search departments..."
+          isLoading={listQuery.isLoading}
+          emptyTitle="No departments found"
+          rowActions={
+            canWrite
+              ? (dept) => [
+                  {
+                    label: "Rename",
+                    onClick: () => {
+                      setEditingDept(dept);
+                      setCode(dept.code);
+                      setName(dept.name);
+                      setFormError(null);
+                      setDrawerOpen(true);
+                    },
+                  },
+                  {
+                    label: dept.isActive ? "Deactivate" : "Activate",
+                    danger: dept.isActive,
+                    onClick: () => setConfirmToggleDept(dept),
+                  },
+                ]
+              : undefined
+          }
+        />
+      )}
+
+      {drawerOpen && canWrite ? (
+        <DepartmentDrawer
+          editingDept={editingDept}
+          code={code}
+          setCode={setCode}
+          name={name}
+          setName={setName}
+          formError={formError}
+          isPending={createMutation.isPending || updateMutation.isPending}
+          onSubmit={handleSubmit}
+          onClose={() => setDrawerOpen(false)}
         />
       ) : null}
 
-      {canWrite ? (
-        <form
-          onSubmit={handleCreate}
-          className="hc-card"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 2fr auto",
-            gap: 12,
-            alignItems: "end",
-          }}
-        >
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Code</span>
-            <input
-              data-testid="dept-code-input"
-              className="hc-input"
-              placeholder="e.g. CSE"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              disabled={createMutation.isPending}
-            />
-          </label>
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Department Name</span>
-            <input
-              data-testid="dept-name-input"
-              className="hc-input"
-              placeholder="e.g. Computer Science & Engineering"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={createMutation.isPending}
-            />
-          </label>
-          <button
-            type="submit"
-            data-testid="dept-create-btn"
-            className="hc-btn hc-btn-primary"
-            disabled={createMutation.isPending}
-          >
-            {createMutation.isPending ? "Saving..." : "Add Department"}
-          </button>
-        </form>
+      {confirmToggleDept ? (
+        <ConfirmDialog
+          title={
+            confirmToggleDept.isActive
+              ? "Deactivate Department?"
+              : "Activate Department?"
+          }
+          message={`Are you sure you want to ${confirmToggleDept.isActive ? "deactivate" : "activate"} ${confirmToggleDept.code} (${confirmToggleDept.name})?`}
+          confirmLabel={confirmToggleDept.isActive ? "Deactivate" : "Activate"}
+          destructive={confirmToggleDept.isActive}
+          isPending={updateMutation.isPending}
+          onCancel={() => setConfirmToggleDept(null)}
+          onConfirm={() =>
+            updateMutation.mutate({
+              id: confirmToggleDept.id,
+              isActive: !confirmToggleDept.isActive,
+            })
+          }
+        />
       ) : null}
-
-      <div className="hc-card hc-table-wrap">
-        {listQuery.isLoading ? (
-          <div>Loading departments...</div>
-        ) : listQuery.error ? (
-          <Banner
-            tone="danger"
-            title="Failed to load departments"
-            message={
-              listQuery.error instanceof Error
-                ? listQuery.error.message
-                : "Error"
-            }
-          />
-        ) : (
-          <table className="hc-table">
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Status</th>
-                {canWrite ? <th>Actions</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {(listQuery.data ?? []).map((dept) => (
-                <tr key={dept.id}>
-                  <td style={{ fontWeight: 700 }}>{dept.code}</td>
-                  <td>
-                    {editingId === dept.id ? (
-                      <div style={{ display: "flex", gap: 8 }}>
-                        <input
-                          className="hc-input"
-                          value={editName}
-                          onChange={(e) => setEditName(e.target.value)}
-                        />
-                        <button
-                          type="button"
-                          className="hc-btn hc-btn-primary"
-                          disabled={
-                            updateMutation.isPending ||
-                            editName.trim().length < 2
-                          }
-                          onClick={() =>
-                            updateMutation.mutate({
-                              id: dept.id,
-                              name: editName.trim(),
-                            })
-                          }
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          className="hc-btn hc-btn-ghost"
-                          onClick={() => setEditingId(null)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      dept.name
-                    )}
-                  </td>
-                  <td>
-                    <StatusPill
-                      label={dept.isActive ? "Active" : "Inactive"}
-                      tone={dept.isActive ? "success" : "warning"}
-                    />
-                  </td>
-                  {canWrite ? (
-                    <td>
-                      <div style={{ display: "flex", gap: 8 }}>
-                        <button
-                          type="button"
-                          className="hc-btn hc-btn-secondary"
-                          onClick={() => startEdit(dept)}
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          className="hc-btn hc-btn-ghost"
-                          disabled={updateMutation.isPending}
-                          onClick={() =>
-                            updateMutation.mutate({
-                              id: dept.id,
-                              isActive: !dept.isActive,
-                            })
-                          }
-                        >
-                          {dept.isActive ? "Deactivate" : "Activate"}
-                        </button>
-                      </div>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
     </div>
   );
 }

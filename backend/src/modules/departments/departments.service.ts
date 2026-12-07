@@ -1,4 +1,4 @@
-import { NotFoundError } from '../../errors/AppError';
+import { ForbiddenError, NotFoundError } from '../../errors/AppError';
 import {
   assertDepartmentScope,
   getHodDepartmentIds,
@@ -11,8 +11,12 @@ import type { CreateDepartmentInput, UpdateDepartmentInput } from './departments
 export interface DepartmentsService {
   listForUser(actor: AuthenticatedUser): Promise<readonly DepartmentRecord[]>;
   getByIdForUser(actor: AuthenticatedUser, id: string): Promise<DepartmentRecord>;
-  create(input: CreateDepartmentInput): Promise<DepartmentRecord>;
-  update(id: string, input: UpdateDepartmentInput): Promise<DepartmentRecord>;
+  create(actor: AuthenticatedUser, input: CreateDepartmentInput): Promise<DepartmentRecord>;
+  update(
+    actor: AuthenticatedUser,
+    id: string,
+    input: UpdateDepartmentInput
+  ): Promise<DepartmentRecord>;
 }
 
 /** Coordinates department reads (HOD-scoped) and admin writes. */
@@ -30,7 +34,17 @@ export function createDepartmentsService(repo: DepartmentsRepository): Departmen
       return dept;
     },
 
-    create: (input) => repo.create(input),
-    update: (id, input) => repo.update(id, input),
+    async create(actor, input) {
+      if (!isCampusAdmin(actor)) {
+        throw new ForbiddenError('Only Super Admin and College Admin may create departments');
+      }
+      return repo.create(input);
+    },
+    async update(actor, id, input) {
+      if (!isCampusAdmin(actor)) {
+        throw new ForbiddenError('Only Super Admin and College Admin may update departments');
+      }
+      return repo.update(id, input);
+    },
   };
 }

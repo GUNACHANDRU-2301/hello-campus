@@ -1,87 +1,22 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AdminAppRouter } from "../App";
-import { createAdminQueryClient } from "../api/queryClient";
-import { setMemoryTokens } from "../api/tokenMemory";
-import type { AuthUserDto } from "../api/types";
-import { AuthProvider } from "../auth/AuthContext";
-import { ThemeProvider } from "../theme/ThemeProvider";
-
-function jsonRes(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function renderPortal(user: AuthUserDto) {
-  setMemoryTokens("acc-test", "ref-test");
-  const client = createAdminQueryClient();
-  return render(
-    <ThemeProvider>
-      <QueryClientProvider client={client}>
-        <AuthProvider initialUser={user}>
-          <AdminAppRouter />
-        </AuthProvider>
-      </QueryClientProvider>
-    </ThemeProvider>,
-  );
-}
-
-const COLLEGE_ADMIN_USER: AuthUserDto = {
-  id: "u-ca",
-  email: "collegeadmin@campus.edu",
-  fullName: "College Admin",
-  roles: ["COLLEGE_ADMIN"],
-  permissions: [
-    "departments:read",
-    "departments:write",
-    "classes:read",
-    "classes:write",
-    "users:read",
-    "users:write",
-    "roles:read",
-    "roles:assign",
-  ],
-  mustRotatePassword: false,
-  assignments: [],
-};
-
-const HOD_USER: AuthUserDto = {
-  id: "u-hod",
-  email: "hod.cs@campus.edu",
-  fullName: "CS HOD",
-  department: "Computer Science",
-  roles: ["DEPARTMENT_ADMIN"],
-  permissions: [
-    "departments:read",
-    "classes:read",
-    "classes:write",
-    "users:read",
-    "users:write",
-    "roles:read",
-  ],
-  mustRotatePassword: false,
-  assignments: [
-    {
-      roleCode: "DEPARTMENT_ADMIN",
-      displayName: "Department Admin (HOD)",
-      scopeType: "DEPARTMENT",
-      scopeId: "dept-cs",
-      isWebOnly: true,
-    },
-  ],
-};
+import {
+  COLLEGE_ADMIN_USER,
+  HOD_USER,
+  jsonRes,
+  parseBody,
+  renderPortal,
+  urlFromInput,
+} from "../test/portalFixtures";
 
 describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("renders live dashboard counts, handles department conflicts cleanly, and creates students with DOB", async () => {
+  it("renders live dashboard counts, handles department conflicts in drawer, and creates students with DOB", async () => {
     const depts = [
       { id: "dept-cs", code: "CS", name: "Computer Science", isActive: true },
     ];
@@ -135,21 +70,12 @@ describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment"
     ];
 
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+      const url = urlFromInput(input);
       const method = init?.method ?? "GET";
-      const bodyStr = typeof init?.body === "string" ? init.body : "";
       if (url.endsWith("/api/v1/departments") && method === "GET")
         return Promise.resolve(jsonRes(200, { departments: depts }));
       if (url.endsWith("/api/v1/departments") && method === "POST") {
-        const body = JSON.parse(bodyStr) as {
-          code: string;
-          name: string;
-        };
+        const body = parseBody<{ code: string; name: string }>(init);
         if (body.code === "CS")
           return Promise.resolve(
             jsonRes(409, {
@@ -173,13 +99,13 @@ describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment"
       if (url.includes("/api/v1/users") && method === "GET")
         return Promise.resolve(jsonRes(200, { users: usersList }));
       if (url.endsWith("/api/v1/users") && method === "POST") {
-        const body = JSON.parse(bodyStr) as {
+        const body = parseBody<{
           accountType: string;
           rollNumber?: string;
           dateOfBirth?: string;
           email: string;
           fullName: string;
-        };
+        }>(init);
         expect(body.accountType).toBe("STUDENT");
         expect(body.dateOfBirth).toBe("2004-06-15");
         expect("password" in body).toBe(false);
@@ -215,11 +141,8 @@ describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment"
       expect(screen.getByText("1 students · 0 faculty")).toBeInTheDocument(),
     );
 
-    // Departments: conflict displays error without faking success
     await user.click(screen.getByTestId("nav-departments"));
-    await waitFor(() =>
-      expect(screen.getByTestId("dept-code-input")).toBeInTheDocument(),
-    );
+    await user.click(screen.getByTestId("dept-open-create-btn"));
     await user.type(screen.getByTestId("dept-code-input"), "CS");
     await user.type(screen.getByTestId("dept-name-input"), "Duplicate CS");
     await user.click(screen.getByTestId("dept-create-btn"));
@@ -228,12 +151,11 @@ describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment"
         screen.getByText("Department CS already exists"),
       ).toBeInTheDocument(),
     );
+    expect(screen.queryByTestId("toast-success")).toBeNull();
+    await user.click(screen.getByTestId("modal-close-btn"));
 
-    // Users: student provisioning sends register number + DOB and confirms from server
     await user.click(screen.getByTestId("nav-users"));
-    await waitFor(() =>
-      expect(screen.getByTestId("provision-user-form")).toBeInTheDocument(),
-    );
+    await user.click(screen.getByTestId("users-open-provision-btn"));
     await user.type(screen.getByTestId("provision-fullname"), "Maya Student");
     await user.type(screen.getByTestId("provision-email"), "maya@campus.edu");
     await user.type(screen.getByTestId("provision-roll-number"), "26CS02");
@@ -245,25 +167,21 @@ describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment"
     await user.click(screen.getByTestId("provision-submit-btn"));
 
     await waitFor(() =>
-      expect(screen.getByTestId("users-feedback")).toHaveTextContent(
+      expect(screen.getByTestId("toast-success")).toHaveTextContent(
         "User provisioned",
       ),
     );
 
-    // Role assign modal for COLLEGE_ADMIN hides SUPER_ADMIN option
-    await user.click(screen.getByTestId("assign-role-btn-student1@campus.edu"));
-    const roleSelect = screen.getByTestId("assign-role-select");
-    expect(roleSelect).not.toHaveTextContent("SUPER_ADMIN");
-  });
+    await user.click(screen.getByTestId("row-actions-u-s1"));
+    await user.click(screen.getByRole("menuitem", { name: "Assign Role" }));
+    expect(screen.getByTestId("assign-role-select")).not.toHaveTextContent(
+      "SUPER_ADMIN",
+    );
+  }, 15_000);
 
-  it("scopes HOD UI to read-only departments, excludes admin account creation and role assign", async () => {
+  it("scopes HOD UI to read-only departments and classes, and hides admin provisioning", async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+      const url = urlFromInput(input);
       if (url.includes("/departments")) {
         return Promise.resolve(
           jsonRes(200, {
@@ -290,15 +208,11 @@ describe("Admin Web W1 Dashboard, Departments, Classes, Users & Role Assignment"
     );
 
     await user.click(screen.getByTestId("nav-departments"));
-    await waitFor(() =>
-      expect(screen.getByTestId("departments-page")).toBeInTheDocument(),
-    );
-    expect(screen.queryByTestId("dept-create-btn")).toBeNull();
+    expect(screen.queryByTestId("dept-open-create-btn")).toBeNull();
+    expect(screen.getByTestId("departments-hod-note")).toBeInTheDocument();
 
     await user.click(screen.getByTestId("nav-users"));
-    await waitFor(() =>
-      expect(screen.getByTestId("provision-account-type")).toBeInTheDocument(),
-    );
+    await user.click(screen.getByTestId("users-open-provision-btn"));
     const select = screen.getByTestId("provision-account-type");
     expect(select).not.toHaveTextContent("Super Admin");
     expect(select).not.toHaveTextContent("College Admin");

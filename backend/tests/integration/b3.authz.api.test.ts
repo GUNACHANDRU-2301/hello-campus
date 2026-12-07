@@ -61,7 +61,6 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
           'users:write',
           'departments:read',
           'classes:read',
-          'classes:write',
           'calendar:read',
           'calendar:write',
           'timetable:read_published',

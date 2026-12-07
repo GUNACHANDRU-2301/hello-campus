@@ -5,9 +5,14 @@ import type {
   CreateUserPayload,
   DepartmentDto,
 } from "../api/types";
+import { validateUserProvision } from "../api/userValidation";
 import { useAuth } from "../auth/AuthContext";
 import { isCampusWideAdmin } from "../auth/roleUtils";
 import { Banner } from "./Feedback";
+import {
+  StaffProvisionFields,
+  StudentProvisionFields,
+} from "./UserProvisionFields";
 
 export function UserProvisionForm({
   departments,
@@ -60,124 +65,34 @@ export function UserProvisionForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isPending) return;
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanName = fullName.trim();
-    if (!cleanEmail.includes("@") || cleanName.length < 2) {
-      setFormError("Enter a valid full name and institutional email.");
-      return;
-    }
-
-    if (accountType === "STUDENT") {
-      if (
-        rollNumber.trim().length < 2 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)
-      ) {
-        setFormError(
-          "Student requires register number and valid Date of Birth (YYYY-MM-DD).",
-        );
-        return;
-      }
-      if (!activeDeptId || !classId) {
-        setFormError("Select both department and class for the student.");
-        return;
-      }
-      setFormError(null);
-      onSubmitPayload({
-        accountType: "STUDENT",
-        email: cleanEmail,
-        fullName: cleanName,
-        rollNumber: rollNumber.trim().toUpperCase(),
-        dateOfBirth,
-        departmentId: activeDeptId,
-        classId,
-      });
-      return;
-    }
-
-    if (
-      tempPassword.length < 8 ||
-      !/[a-z]/.test(tempPassword) ||
-      !/[A-Z]/.test(tempPassword) ||
-      !/\d/.test(tempPassword)
-    ) {
-      setFormError(
-        "Temporary password must be 8+ characters with upper, lower, and a number.",
-      );
-      return;
-    }
-
-    if (accountType === "FACULTY") {
-      if (
-        staffId.trim().length < 2 ||
-        initials.trim().length < 1 ||
-        activeFacultyDepts.length === 0
-      ) {
-        setFormError(
-          "Faculty requires staff ID, initials, and at least one department.",
-        );
-        return;
-      }
-      setFormError(null);
-      onSubmitPayload({
-        accountType: "FACULTY",
-        email: cleanEmail,
-        fullName: cleanName,
-        staffId: staffId.trim().toUpperCase(),
-        initials: initials.trim().toUpperCase(),
-        ...(designation.trim() ? { designation: designation.trim() } : {}),
-        password: tempPassword,
-        departmentIds: activeFacultyDepts,
-      });
-      return;
-    }
-
-    if (accountType === "DEPARTMENT_ADMIN") {
-      if (!activeDeptId) {
-        setFormError("Select a department for the HOD account.");
-        return;
-      }
-      setFormError(null);
-      onSubmitPayload({
-        accountType: "DEPARTMENT_ADMIN",
-        email: cleanEmail,
-        fullName: cleanName,
-        password: tempPassword,
-        departmentId: activeDeptId,
-      });
-      return;
-    }
-
-    setFormError(null);
-    onSubmitPayload({
+    const result = validateUserProvision({
       accountType,
-      email: cleanEmail,
-      fullName: cleanName,
-      password: tempPassword,
+      email,
+      fullName,
+      rollNumber,
+      dateOfBirth,
+      activeDeptId,
+      classId,
+      staffId,
+      initials,
+      designation,
+      activeFacultyDepts,
+      tempPassword,
     });
+    if (result.error || !result.payload) {
+      setFormError(result.error ?? "Invalid details");
+      return;
+    }
+    setFormError(null);
+    onSubmitPayload(result.payload);
   };
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="hc-card"
       data-testid="provision-user-form"
-      style={{ display: "flex", flexDirection: "column", gap: 14 }}
+      className="hc-form"
     >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 8,
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: 16 }}>Provision User Account</h2>
-        <span style={{ fontSize: 12, color: "var(--hc-text-secondary)" }}>
-          All new accounts require password change on first login.
-        </span>
-      </div>
-
       {formError ? (
         <Banner
           tone="danger"
@@ -187,22 +102,8 @@ export function UserProvisionForm({
         />
       ) : null}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: 12,
-        }}
-      >
-        <label
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
+      <div className="hc-grid-fields">
+        <label className="hc-field">
           <span>Account Type</span>
           <select
             data-testid="provision-account-type"
@@ -230,15 +131,7 @@ export function UserProvisionForm({
           </select>
         </label>
 
-        <label
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
+        <label className="hc-field">
           <span>Full Name</span>
           <input
             data-testid="provision-fullname"
@@ -250,15 +143,7 @@ export function UserProvisionForm({
           />
         </label>
 
-        <label
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
+        <label className="hc-field">
           <span>Institutional Email</span>
           <input
             data-testid="provision-email"
@@ -273,258 +158,41 @@ export function UserProvisionForm({
       </div>
 
       {accountType === "STUDENT" ? (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-            gap: 12,
+        <StudentProvisionFields
+          rollNumber={rollNumber}
+          setRollNumber={setRollNumber}
+          dateOfBirth={dateOfBirth}
+          setDateOfBirth={setDateOfBirth}
+          activeDeptId={activeDeptId}
+          onDeptChange={(id) => {
+            setDepartmentId(id);
+            setClassId("");
           }}
-        >
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Register Number</span>
-            <input
-              data-testid="provision-roll-number"
-              className="hc-input"
-              placeholder="e.g. 26CSE042"
-              value={rollNumber}
-              onChange={(e) => setRollNumber(e.target.value)}
-              disabled={isPending}
-            />
-          </label>
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Date of Birth (Initial DDMMYYYY Password)</span>
-            <input
-              data-testid="provision-dob"
-              className="hc-input"
-              type="date"
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-              disabled={isPending}
-            />
-          </label>
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Department</span>
-            <select
-              data-testid="provision-student-dept"
-              className="hc-select"
-              value={activeDeptId}
-              onChange={(e) => {
-                setDepartmentId(e.target.value);
-                setClassId("");
-              }}
-              disabled={isPending}
-            >
-              <option value="">Select department</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.code} — {d.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Class</span>
-            <select
-              data-testid="provision-student-class"
-              className="hc-select"
-              value={classId}
-              onChange={(e) => setClassId(e.target.value)}
-              disabled={isPending || !activeDeptId}
-            >
-              <option value="">Select class</option>
-              {classesForDept.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} — {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+          classId={classId}
+          setClassId={setClassId}
+          departments={departments}
+          classesForDept={classesForDept}
+          isPending={isPending}
+        />
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-            gap: 12,
-          }}
-        >
-          {accountType === "FACULTY" ? (
-            <>
-              <label
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                <span>Staff ID</span>
-                <input
-                  data-testid="provision-staff-id"
-                  className="hc-input"
-                  placeholder="e.g. FAC-CSE-09"
-                  value={staffId}
-                  onChange={(e) => setStaffId(e.target.value)}
-                  disabled={isPending}
-                />
-              </label>
-              <label
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                <span>Initials</span>
-                <input
-                  data-testid="provision-initials"
-                  className="hc-input"
-                  placeholder="e.g. AM"
-                  value={initials}
-                  onChange={(e) => setInitials(e.target.value)}
-                  disabled={isPending}
-                />
-              </label>
-              <label
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                <span>Designation (Optional)</span>
-                <input
-                  className="hc-input"
-                  placeholder="Assistant Professor"
-                  value={designation}
-                  onChange={(e) => setDesignation(e.target.value)}
-                  disabled={isPending}
-                />
-              </label>
-            </>
-          ) : null}
-
-          {accountType === "DEPARTMENT_ADMIN" ? (
-            <label
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              <span>Department</span>
-              <select
-                className="hc-select"
-                value={activeDeptId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                disabled={isPending}
-              >
-                <option value="">Select department</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.code} — {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-
-          <label
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
-            <span>Temporary Password</span>
-            <input
-              data-testid="provision-temp-password"
-              className="hc-input"
-              type="password"
-              placeholder="8+ chars (upper, lower, digit)"
-              value={tempPassword}
-              onChange={(e) => setTempPassword(e.target.value)}
-              disabled={isPending}
-            />
-          </label>
-        </div>
+        <StaffProvisionFields
+          accountType={accountType}
+          staffId={staffId}
+          setStaffId={setStaffId}
+          initials={initials}
+          setInitials={setInitials}
+          designation={designation}
+          setDesignation={setDesignation}
+          activeDeptId={activeDeptId}
+          setDepartmentId={setDepartmentId}
+          tempPassword={tempPassword}
+          setTempPassword={setTempPassword}
+          departments={departments}
+          activeFacultyDepts={activeFacultyDepts}
+          toggleFacultyDept={toggleFacultyDept}
+          isPending={isPending}
+        />
       )}
-
-      {accountType === "FACULTY" ? (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 10,
-            alignItems: "center",
-          }}
-        >
-          <span style={{ fontSize: 13, fontWeight: 600 }}>
-            Faculty Departments:
-          </span>
-          {departments.map((d) => (
-            <label
-              key={d.id}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                fontSize: 13,
-              }}
-            >
-              <input
-                type="checkbox"
-                data-testid={`provision-fac-dept-${d.code}`}
-                checked={activeFacultyDepts.includes(d.id)}
-                onChange={() => toggleFacultyDept(d.id)}
-                disabled={isPending}
-              />
-              <span>{d.code}</span>
-            </label>
-          ))}
-        </div>
-      ) : null}
 
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <button

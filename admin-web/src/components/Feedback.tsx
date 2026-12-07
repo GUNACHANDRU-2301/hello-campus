@@ -82,3 +82,15 @@ export function StatusPill({
     </span>
   );
 }
+
+export function SkeletonBlock({
+  height = 18,
+  width = "100%",
+}: {
+  readonly height?: number;
+  readonly width?: string;
+}) {
+  return (
+    <div className="hc-skeleton" style={{ height, width }} aria-hidden="true" />
+  );
+}

@@ -28,7 +28,8 @@ export function createDepartmentsController(service: DepartmentsService) {
 
     create: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
-        const department = await service.create(req.body as CreateDepartmentInput);
+        if (!req.authUser) throw new UnauthorizedError();
+        const department = await service.create(req.authUser, req.body as CreateDepartmentInput);
         res.status(201).json({ department });
       } catch (err) {
         next(err);
@@ -37,7 +38,9 @@ export function createDepartmentsController(service: DepartmentsService) {
 
     update: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
+        if (!req.authUser) throw new UnauthorizedError();
         const department = await service.update(
+          req.authUser,
           String(req.params.id),
           req.body as UpdateDepartmentInput
         );

@@ -62,10 +62,10 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 - `PATCH /api/v1/departments/:id` (`departments:write`) — `{ name?, isActive? }`.
 
 ### Classes (`/api/v1/classes`)
-- `GET /api/v1/classes?departmentId=` (`classes:read`) — Campus admins see all; HOD restricted strictly to own department.
-- `GET /api/v1/classes/:id` (`classes:read`) — Department-scoped.
-- `POST /api/v1/classes` (`classes:write`) — `{ departmentId, code, name, academicBatch, semester }`. HOD restricted to own department (`403` otherwise).
-- `PATCH /api/v1/classes/:id` (`classes:write`) — `{ name?, academicBatch?, semester?, isActive? }`. HOD restricted to own department.
+- `GET /api/v1/classes?departmentId=` (`classes:read`) — Campus admins see all; HOD restricted strictly to own department (`403` when querying another `departmentId`).
+- `GET /api/v1/classes/:id` (`classes:read`) — Department-scoped (`403` for HOD outside own department).
+- `POST /api/v1/classes` (`classes:write`, Campus/Super Admin only) — `{ departmentId, code, name, academicBatch, semester }`. `DEPARTMENT_ADMIN` (HOD) is blocked with `403` even for their own department.
+- `PATCH /api/v1/classes/:id` (`classes:write`, Campus/Super Admin only) — `{ name?, academicBatch?, semester?, isActive? }`. `DEPARTMENT_ADMIN` (HOD) is blocked with `403`.
 
 ### Admin / HOD User Provisioning (`/api/v1/users`)
 - `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department. Returns `mustRotatePassword` and scoped `assignments`.

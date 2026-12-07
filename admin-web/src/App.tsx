@@ -5,6 +5,7 @@ import { createAdminQueryClient } from "./api/queryClient";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { isWebAdminAuthorized } from "./auth/roleUtils";
 import { type AdminSectionKey, AdminShellLayout } from "./components/Layout";
+import { ToastProvider } from "./components/ToastProvider";
 import { CalendarPage } from "./pages/CalendarPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -48,11 +49,13 @@ export function App() {
 
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AdminAppRouter />
-        </AuthProvider>
-      </QueryClientProvider>
+      <ToastProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <AdminAppRouter />
+          </AuthProvider>
+        </QueryClientProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

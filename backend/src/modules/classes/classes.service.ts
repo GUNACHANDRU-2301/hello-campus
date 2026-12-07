@@ -1,4 +1,4 @@
-import { NotFoundError } from '../../errors/AppError';
+import { ForbiddenError, NotFoundError } from '../../errors/AppError';
 import {
   assertDepartmentScope,
   getHodDepartmentIds,
@@ -22,7 +22,7 @@ export interface ClassesService {
 /** Coordinates department-scoped class CRUD (HOD strictly within own department). */
 export function createClassesService(repo: ClassesRepository): ClassesService {
   return {
-    list(actor, query) {
+    async list(actor, query) {
       if (query.departmentId) {
         assertDepartmentScope(actor, query.departmentId);
         return repo.list({ departmentIds: [query.departmentId] });
@@ -38,12 +38,22 @@ export function createClassesService(repo: ClassesRepository): ClassesService {
       return cls;
     },
 
-    create(actor, input) {
+    async create(actor, input) {
+      if (!isCampusAdmin(actor)) {
+        throw new ForbiddenError(
+          'Only Super Admin and College Admin may create, update, or deactivate classes'
+        );
+      }
       assertDepartmentScope(actor, input.departmentId);
       return repo.create(input);
     },
 
     async update(actor, id, input) {
+      if (!isCampusAdmin(actor)) {
+        throw new ForbiddenError(
+          'Only Super Admin and College Admin may create, update, or deactivate classes'
+        );
+      }
       const existing = await repo.findById(id);
       if (!existing) throw new NotFoundError('Class not found');
       assertDepartmentScope(actor, existing.departmentId);

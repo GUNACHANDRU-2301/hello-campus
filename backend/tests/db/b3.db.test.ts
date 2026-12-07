@@ -111,16 +111,27 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       loginToken(app, stuAEmail, '14052004'),
     ]);
 
-    const hodReq = (method: 'post' | 'put', url: string, payload: object, code: number) =>
-      request(app)[method](url).set('Authorization', `Bearer ${hodTok}`).send(payload).expect(code);
+    const hodReq = (
+      method: 'get' | 'post' | 'put' | 'patch',
+      url: string,
+      payload: object | undefined,
+      code: number
+    ) => {
+      const req = request(app)[method](url).set('Authorization', `Bearer ${hodTok}`);
+      return (payload ? req.send(payload) : req).expect(code);
+    };
 
+    const denyCls = {
+      departmentId: deptA.id,
+      code: 'A9',
+      name: 'X',
+      academicBatch: '2026',
+      semester: 1,
+    };
     await Promise.all([
-      hodReq(
-        'post',
-        '/api/v1/classes',
-        { departmentId: deptB.id, code: 'B2', name: 'B2', academicBatch: '2026', semester: 1 },
-        403
-      ),
+      hodReq('post', '/api/v1/classes', denyCls, 403),
+      hodReq('patch', `/api/v1/classes/${clsA1.id}`, { isActive: false }, 403),
+      hodReq('get', `/api/v1/classes?departmentId=${deptB.id}`, undefined, 403),
       hodReq(
         'post',
         '/api/v1/users',

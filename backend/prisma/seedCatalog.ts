@@ -108,7 +108,6 @@ export const SYSTEM_ROLES = [
       'users:write',
       'departments:read',
       'classes:read',
-      'classes:write',
       'calendar:read',
       'calendar:write',
       'timetable:read_published',

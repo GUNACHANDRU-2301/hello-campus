@@ -47,13 +47,25 @@ export async function seedRbacAndSuperAdmin(
   const roleByCode = new Map(allRoles.map((r) => [r.code, r.id]));
 
   const rpLinks: Array<{ roleId: string; permissionId: string }> = [];
+  const systemRoleAllowedPermIds = new Map<string, string[]>();
   for (const roleDef of SYSTEM_ROLES) {
     const roleId = roleByCode.get(roleDef.code);
     if (!roleId) continue;
+    const allowedIds: string[] = [];
     for (const permCode of roleDef.permissions) {
       const permissionId = permByCode.get(permCode);
-      if (permissionId) rpLinks.push({ roleId, permissionId });
+      if (permissionId) {
+        rpLinks.push({ roleId, permissionId });
+        allowedIds.push(permissionId);
+      }
     }
+    if (roleDef.isSystem) systemRoleAllowedPermIds.set(roleId, allowedIds);
+  }
+
+  for (const [roleId, allowedIds] of systemRoleAllowedPermIds.entries()) {
+    await prisma.rolePermission.deleteMany({
+      where: { roleId, permissionId: { notIn: allowedIds } },
+    });
   }
 
   if (!adminInput || !passwordHash) {

@@ -2,14 +2,17 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  ChevronRight,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Sun,
   Users,
 } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
 
 import type { AuthUserDto } from "../api/types";
 import { formatRoleLabel, getPrimaryWebRole } from "../auth/roleUtils";
@@ -47,37 +50,62 @@ export function AdminShellLayout({
   readonly children: React.ReactNode;
 }) {
   const { mode, toggleMode } = useTheme();
+  const [collapsed, setCollapsed] = useState(false);
   const webRole = getPrimaryWebRole(user);
+  const activeItem =
+    NAV_ITEMS.find((item) => item.key === activeSection) ?? NAV_ITEMS[0]!;
 
   return (
     <div className="hc-shell" data-testid="admin-shell">
-      <aside className="hc-sidebar">
+      <aside
+        className="hc-sidebar"
+        data-collapsed={collapsed}
+        data-testid="admin-sidebar"
+      >
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 10,
+            justifyContent: collapsed ? "center" : "space-between",
+            gap: 8,
             padding: "4px 6px",
           }}
         >
-          <BrandLogo size={36} />
-          <div>
-            <div
-              style={{
-                fontWeight: 700,
-                fontSize: 15,
-                letterSpacing: "-0.02em",
-              }}
-            >
-              Hello Campus
-            </div>
-            <div style={{ fontSize: 11, color: "#B8F500", fontWeight: 600 }}>
-              Admin Portal
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <BrandLogo size={36} />
+            <div className="hc-nav-label">
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: 15,
+                  letterSpacing: "-0.02em",
+                }}
+              >
+                Hello Campus
+              </div>
+              <div style={{ fontSize: 11, color: "#B8F500", fontWeight: 600 }}>
+                Admin Portal
+              </div>
             </div>
           </div>
+          <button
+            type="button"
+            className="hc-nav-btn"
+            style={{ width: "auto", padding: 6 }}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-testid="collapse-sidebar-btn"
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={16} />
+            ) : (
+              <PanelLeftClose size={16} />
+            )}
+          </button>
         </div>
 
         <nav
+          aria-label="Primary navigation"
           style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}
         >
           {NAV_ITEMS.map((item) => {
@@ -86,13 +114,15 @@ export function AdminShellLayout({
               <button
                 key={item.key}
                 type="button"
+                title={item.label}
+                aria-label={item.label}
                 data-testid={`nav-${item.key}`}
                 className="hc-nav-btn"
                 data-active={activeSection === item.key}
                 onClick={() => onSelectSection(item.key)}
               >
                 <Icon size={17} />
-                <span>{item.label}</span>
+                <span className="hc-nav-label">{item.label}</span>
               </button>
             );
           })}
@@ -109,20 +139,24 @@ export function AdminShellLayout({
           <button
             type="button"
             className="hc-nav-btn"
+            aria-label={mode === "light" ? "Dark Mode" : "Light Mode"}
             data-testid="theme-toggle-btn"
             onClick={toggleMode}
           >
             {mode === "light" ? <Moon size={16} /> : <Sun size={16} />}
-            <span>{mode === "light" ? "Dark Mode" : "Light Mode"}</span>
+            <span className="hc-nav-label">
+              {mode === "light" ? "Dark Mode" : "Light Mode"}
+            </span>
           </button>
           <button
             type="button"
             className="hc-nav-btn"
+            aria-label="Sign Out"
             data-testid="logout-btn"
             onClick={onSignOut}
           >
             <LogOut size={16} />
-            <span>Sign Out</span>
+            <span className="hc-nav-label">Sign Out</span>
           </button>
         </div>
       </aside>
@@ -130,15 +164,28 @@ export function AdminShellLayout({
       <div className="hc-main">
         <header className="hc-topbar">
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{user.fullName}</div>
-            <div style={{ fontSize: 12, color: "var(--hc-text-secondary)" }}>
-              {user.email}
-              {user.department ? ` · ${user.department}` : ""}
+            <div className="hc-breadcrumbs" data-testid="topbar-breadcrumbs">
+              <span>Hello Campus</span>
+              <ChevronRight size={13} />
+              <span>{activeItem.label}</span>
+            </div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>
+              {activeItem.label}
             </div>
           </div>
-          <StatusPill label={formatRoleLabel(webRole)} tone="info" />
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontWeight: 600, fontSize: 13 }}>
+                {user.fullName}
+              </div>
+              <div style={{ fontSize: 11, color: "var(--hc-text-secondary)" }}>
+                {user.email}
+                {user.department ? ` · ${user.department}` : ""}
+              </div>
+            </div>
+            <StatusPill label={formatRoleLabel(webRole)} tone="info" />
+          </div>
         </header>
-
         <main className="hc-content">{children}</main>
       </div>
     </div>
