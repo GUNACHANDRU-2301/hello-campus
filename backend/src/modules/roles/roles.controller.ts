@@ -27,7 +27,7 @@ export function createRolesController(service: RolesService) {
     assign: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         if (!req.authUser) throw new UnauthorizedError();
-        const assignment = await service.assignRole(req.authUser.id, req.body as AssignRoleInput);
+        const assignment = await service.assignRole(req.authUser, req.body as AssignRoleInput);
         res.status(200).json({ assignment });
       } catch (err) {
         next(err);

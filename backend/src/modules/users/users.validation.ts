@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError';
+import type { RoleAssignmentSummary } from '../auth/auth.types';
 import type { CreateUserInput } from './users.schema';
 
 export interface ProvisionedUserRecord {
@@ -8,7 +9,9 @@ export interface ProvisionedUserRecord {
   readonly email: string;
   readonly fullName: string;
   readonly isActive: boolean;
+  readonly mustRotatePassword: boolean;
   readonly roles: readonly string[];
+  readonly assignments: readonly RoleAssignmentSummary[];
   readonly student?: {
     readonly id: string;
     readonly rollNumber: string;
@@ -28,7 +31,14 @@ export const userSelect = {
   email: true,
   fullName: true,
   isActive: true,
-  roleAssignments: { select: { role: { select: { code: true } } } },
+  mustRotatePassword: true,
+  roleAssignments: {
+    select: {
+      scopeType: true,
+      scopeId: true,
+      role: { select: { code: true, displayName: true, isWebOnly: true } },
+    },
+  },
   studentProfile: {
     select: { id: true, rollNumber: true, departmentId: true, classId: true },
   },
@@ -47,7 +57,12 @@ export type UserRow = {
   email: string;
   fullName: string;
   isActive: boolean;
-  roleAssignments: Array<{ role: { code: string } }>;
+  mustRotatePassword: boolean;
+  roleAssignments: Array<{
+    scopeType: string;
+    scopeId: string;
+    role: { code: string; displayName: string; isWebOnly: boolean };
+  }>;
   studentProfile: { id: string; rollNumber: string; departmentId: string; classId: string } | null;
   facultyProfile: {
     id: string;
@@ -64,7 +79,15 @@ export function mapUser(row: UserRow): ProvisionedUserRecord {
     email: row.email,
     fullName: row.fullName,
     isActive: row.isActive,
+    mustRotatePassword: row.mustRotatePassword,
     roles: [...new Set(row.roleAssignments.map((r) => r.role.code))],
+    assignments: row.roleAssignments.map((r) => ({
+      roleCode: r.role.code,
+      displayName: r.role.displayName,
+      scopeType: r.scopeType,
+      scopeId: r.scopeId,
+      isWebOnly: r.role.isWebOnly,
+    })),
     ...(row.studentProfile ? { student: row.studentProfile } : {}),
     ...(row.facultyProfile
       ? {

@@ -39,6 +39,9 @@ Only items implemented and verified with passing checks/tests are marked complet
   - Added multi-stage non-root `backend/Dockerfile` + `.dockerignore`, `start:prod`, strict `NODE_ENV=production` validation (strong non-placeholder JWT secrets, exact `https://` CORS origins, configurable `TRUST_PROXY`, `/health` rate-limit exemption).
   - Added S3-compatible Cloudflare R2 `StorageProvider` (`r2Storage.ts`, `storageFactory.ts`, `STORAGE_PROVIDER=local|r2`) preserving identical authorization and private streaming download rules.
   - Enforced credential-free `https://` `EXPO_PUBLIC_API_BASE_URL` in mobile release builds (`!__DEV__`), added `mobile/eas.json` APK/AAB profiles, sanitized `.env.example` templates, and authored [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).
+- **Step W1 — Admin Web Portal Foundation (`/admin-web`):** Complete
+  - Created React + Vite + strict TypeScript `/admin-web` using Hello Campus brand tokens (`#B8F500`, `#171717`, `#F8F8F5`) with light/dark toggle, in-memory token store (`tokenMemory.ts`, zero `localStorage`/`sessionStorage`), single-flight 401 refresh rotation, forced password rotation (`ForcePasswordChangePage`), and strict web role gate (`SUPER_ADMIN`, `COLLEGE_ADMIN`, `DEPARTMENT_ADMIN` vs `"Please use the mobile app"` screen).
+  - Built live Dashboard counts, Departments CRUD (read-only for HOD), scoped Classes CRUD, and Users provisioning (Student register number + DOB, Faculty/Staff temp password) + Campus/Super Admin Role Assignment UI (`POST /api/v1/roles/assign` hardened on backend against `COLLEGE_ADMIN` escalating to `SUPER_ADMIN`). Timetable builder UI remains scoped for Step W2.
 
 ## Phase D — Screen Implementation (Incremental)
 - [x] **1. Splash + Onboarding** (`OnboardingScreen`, 3 slides, skippable, dynamic `CAMPUS_RULES`, light & dark tested)

@@ -76,7 +76,14 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
       userStub(
         collegeAdminId,
         'COLLEGE_ADMIN',
-        ['auth:self', 'users:write', 'departments:write', 'classes:write', 'timetable:manage'],
+        [
+          'auth:self',
+          'roles:assign',
+          'users:write',
+          'departments:write',
+          'classes:write',
+          'timetable:manage',
+        ],
         'CAMPUS',
         ''
       ),
@@ -189,6 +196,21 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
         fullName: 'Esc2',
         password: 'Password123!',
       })
+      .expect(403);
+    await request(app)
+      .post('/api/v1/roles/assign')
+      .set('Authorization', `Bearer ${hodToken}`)
+      .send({
+        targetUserId: studentId,
+        roleCode: 'DEPARTMENT_ADMIN',
+        scopeType: 'CAMPUS',
+        scopeId: '',
+      })
+      .expect(403);
+    await request(app)
+      .post('/api/v1/roles/assign')
+      .set('Authorization', `Bearer ${cAdminToken}`)
+      .send({ targetUserId: studentId, roleCode: 'SUPER_ADMIN', scopeType: 'CAMPUS', scopeId: '' })
       .expect(403);
   });
 

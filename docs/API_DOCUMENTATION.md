@@ -47,7 +47,7 @@ Rate-limited via `authLimiter` with per-account database lockout (5 failed attem
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/roles` | `roles:read` | Lists system + custom roles (`STUDENT`/`FACULTY` -> `403`). |
 | `POST` | `/api/v1/roles` | `roles:write` (`SUPER_ADMIN`) | `{ code, displayName, description?, isWebOnly, permissionCodes }` -> adds new role without schema enum changes. |
-| `POST` | `/api/v1/roles/assign` | `roles:assign` | `{ targetUserId, roleCode, scopeType, scopeId }` -> upserts scoped assignment (`assignedByUserId` from JWT user). |
+| `POST` | `/api/v1/roles/assign` | `roles:assign` | `{ targetUserId, roleCode, scopeType, scopeId }` -> upserts scoped assignment (`assignedByUserId` from JWT user). Only `SUPER_ADMIN` can assign `SUPER_ADMIN` (`403` for `COLLEGE_ADMIN`). |
 
 ---
 
@@ -68,7 +68,7 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 - `PATCH /api/v1/classes/:id` (`classes:write`) — `{ name?, academicBatch?, semester?, isActive? }`. HOD restricted to own department.
 
 ### Admin / HOD User Provisioning (`/api/v1/users`)
-- `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department.
+- `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department. Returns `mustRotatePassword` and scoped `assignments`.
 - `POST /api/v1/users` (`users:write`):
   - `accountType: "STUDENT"`: requires `rollNumber` (normalized uppercase, globally unique across students and faculty), `dateOfBirth` (`YYYY-MM-DD`, stored on `students.date_of_birth` and used to derive initial Argon2id password `DDMMYYYY`, never stored/logged in plain text), `departmentId`, `classId` (must belong to `departmentId`). Sets `mustRotatePassword: true`. One student = one department + one class.
   - `accountType: "FACULTY"`: requires `staffId` (normalized uppercase, globally unique across students and faculty), admin/HOD-supplied strong temporary `password`, `initials`, `designation?`, `departmentIds[]` (1+ departments). Sets `mustRotatePassword: true`.

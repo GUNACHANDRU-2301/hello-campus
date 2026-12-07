@@ -160,3 +160,11 @@ When campus usage outgrows free-tier limits (e.g., Hetzner / DigitalOcean / AWS 
 2. Place **Caddy** or **Nginx** in front of the `backend/Dockerfile` container for automatic Let's Encrypt TLS (`https://`) terminating on port `443` and forwarding to container port `4000`.
 3. Keep `TRUST_PROXY=1`, `NODE_ENV=production`, `STORAGE_PROVIDER=r2` (continue reading the exact same R2 bucket without moving files), and either keep Neon paid Postgres or migrate PostgreSQL using `pg_dump` / `pg_restore` into managed/self-hosted PostgreSQL with automated off-site encrypted snapshots.
 4. Zero mobile code changes are needed if you keep `api.yourdomain.edu` stable via DNS/CNAME from pilot day 1.
+
+---
+
+## 10. Admin Web Portal (`/admin-web`) — Local & Production Notes
+
+1. **Local Development**: run `npm run dev` in `admin-web/` (Vite serves on `http://localhost:5173` and proxies `/api`, `/health`, and `/ready` to `http://localhost:4000` with no CORS adjustment required).
+2. **Production Static Hosting**: run `npm run build` in `admin-web/` with `VITE_API_BASE_URL=https://<your-backend-origin>` (production builds reject non-HTTPS or credential-bearing URLs) and include the Admin Web `https://` origin in backend `CORS_ORIGINS`.
+3. **Token Storage Choice**: `admin-web/src/api/tokenMemory.ts` keeps both the access token and rotated refresh token strictly in JS runtime memory (zero `localStorage` / `sessionStorage` writes) using `/api/v1/auth/refresh` rotation within active tabs. Full page reload clears memory and prompts sign-in; cross-reload persistence without `localStorage` would require adding an `HttpOnly; SameSite=Strict; Secure` cookie flow later.
