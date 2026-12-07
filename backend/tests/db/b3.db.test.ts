@@ -78,9 +78,9 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       departmentId,
       classId,
       rollNumber,
+      dateOfBirth: '2004-05-14',
       email,
       fullName: rollNumber,
-      password: 'Password123!',
     });
     const [, facUser] = await Promise.all([
       provisionAccount(app, saTok, {
@@ -107,7 +107,7 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
     const [hodTok, facTok, stuATok] = await Promise.all([
       loginToken(app, hodEmail, 'Password123!'),
       loginToken(app, facEmail, 'Password123!'),
-      loginToken(app, stuAEmail, 'Password123!'),
+      loginToken(app, stuAEmail, '14052004'),
     ]);
 
     const hodReq = (method: 'post' | 'put', url: string, payload: object, code: number) =>

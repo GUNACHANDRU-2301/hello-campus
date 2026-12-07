@@ -10,6 +10,7 @@ const REDACT_PATHS = [
   '*.currentPassword',
   '*.newPassword',
   '*.passwordHash',
+  '*.dateOfBirth',
   '*.refreshToken',
   '*.accessToken',
   '*.tokenHash',

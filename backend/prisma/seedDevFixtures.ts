@@ -22,12 +22,26 @@ export async function upsertDemoAccount(
     scopeType: string;
     scopeId: string;
     passwordHash: string;
+    mustRotatePassword?: boolean;
   }
 ) {
+  const mustRotatePassword = Boolean(opts.mustRotatePassword);
   const user = await prisma.user.upsert({
     where: { email: opts.email },
-    update: { fullName: opts.fullName, passwordHash: opts.passwordHash, isActive: true },
-    create: { email: opts.email, fullName: opts.fullName, passwordHash: opts.passwordHash },
+    update: {
+      fullName: opts.fullName,
+      passwordHash: opts.passwordHash,
+      isActive: true,
+      mustRotatePassword,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    },
+    create: {
+      email: opts.email,
+      fullName: opts.fullName,
+      passwordHash: opts.passwordHash,
+      mustRotatePassword,
+    },
   });
   const role = await prisma.role.findUniqueOrThrow({ where: { code: opts.roleCode } });
   await prisma.userRoleAssignment.upsert({

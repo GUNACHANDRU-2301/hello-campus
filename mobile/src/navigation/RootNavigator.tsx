@@ -8,6 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
 
 import { AdminWebPortalScreen } from '../screens/admin/AdminWebPortalScreen';
+import { ForcePasswordChangeScreen } from '../screens/auth/ForcePasswordChangeScreen';
 import { AnnouncementsScreen } from '../screens/shared/AnnouncementsScreen';
 import { MaterialsScreen } from '../screens/shared/MaterialsScreen';
 import { ProfileSettingsScreen } from '../screens/shared/ProfileSettingsScreen';
@@ -85,6 +86,8 @@ export function RootNavigator() {
     <NavigationContainer theme={navTheme}>
       {!session ? (
         <AuthStack />
+      ) : session.user.mustRotatePassword ? (
+        <ForcePasswordChangeScreen />
       ) : role === 'admin' ? (
         <AdminWebPortalScreen />
       ) : role === 'faculty' ? (

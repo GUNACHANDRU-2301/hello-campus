@@ -187,7 +187,7 @@ describe('Phase B4b Neon PostgreSQL Assignments, Materials & File Storage DB Tes
     await seedDevSampleData(prisma, 'DemoPass123!', uploadTmpDir);
 
     const app = createApp({ env: { ...buildB3TestEnv(testDbUrl), uploadDir: uploadTmpDir } });
-    const stuTok = await loginToken(app, 'student1.demo@campus.edu', 'DemoPass123!');
+    const stuTok = await loginToken(app, 'student1.demo@campus.edu', '14052004');
     const asgRes = await request(app)
       .get('/api/v1/assignments')
       .set('Authorization', `Bearer ${stuTok}`)

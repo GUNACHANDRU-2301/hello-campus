@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { loadEnvFiles } from '../src/config/env';
 import { hashPassword } from '../src/lib/crypto';
+import { formatDobDdmmyyyy, parseIsoDateOnly } from '../src/modules/auth/auth.policy';
 import { seedRbacAndSuperAdmin } from './seed';
 import { seedDevB5Content } from './seedDevAnnouncements';
 import { seedDevAttendanceSamples } from './seedDevAttendance';
@@ -24,7 +25,13 @@ export async function seedDevSampleData(
     throw new Error('DEV_SEED_PASSWORD must be at least 10 characters long');
   }
   await seedRbacAndSuperAdmin(prisma);
-  const passwordHash = await hashPassword(rawPassword);
+  const dob1 = parseIsoDateOnly('2004-05-14')!;
+  const dob2 = parseIsoDateOnly('2004-09-22')!;
+  const [passwordHash, stu1PasswordHash, stu2PasswordHash] = await Promise.all([
+    hashPassword(rawPassword),
+    hashPassword(formatDobDdmmyyyy(dob1)),
+    hashPassword(formatDobDdmmyyyy(dob2)),
+  ]);
 
   const dept = await prisma.department.upsert({
     where: { code: 'CS-DEMO' },
@@ -59,6 +66,7 @@ export async function seedDevSampleData(
     scopeType: 'CAMPUS',
     scopeId: '',
     passwordHash,
+    mustRotatePassword: true,
   });
   const fac2User = await upsertDemoAccount(prisma, {
     email: 'faculty2.demo@campus.edu',
@@ -67,6 +75,7 @@ export async function seedDevSampleData(
     scopeType: 'CAMPUS',
     scopeId: '',
     passwordHash,
+    mustRotatePassword: true,
   });
   const stu1 = await upsertDemoAccount(prisma, {
     email: 'student1.demo@campus.edu',
@@ -74,7 +83,8 @@ export async function seedDevSampleData(
     roleCode: 'STUDENT',
     scopeType: 'CLASS',
     scopeId: cls.id,
-    passwordHash,
+    passwordHash: stu1PasswordHash,
+    mustRotatePassword: true,
   });
   const stu2 = await upsertDemoAccount(prisma, {
     email: 'student2.demo@campus.edu',
@@ -82,7 +92,8 @@ export async function seedDevSampleData(
     roleCode: 'STUDENT',
     scopeType: 'CLASS',
     scopeId: cls.id,
-    passwordHash,
+    passwordHash: stu2PasswordHash,
+    mustRotatePassword: true,
   });
 
   const fac1 = await prisma.facultyProfile.upsert({
@@ -114,34 +125,35 @@ export async function seedDevSampleData(
   }
 
   const studentProfiles = [];
-  for (const [stu, roll] of [
-    [stu1, 'DEMO2601'],
-    [stu2, 'DEMO2602'],
+  for (const [stu, roll, dob] of [
+    [stu1, 'DEMO2601', dob1],
+    [stu2, 'DEMO2602', dob2],
   ] as const) {
     const profile = await prisma.studentProfile.upsert({
       where: { userId: stu.id },
-      update: { departmentId: dept.id, classId: cls.id },
-      create: { userId: stu.id, rollNumber: roll, departmentId: dept.id, classId: cls.id },
+      update: { rollNumber: roll, dateOfBirth: dob, departmentId: dept.id, classId: cls.id },
+      create: {
+        userId: stu.id,
+        rollNumber: roll,
+        dateOfBirth: dob,
+        departmentId: dept.id,
+        classId: cls.id,
+      },
     });
     studentProfiles.push(profile);
   }
   const [stu1Profile, stu2Profile] = studentProfiles;
 
+  const configData = {
+    dayOrderCycleLength: 6,
+    periodsPerDay: 6,
+    periodsJson: DEV_SAMPLE_PERIODS,
+    breaksJson: DEV_SAMPLE_BREAKS,
+  };
   await prisma.timetableConfig.upsert({
     where: { classId: cls.id },
-    update: {
-      dayOrderCycleLength: 6,
-      periodsPerDay: 6,
-      periodsJson: DEV_SAMPLE_PERIODS,
-      breaksJson: DEV_SAMPLE_BREAKS,
-    },
-    create: {
-      classId: cls.id,
-      dayOrderCycleLength: 6,
-      periodsPerDay: 6,
-      periodsJson: DEV_SAMPLE_PERIODS,
-      breaksJson: DEV_SAMPLE_BREAKS,
-    },
+    update: configData,
+    create: { classId: cls.id, ...configData },
   });
 
   const today = new Date();
@@ -149,16 +161,11 @@ export async function seedDevSampleData(
     const dt = new Date(
       Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + i)
     );
+    const calData = { dayOrder: (i % 6) + 1, isHoliday: false, updatedByUserId: hod.id };
     await prisma.academicCalendarDay.upsert({
       where: { calendarDate_scopeKey: { calendarDate: dt, scopeKey: 'CAMPUS' } },
-      update: { dayOrder: (i % 6) + 1, isHoliday: false, updatedByUserId: hod.id },
-      create: {
-        calendarDate: dt,
-        scopeKey: 'CAMPUS',
-        dayOrder: (i % 6) + 1,
-        isHoliday: false,
-        updatedByUserId: hod.id,
-      },
+      update: calData,
+      create: { calendarDate: dt, scopeKey: 'CAMPUS', ...calData },
     });
   }
 
@@ -169,21 +176,18 @@ export async function seedDevSampleData(
     fac2Id: fac2.id,
   });
 
+  const slotPick = (s: { id: string; periodNumber: number; periodSpan: number }) => ({
+    id: s.id,
+    periodNumber: s.periodNumber,
+    periodSpan: s.periodSpan,
+  });
   const cs101Slot = published.slots.find((slot) => slot.courseCode === 'CS101');
   const cs102Slot = published.slots.find((slot) => slot.courseCode === 'CS102L');
   if (cs101Slot && cs102Slot && stu1Profile && stu2Profile) {
     await seedDevAttendanceSamples(prisma, {
       classId: cls.id,
-      cs101Slot: {
-        id: cs101Slot.id,
-        periodNumber: cs101Slot.periodNumber,
-        periodSpan: cs101Slot.periodSpan,
-      },
-      cs102Slot: {
-        id: cs102Slot.id,
-        periodNumber: cs102Slot.periodNumber,
-        periodSpan: cs102Slot.periodSpan,
-      },
+      cs101Slot: slotPick(cs101Slot),
+      cs102Slot: slotPick(cs102Slot),
       fac1Id: fac1.id,
       fac1UserId: fac1User.id,
       fac2Id: fac2.id,

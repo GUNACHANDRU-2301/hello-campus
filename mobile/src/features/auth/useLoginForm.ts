@@ -15,9 +15,9 @@ export function validateLoginFields(identifier: string, password: string): Login
   const trimmedId = identifier.trim();
 
   if (!trimmedId) {
-    errors.identifier = 'Enter your campus ID or college email.';
-  } else if (trimmedId.length < 3) {
-    errors.identifier = 'Campus ID or email must be at least 3 characters.';
+    errors.identifier = 'Enter your register number, staff ID, or email.';
+  } else if (trimmedId.length < 2) {
+    errors.identifier = 'Identifier must be at least 2 characters.';
   }
 
   if (!password) {

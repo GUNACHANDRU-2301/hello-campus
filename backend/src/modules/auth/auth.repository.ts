@@ -1,85 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
-import type {
-  RefreshTokenRecord,
-  RoleAssignmentSummary,
-  UserWithPasswordRecord,
-} from './auth.types';
-
-const userWithRolesInclude = {
-  roleAssignments: {
-    include: {
-      role: {
-        include: {
-          permissions: {
-            include: { permission: true },
-          },
-        },
-      },
-    },
-  },
-  studentProfile: {
-    select: {
-      rollNumber: true,
-      department: { select: { name: true } },
-      classSection: { select: { name: true } },
-    },
-  },
-  facultyProfile: {
-    select: {
-      staffId: true,
-      departments: {
-        orderBy: { isPrimary: 'desc' },
-        select: { department: { select: { name: true } } },
-      },
-    },
-  },
-} satisfies Prisma.UserInclude;
-
-type DbUserWithRoles = Prisma.UserGetPayload<{ include: typeof userWithRolesInclude }>;
-
-function mapUserRecord(row: DbUserWithRoles): UserWithPasswordRecord {
-  const roleSet = new Set<string>();
-  const permSet = new Set<string>();
-  const assignments: RoleAssignmentSummary[] = [];
-
-  for (const item of row.roleAssignments) {
-    roleSet.add(item.role.code);
-    assignments.push({
-      roleCode: item.role.code,
-      displayName: item.role.displayName,
-      scopeType: item.scopeType,
-      scopeId: item.scopeId,
-      isWebOnly: item.role.isWebOnly,
-    });
-    for (const rp of item.role.permissions) {
-      permSet.add(rp.permission.code);
-    }
-  }
-
-  const department =
-    row.studentProfile?.department.name ??
-    row.facultyProfile?.departments[0]?.department.name ??
-    undefined;
-  const classOrSection = row.studentProfile?.classSection.name ?? undefined;
-  const rollOrStaffId = row.studentProfile?.rollNumber ?? row.facultyProfile?.staffId ?? undefined;
-
-  return {
-    id: row.id,
-    email: row.email,
-    fullName: row.fullName,
-    ...(department ? { department } : {}),
-    ...(classOrSection ? { classOrSection } : {}),
-    ...(rollOrStaffId ? { rollOrStaffId } : {}),
-    passwordHash: row.passwordHash,
-    isActive: row.isActive,
-    tokenVersion: row.tokenVersion,
-    mustRotatePassword: row.mustRotatePassword,
-    roles: [...roleSet],
-    permissions: [...permSet],
-    assignments,
-  };
-}
+import { mapUserRecord, userWithRolesInclude } from './auth.mapper';
+import type { RefreshTokenRecord, UserWithPasswordRecord } from './auth.types';
 
 export interface CreateRefreshTokenData {
   readonly id: string;
@@ -101,8 +23,11 @@ export interface AuditLogData {
 
 export interface AuthRepository {
   findUserByEmail(email: string): Promise<UserWithPasswordRecord | null>;
+  findUserByIdentifierCode(identifier: string): Promise<UserWithPasswordRecord | null>;
   findUserById(userId: string): Promise<UserWithPasswordRecord | null>;
   updateLastLogin(userId: string): Promise<void>;
+  recordFailedLoginAttempt(userId: string, maxAttempts: number, lockoutMs: number): Promise<void>;
+  resetFailedLoginAttempts(userId: string): Promise<void>;
   createRefreshToken(data: CreateRefreshTokenData): Promise<RefreshTokenRecord>;
   findRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
   rotateRefreshToken(oldTokenId: string, nextToken: CreateRefreshTokenData): Promise<void>;
@@ -117,11 +42,30 @@ export interface AuthRepository {
 export function createAuthRepository(prisma: PrismaClient): AuthRepository {
   return {
     async findUserByEmail(email) {
-      const row = await prisma.user.findUnique({
-        where: { email: email.trim().toLowerCase() },
+      const normalized = email.trim().toLowerCase();
+      if (!normalized) return null;
+      const row = await prisma.user.findFirst({
+        where: { email: { equals: normalized, mode: 'insensitive' } },
         include: userWithRolesInclude,
       });
       return row ? mapUserRecord(row) : null;
+    },
+
+    async findUserByIdentifierCode(identifier) {
+      const normalized = identifier.trim();
+      if (!normalized) return null;
+      const matches = await prisma.user.findMany({
+        where: {
+          OR: [
+            { studentProfile: { rollNumber: { equals: normalized, mode: 'insensitive' } } },
+            { facultyProfile: { staffId: { equals: normalized, mode: 'insensitive' } } },
+          ],
+        },
+        take: 2,
+        include: userWithRolesInclude,
+      });
+      if (matches.length !== 1) return null;
+      return mapUserRecord(matches[0]!);
     },
 
     async findUserById(userId) {
@@ -133,7 +77,38 @@ export function createAuthRepository(prisma: PrismaClient): AuthRepository {
     },
 
     async updateLastLogin(userId) {
-      await prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+      await prisma.user.update({
+        where: { id: userId },
+        data: { lastLoginAt: new Date(), failedLoginAttempts: 0, lockedUntil: null },
+      });
+    },
+
+    async recordFailedLoginAttempt(userId, maxAttempts, lockoutMs) {
+      const now = Date.now();
+      await prisma.$transaction(async (tx) => {
+        const cur = await tx.user.findUnique({
+          where: { id: userId },
+          select: { failedLoginAttempts: true, lockedUntil: true },
+        });
+        if (!cur) return;
+        const lockExpired = cur.lockedUntil !== null && cur.lockedUntil.getTime() <= now;
+        const baseAttempts = lockExpired ? 0 : cur.failedLoginAttempts;
+        const nextAttempts = baseAttempts + 1;
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            failedLoginAttempts: nextAttempts,
+            lockedUntil: nextAttempts >= maxAttempts ? new Date(now + lockoutMs) : null,
+          },
+        });
+      });
+    },
+
+    async resetFailedLoginAttempts(userId) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { failedLoginAttempts: 0, lockedUntil: null },
+      });
     },
 
     async createRefreshToken(data) {

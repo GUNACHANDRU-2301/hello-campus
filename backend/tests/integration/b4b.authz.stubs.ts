@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AssignmentsRepository } from '../../src/modules/assignments/assignments.repository';
-import type { AuthRepository } from '../../src/modules/auth/auth.repository';
 import type { UserWithPasswordRecord } from '../../src/modules/auth/auth.types';
 import type { FilesRepository } from '../../src/modules/files/files.repository';
 import type { MaterialsRepository } from '../../src/modules/materials/materials.repository';
+import { makeAuthRepoStub } from './testFixtures';
 
 function userStub(
   id: string,
@@ -67,19 +67,7 @@ export function buildB4bAuthzTestStubs() {
     [fac2User, userStub(fac2User, 'FACULTY', facPerms, 'CAMPUS', '')],
   ]);
 
-  const authRepo: AuthRepository = {
-    findUserByEmail: () => Promise.resolve(null),
-    findUserById: (id) => Promise.resolve(users.get(id) ?? null),
-    updateLastLogin: () => Promise.resolve(),
-    createRefreshToken: () => Promise.reject(new Error('unused')),
-    findRefreshTokenByHash: () => Promise.resolve(null),
-    rotateRefreshToken: () => Promise.resolve(),
-    revokeTokenById: () => Promise.resolve(),
-    revokeTokenFamily: () => Promise.resolve(),
-    revokeAllUserSessionsAndUpdatePassword: () => Promise.resolve(),
-    revokeAllUserTokens: () => Promise.resolve(),
-    recordAudit: () => Promise.resolve(),
-  };
+  const authRepo = makeAuthRepoStub(users);
 
   const assignmentsRepo: AssignmentsRepository = {
     findStudentProfile: (uid) =>

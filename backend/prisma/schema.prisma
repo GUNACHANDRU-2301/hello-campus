@@ -75,9 +75,11 @@ model User {
   fullName           String               @map("full_name") @db.VarChar(160)
   passwordHash       String               @map("password_hash")
   isActive           Boolean              @default(true) @map("is_active")
-  tokenVersion       Int                  @default(0) @map("token_version")
-  mustRotatePassword Boolean              @default(false) @map("must_rotate_password")
-  lastLoginAt        DateTime?            @map("last_login_at")
+  tokenVersion        Int       @default(0) @map("token_version")
+  mustRotatePassword  Boolean   @default(false) @map("must_rotate_password")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  lastLoginAt         DateTime? @map("last_login_at")
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime             @updatedAt @map("updated_at")
   roleAssignments    UserRoleAssignment[] @relation("UserAssignedRoles")
@@ -239,6 +241,7 @@ model StudentProfile {
   id           String       @id @default(uuid()) @db.Uuid
   userId       String       @unique @map("user_id") @db.Uuid
   rollNumber   String       @unique @map("roll_number") @db.VarChar(48)
+  dateOfBirth  DateTime?    @map("date_of_birth") @db.Date
   departmentId String       @map("department_id") @db.Uuid
   classId      String       @map("class_id") @db.Uuid
   createdAt    DateTime     @default(now()) @map("created_at")

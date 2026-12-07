@@ -156,18 +156,30 @@ describe('PostgreSQL Prisma DB Integration Tests (B2)', () => {
       .post('/api/v1/auth/login')
       .send({ email: adminEmail, password: 'SeedSuperAdmin!Password123' })
       .expect(200);
+    await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${adminLogin.body.accessToken as string}`)
+      .send({
+        currentPassword: 'SeedSuperAdmin!Password123',
+        newPassword: 'SeedSuperAdmin!Rotated123',
+      })
+      .expect(200);
+    const adminRotated = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier: adminEmail, password: 'SeedSuperAdmin!Rotated123' })
+      .expect(200);
     const roleCode = `WARDEN_${suffix}`.toUpperCase();
     createdRoleCodes.push(roleCode);
 
     await request(app)
       .post('/api/v1/roles')
-      .set('Authorization', `Bearer ${adminLogin.body.accessToken as string}`)
+      .set('Authorization', `Bearer ${adminRotated.body.accessToken as string}`)
       .send({ code: roleCode, displayName: 'Test DB Warden', permissionCodes: ['auth:self'] })
       .expect(201);
 
     await request(app)
       .post('/api/v1/roles/assign')
-      .set('Authorization', `Bearer ${adminLogin.body.accessToken as string}`)
+      .set('Authorization', `Bearer ${adminRotated.body.accessToken as string}`)
       .send({ targetUserId: studentUser.id, roleCode, scopeType: 'HOSTEL', scopeId: 'H1' })
       .expect(200);
 

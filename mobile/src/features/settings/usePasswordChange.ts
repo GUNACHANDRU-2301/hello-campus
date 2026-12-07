@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { useToast } from '../../components';
+import { validateNewPasswordInput } from '../auth/passwordValidation';
 import { BackendNotConnectedError, defaultAuthRepository } from '../../repositories/authRepository';
 import type { AuthRepository } from '../../repositories/types';
 
@@ -54,13 +55,11 @@ export function usePasswordChange(authRepository: AuthRepository = defaultAuthRe
 
   const submitChangePassword = () => {
     if (isSubmittingRef.current || mutation.isPending) return;
-    const nextErrors: { current?: string; next?: string; confirm?: string } = {};
-    if (!currentPassword) nextErrors.current = 'Enter your current password.';
-    if (newPassword.length < 8) nextErrors.next = 'New password must be at least 8 characters.';
-    else if (newPassword === currentPassword) {
-      nextErrors.next = 'New password must differ from current password.';
-    }
-    if (confirmPassword !== newPassword) nextErrors.confirm = 'Passwords do not match.';
+    const nextErrors = validateNewPasswordInput({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    });
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;

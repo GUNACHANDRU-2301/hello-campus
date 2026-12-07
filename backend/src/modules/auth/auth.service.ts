@@ -1,5 +1,5 @@
 import type { AppEnv } from '../../config/env';
-import { ForbiddenError, UnauthorizedError, ValidationError } from '../../errors/AppError';
+import { ForbiddenError, TooManyRequestsError, UnauthorizedError } from '../../errors/AppError';
 import {
   generateOpaqueToken,
   generateUuid,
@@ -8,6 +8,12 @@ import {
   verifyPassword,
 } from '../../lib/crypto';
 import { signAccessToken } from '../../lib/jwt';
+import {
+  ACCOUNT_LOCKOUT_DURATION_MS,
+  assertNewPasswordAllowed,
+  MAX_FAILED_LOGIN_ATTEMPTS,
+  normalizeLoginIdentifier,
+} from './auth.policy';
 import type { AuthRepository } from './auth.repository';
 import type { ChangePasswordInput, LoginInput, LogoutInput, RefreshInput } from './auth.schema';
 import type { AuthenticatedUser, AuthTokenPairResponse } from './auth.types';
@@ -65,13 +71,38 @@ export function createAuthService(
 ): AuthService {
   return {
     async login(input, requestId) {
-      const user = await repo.findUserByEmail(input.email);
+      const { normalized, isEmail } = normalizeLoginIdentifier(input);
+      const user = isEmail
+        ? await repo.findUserByEmail(normalized)
+        : await repo.findUserByIdentifierCode(normalized);
       if (!user) {
-        throw new UnauthorizedError('Invalid email or password');
+        throw new UnauthorizedError('Invalid credentials');
+      }
+
+      if (!user.isActive) {
+        throw new ForbiddenError('Account is disabled. Contact campus administration');
+      }
+
+      if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+        await repo.recordAudit({
+          actorUserId: user.id,
+          action: 'LOGIN_LOCKED',
+          targetType: 'User',
+          targetId: user.id,
+          requestId,
+        });
+        throw new TooManyRequestsError(
+          'Too many failed login attempts. Account is temporarily locked.'
+        );
       }
 
       const validPassword = await verifyPassword(user.passwordHash, input.password);
       if (!validPassword) {
+        await repo.recordFailedLoginAttempt(
+          user.id,
+          MAX_FAILED_LOGIN_ATTEMPTS,
+          ACCOUNT_LOCKOUT_DURATION_MS
+        );
         await repo.recordAudit({
           actorUserId: user.id,
           action: 'LOGIN_FAILED',
@@ -79,11 +110,7 @@ export function createAuthService(
           targetId: user.id,
           requestId,
         });
-        throw new UnauthorizedError('Invalid email or password');
-      }
-
-      if (!user.isActive) {
-        throw new ForbiddenError('Account is disabled. Contact campus administration');
+        throw new UnauthorizedError('Invalid credentials');
       }
 
       const rawRefresh = generateOpaqueToken();
@@ -180,13 +207,16 @@ export function createAuthService(
     },
 
     async changePassword(actorUserId, input, requestId) {
-      if (input.currentPassword === input.newPassword) {
-        throw new ValidationError('New password must differ from current password');
-      }
       const user = await repo.findUserById(actorUserId);
       if (!user || !user.isActive) {
         throw new UnauthorizedError('Authenticated user unavailable');
       }
+
+      assertNewPasswordAllowed({
+        currentPassword: input.currentPassword,
+        newPassword: input.newPassword,
+        studentDateOfBirth: user.studentDateOfBirth,
+      });
 
       const matches = await verifyPassword(user.passwordHash, input.currentPassword);
       if (!matches) {

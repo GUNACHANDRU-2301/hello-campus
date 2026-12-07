@@ -1,89 +1,23 @@
 import type { PrismaClient } from '@prisma/client';
 
-import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError';
+import { ValidationError } from '../../errors/AppError';
 import { hashPassword } from '../../lib/crypto';
+import { formatDobDdmmyyyy, parseIsoDateOnly } from '../auth/auth.policy';
 import type { CreateUserInput } from './users.schema';
+import {
+  mapUser,
+  type ProvisionedUserRecord,
+  userSelect,
+  validateUserProvisioningInTx,
+} from './users.validation';
 
-export interface ProvisionedUserRecord {
-  readonly id: string;
-  readonly email: string;
-  readonly fullName: string;
-  readonly isActive: boolean;
-  readonly roles: readonly string[];
-  readonly student?: {
-    readonly id: string;
-    readonly rollNumber: string;
-    readonly departmentId: string;
-    readonly classId: string;
-  };
-  readonly faculty?: {
-    readonly id: string;
-    readonly staffId: string;
-    readonly initials: string;
-    readonly departmentIds: readonly string[];
-  };
-}
+export type { ProvisionedUserRecord };
 
 export interface UsersRepository {
   list(filter?: {
     readonly departmentIds?: readonly string[];
   }): Promise<readonly ProvisionedUserRecord[]>;
   createUser(actorUserId: string, input: CreateUserInput): Promise<ProvisionedUserRecord>;
-}
-
-const userSelect = {
-  id: true,
-  email: true,
-  fullName: true,
-  isActive: true,
-  roleAssignments: { select: { role: { select: { code: true } } } },
-  studentProfile: {
-    select: { id: true, rollNumber: true, departmentId: true, classId: true },
-  },
-  facultyProfile: {
-    select: {
-      id: true,
-      staffId: true,
-      initials: true,
-      departments: { select: { departmentId: true } },
-    },
-  },
-} as const;
-
-type UserRow = {
-  id: string;
-  email: string;
-  fullName: string;
-  isActive: boolean;
-  roleAssignments: Array<{ role: { code: string } }>;
-  studentProfile: { id: string; rollNumber: string; departmentId: string; classId: string } | null;
-  facultyProfile: {
-    id: string;
-    staffId: string;
-    initials: string;
-    departments: Array<{ departmentId: string }>;
-  } | null;
-};
-
-function mapUser(row: UserRow): ProvisionedUserRecord {
-  return {
-    id: row.id,
-    email: row.email,
-    fullName: row.fullName,
-    isActive: row.isActive,
-    roles: [...new Set(row.roleAssignments.map((r) => r.role.code))],
-    ...(row.studentProfile ? { student: row.studentProfile } : {}),
-    ...(row.facultyProfile
-      ? {
-          faculty: {
-            id: row.facultyProfile.id,
-            staffId: row.facultyProfile.staffId,
-            initials: row.facultyProfile.initials,
-            departmentIds: row.facultyProfile.departments.map((d) => d.departmentId),
-          },
-        }
-      : {}),
-  };
 }
 
 /** Prisma repository for admin/HOD user, student, and faculty provisioning (no self-signup). */
@@ -113,34 +47,21 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
 
     async createUser(actorUserId, input) {
       const normalizedEmail = input.email.trim().toLowerCase();
-      const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-      if (existing) throw new ConflictError('A user with this email already exists');
+      const normalizedCode =
+        input.accountType === 'STUDENT'
+          ? input.rollNumber.trim().toUpperCase()
+          : input.accountType === 'FACULTY'
+            ? input.staffId.trim().toUpperCase()
+            : null;
 
-      const role = await prisma.role.findUnique({ where: { code: input.accountType } });
-      if (!role) throw new NotFoundError(`Role ${input.accountType} is not configured`);
-
-      if (input.accountType === 'STUDENT') {
-        const cls = await prisma.classSection.findUnique({ where: { id: input.classId } });
-        if (!cls) throw new NotFoundError('Class not found');
-        if (cls.departmentId !== input.departmentId) {
-          throw new ValidationError('Student classId does not belong to specified departmentId');
-        }
+      const parsedDob =
+        input.accountType === 'STUDENT' ? parseIsoDateOnly(input.dateOfBirth) : null;
+      if (input.accountType === 'STUDENT' && !parsedDob) {
+        throw new ValidationError('Valid student dateOfBirth (YYYY-MM-DD) is required');
       }
-
-      if (input.accountType === 'FACULTY') {
-        const uniqueDepts = [...new Set(input.departmentIds)];
-        const count = await prisma.department.count({ where: { id: { in: uniqueDepts } } });
-        if (count !== uniqueDepts.length) {
-          throw new NotFoundError('One or more faculty departmentIds were not found');
-        }
-      }
-
-      if (input.accountType === 'DEPARTMENT_ADMIN') {
-        const dept = await prisma.department.findUnique({ where: { id: input.departmentId } });
-        if (!dept) throw new NotFoundError('Department not found');
-      }
-
-      const passwordHash = await hashPassword(input.password);
+      const passwordHash = await hashPassword(
+        input.accountType === 'STUDENT' ? formatDobDdmmyyyy(parsedDob!) : input.password
+      );
       const scopeType =
         input.accountType === 'STUDENT'
           ? 'CLASS'
@@ -155,6 +76,12 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
             : '';
 
       const created = await prisma.$transaction(async (tx) => {
+        const { roleId } = await validateUserProvisioningInTx(
+          tx,
+          input,
+          normalizedEmail,
+          normalizedCode
+        );
         const user = await tx.user.create({
           data: {
             email: normalizedEmail,
@@ -163,7 +90,7 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
             mustRotatePassword: true,
             roleAssignments: {
               create: {
-                roleId: role.id,
+                roleId,
                 scopeType,
                 scopeId,
                 assignedByUserId: actorUserId,
@@ -173,7 +100,8 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
               ? {
                   studentProfile: {
                     create: {
-                      rollNumber: input.rollNumber,
+                      rollNumber: normalizedCode!,
+                      dateOfBirth: parsedDob!,
                       departmentId: input.departmentId,
                       classId: input.classId,
                     },
@@ -184,7 +112,7 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
               ? {
                   facultyProfile: {
                     create: {
-                      staffId: input.staffId,
+                      staffId: normalizedCode!,
                       initials: input.initials,
                       designation: input.designation ?? null,
                       departments: {

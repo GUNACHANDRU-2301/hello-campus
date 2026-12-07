@@ -20,7 +20,7 @@ export const defaultAuthRepository: AuthRepository = {
     const res = await apiRequest<BackendLoginResponseDto>('/api/v1/auth/login', {
       method: 'POST',
       auth: false,
-      body: { email: identifier.trim(), password },
+      body: { identifier: identifier.trim(), password },
     });
     await saveTokenPair({ accessToken: res.accessToken, refreshToken: res.refreshToken });
     return mapBackendUserToSession(res.user, res.accessToken);

@@ -6,6 +6,7 @@ export interface SessionState {
   readonly session: AuthSession | null;
   readonly isDevPreview: boolean;
   readonly setSession: (session: AuthSession) => void;
+  readonly requirePasswordChange: () => void;
   readonly clearSession: () => void;
   /**
    * DEV-ONLY helper for previewing role-based navigators before backend login is wired.
@@ -51,6 +52,18 @@ export const useSessionStore = create<SessionState>((set) => ({
   session: null,
   isDevPreview: false,
   setSession: (session) => set({ session, isDevPreview: false }),
+  requirePasswordChange: () =>
+    set((state) =>
+      state.session
+        ? {
+            session: {
+              ...state.session,
+              user: { ...state.session.user, mustRotatePassword: true },
+            },
+            isDevPreview: false,
+          }
+        : state
+    ),
   clearSession: () => set({ session: null, isDevPreview: false }),
   setDevPreviewRole: (role) => {
     if (!__DEV__) {

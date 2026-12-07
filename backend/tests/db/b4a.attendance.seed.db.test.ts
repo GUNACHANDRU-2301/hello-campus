@@ -38,7 +38,7 @@ describe('Phase B4a Neon PostgreSQL Attendance Dev Seed DB Tests', () => {
     await seedDevSampleData(prisma, 'DemoPass123!', uploadTmpDir);
 
     const app = createApp({ env: buildB3TestEnv(testDbUrl) });
-    const stuTok = await loginToken(app, 'student1.demo@campus.edu', 'DemoPass123!');
+    const stuTok = await loginToken(app, 'student1.demo@campus.edu', '14052004');
     const summaryRes = await request(app)
       .get('/api/v1/attendance/me/summary')
       .set('Authorization', `Bearer ${stuTok}`)

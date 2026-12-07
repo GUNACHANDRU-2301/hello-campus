@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
 import type { AppEnv } from '../config/env';
-import { ForbiddenError, UnauthorizedError } from '../errors/AppError';
+import { ForbiddenError, PasswordChangeRequiredError, UnauthorizedError } from '../errors/AppError';
 import { verifyAccessToken } from '../lib/jwt';
 import type { AuthRepository } from '../modules/auth/auth.repository';
 
@@ -51,6 +51,16 @@ export function createAuthMiddleware(
         permissions: user.permissions,
         assignments: user.assignments,
       };
+      if (user.mustRotatePassword) {
+        const normalizedPath = `${req.baseUrl}${req.path}`.replace(/\/+$/, '') || '/';
+        const allowedWhilePending =
+          (req.method === 'POST' && normalizedPath === '/api/v1/auth/change-password') ||
+          (req.method === 'GET' && normalizedPath === '/api/v1/auth/me') ||
+          (req.method === 'POST' && normalizedPath === '/api/v1/auth/logout');
+        if (!allowedWhilePending) {
+          throw new PasswordChangeRequiredError();
+        }
+      }
       next();
     } catch (err) {
       next(err);

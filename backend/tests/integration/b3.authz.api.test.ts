@@ -4,25 +4,8 @@ import request from 'supertest';
 
 import { createApp } from '../../src/app';
 import { signAccessToken } from '../../src/lib/jwt';
-import type { AuthRepository } from '../../src/modules/auth/auth.repository';
 import type { UserWithPasswordRecord } from '../../src/modules/auth/auth.types';
-import { TEST_ENV } from '../integration/testFixtures';
-
-function buildAuthStub(usersMap: Map<string, UserWithPasswordRecord>): AuthRepository {
-  return {
-    findUserByEmail: () => Promise.resolve(null),
-    findUserById: (id) => Promise.resolve(usersMap.get(id) ?? null),
-    updateLastLogin: () => Promise.resolve(),
-    createRefreshToken: () => Promise.reject(new Error('unused')),
-    findRefreshTokenByHash: () => Promise.resolve(null),
-    rotateRefreshToken: () => Promise.resolve(),
-    revokeTokenById: () => Promise.resolve(),
-    revokeTokenFamily: () => Promise.resolve(),
-    revokeAllUserSessionsAndUpdatePassword: () => Promise.resolve(),
-    revokeAllUserTokens: () => Promise.resolve(),
-    recordAudit: () => Promise.resolve(),
-  };
-}
+import { makeAuthRepoStub, TEST_ENV } from '../integration/testFixtures';
 
 function userStub(
   id: string,
@@ -129,7 +112,7 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
   const app = createApp({
     env: TEST_ENV,
     healthRepo: { pingDatabase: () => Promise.resolve(true) },
-    authRepo: buildAuthStub(users),
+    authRepo: makeAuthRepoStub(users),
     rolesRepo: unused,
     departmentsRepo: unused,
     classesRepo: unused,

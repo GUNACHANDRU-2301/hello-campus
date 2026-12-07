@@ -1,33 +1,52 @@
 import { z } from 'zod';
 
-const baseUserSchema = z.object({
+import { parseIsoDateOnly, validatePasswordStrength } from '../auth/auth.policy';
+
+const identityBaseSchema = z.object({
   email: z.string().trim().email().max(320),
   fullName: z.string().trim().min(2).max(160),
-  password: z.string().min(8, 'Initial password must be at least 8 characters').max(256),
+});
+
+const strongPasswordField = z
+  .string()
+  .max(256)
+  .superRefine((val, ctx) => {
+    const msg = validatePasswordStrength(val);
+    if (msg) ctx.addIssue({ code: z.ZodIssueCode.custom, message: msg });
+  });
+
+const baseWithPasswordSchema = identityBaseSchema.extend({
+  password: strongPasswordField,
 });
 
 export const createUserSchema = z.discriminatedUnion('accountType', [
-  baseUserSchema.extend({
+  identityBaseSchema.extend({
     accountType: z.literal('STUDENT'),
     rollNumber: z.string().trim().min(2).max(48),
+    dateOfBirth: z
+      .string()
+      .trim()
+      .refine((val) => parseIsoDateOnly(val) !== null, {
+        message: 'Valid student dateOfBirth (YYYY-MM-DD) is required',
+      }),
     departmentId: z.string().uuid(),
     classId: z.string().uuid(),
   }),
-  baseUserSchema.extend({
+  baseWithPasswordSchema.extend({
     accountType: z.literal('FACULTY'),
     staffId: z.string().trim().min(2).max(48),
     initials: z.string().trim().toUpperCase().min(1).max(16),
     designation: z.string().trim().max(120).optional(),
     departmentIds: z.array(z.string().uuid()).min(1, 'At least one departmentId is required'),
   }),
-  baseUserSchema.extend({
+  baseWithPasswordSchema.extend({
     accountType: z.literal('DEPARTMENT_ADMIN'),
     departmentId: z.string().uuid(),
   }),
-  baseUserSchema.extend({
+  baseWithPasswordSchema.extend({
     accountType: z.literal('COLLEGE_ADMIN'),
   }),
-  baseUserSchema.extend({
+  baseWithPasswordSchema.extend({
     accountType: z.literal('SUPER_ADMIN'),
   }),
 ]);

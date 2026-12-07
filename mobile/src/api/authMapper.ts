@@ -7,6 +7,7 @@ export interface BackendAuthUserDto {
   readonly department?: string;
   readonly classOrSection?: string;
   readonly rollOrStaffId?: string;
+  readonly mustRotatePassword?: boolean;
   readonly roles: readonly string[];
   readonly assignments?: readonly {
     readonly roleCode: string;
@@ -43,6 +44,7 @@ export function mapBackendUserToSession(
       department: user.department ?? 'Campus',
       classOrSection: user.classOrSection,
       rollOrStaffId: user.rollOrStaffId,
+      mustRotatePassword: Boolean(user.mustRotatePassword),
     },
   };
 }

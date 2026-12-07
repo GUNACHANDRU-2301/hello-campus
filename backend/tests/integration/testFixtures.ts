@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AppEnv } from '../../src/config/env';
 import { hashPassword } from '../../src/lib/crypto';
+import type { AuthRepository } from '../../src/modules/auth/auth.repository';
 import type { UserWithPasswordRecord } from '../../src/modules/auth/auth.types';
 import type { RoleSummary } from '../../src/modules/roles/roles.repository';
 
@@ -75,6 +76,8 @@ export async function buildSeededTestState() {
       {
         id: studentId,
         email: 'student@campus.edu',
+        rollOrStaffId: '26STU001',
+        studentDateOfBirth: new Date(Date.UTC(2004, 4, 14)),
         fullName: 'Asha Student',
         passwordHash,
         isActive: true,
@@ -98,6 +101,7 @@ export async function buildSeededTestState() {
       {
         id: hodId,
         email: 'hod@campus.edu',
+        rollOrStaffId: 'FAC-HOD-01',
         fullName: 'Dr. Ravi HOD',
         passwordHash,
         isActive: true,
@@ -142,4 +146,24 @@ export async function buildSeededTestState() {
   ]);
 
   return { users, roles, ids: { studentId, hodId, superAdminId } };
+}
+
+/** Shared read-only AuthRepository stub for module authorization integration suites. */
+export function makeAuthRepoStub(usersMap: Map<string, UserWithPasswordRecord>): AuthRepository {
+  return {
+    findUserByEmail: () => Promise.resolve(null),
+    findUserByIdentifierCode: () => Promise.resolve(null),
+    findUserById: (id) => Promise.resolve(usersMap.get(id) ?? null),
+    updateLastLogin: () => Promise.resolve(),
+    recordFailedLoginAttempt: () => Promise.resolve(),
+    resetFailedLoginAttempts: () => Promise.resolve(),
+    createRefreshToken: () => Promise.reject(new Error('unused')),
+    findRefreshTokenByHash: () => Promise.resolve(null),
+    rotateRefreshToken: () => Promise.resolve(),
+    revokeTokenById: () => Promise.resolve(),
+    revokeTokenFamily: () => Promise.resolve(),
+    revokeAllUserSessionsAndUpdatePassword: () => Promise.resolve(),
+    revokeAllUserTokens: () => Promise.resolve(),
+    recordAudit: () => Promise.resolve(),
+  };
 }

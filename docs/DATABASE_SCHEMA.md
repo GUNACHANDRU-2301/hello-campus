@@ -60,19 +60,19 @@ erDiagram
 ## Table & Constraint Summary
 
 ### Phase B2 — Auth, Identity & Extensible RBAC
-- **`users`**: `id` (UUID PK), `email` (unique), `full_name`, `password_hash` (`argon2id`), `is_active`, `token_version`, `must_rotate_password`, `last_login_at`.
+- **`users`**: `id` (UUID PK), `email` (unique), `full_name`, `password_hash` (`argon2id`), `is_active`, `token_version`, `must_rotate_password`, `failed_login_attempts`, `locked_until`, `last_login_at`.
 - **`roles`**: `id` (UUID PK), `code` (unique, extensible string e.g. `STUDENT`, `FACULTY`, `DEPARTMENT_ADMIN`, `COLLEGE_ADMIN`, `SUPER_ADMIN`, plus future `WARDEN`, `OFFICE_STAFF`, etc.), `display_name`, `is_system`, `is_web_only`.
 - **`permissions`**: `id` (UUID PK), `code` (unique capability string e.g. `timetable:manage`, `classes:write`).
 - **`role_permissions`**: Composite PK `(role_id, permission_id)`.
 - **`user_roles`**: `user_id`, `role_id`, `scope_type` (`CAMPUS | DEPARTMENT | HOSTEL | CLASS`), `scope_id`, `assigned_by_user_id`; unique `(user_id, role_id, scope_type, scope_id)`.
 - **`refresh_tokens`**: `id`, `user_id`, `family_id`, `token_hash` (unique 64-char SHA-256 hex digest — raw token never stored), `replaced_by_id`, `expires_at`, `revoked_at`. Supports strict rotation and family-wide replay revocation.
-- **`auth_audit_logs`**: Immutable audit records (`BOOTSTRAP_SUPER_ADMIN`, `LOGIN_SUCCESS`, `LOGIN_FAILED`, `REFRESH_TOKEN_REUSE_DETECTED`, `LOGOUT`, `PASSWORD_CHANGED`, `ROLE_ASSIGNED`, `USER_PROVISIONED`).
+- **`auth_audit_logs`**: Immutable audit records (`BOOTSTRAP_SUPER_ADMIN`, `LOGIN_SUCCESS`, `LOGIN_FAILED`, `LOGIN_LOCKED`, `REFRESH_TOKEN_REUSE_DETECTED`, `LOGOUT`, `PASSWORD_CHANGED`, `ROLE_ASSIGNED`, `USER_PROVISIONED`).
 
 ### Phase B3 — Departments, Classes, Academic Profiles, Calendar & Timetables
 - **`departments`**: `id` (UUID PK), `code` (unique), `name`, `is_active`.
 - **`classes`**: `id` (UUID PK), `department_id` (FK -> `departments`), `code` (unique per department), `name`, `academic_batch`, `semester`, `is_active`.
-- **`students`**: `id`, `user_id` (unique FK -> `users`), `roll_number` (unique), `department_id` (FK), `class_id` (FK). Enforces one student = one department + one class.
-- **`faculty`**: `id`, `user_id` (unique FK -> `users`), `staff_id` (unique), `initials`, `designation`.
+- **`students`**: `id`, `user_id` (unique FK -> `users`), `roll_number` (unique + functional case-insensitive index `students_roll_number_lower_trim_key`), `date_of_birth` (`DATE`, nullable in DB for pre-migration safety, required for student provisioning), `department_id` (FK), `class_id` (FK). Enforces one student = one department + one class.
+- **`faculty`**: `id`, `user_id` (unique FK -> `users`), `staff_id` (unique + functional case-insensitive index `faculty_staff_id_lower_trim_key`), `initials`, `designation`. Global check guarantees register numbers and staff IDs cannot collide across `students` and `faculty`.
 - **`faculty_departments`**: Composite PK `(faculty_id, department_id)`, `is_primary`. Allows faculty to belong to and teach across multiple departments and classes.
 - **`academic_calendar_days`**: `calendar_date` (`DATE`), `scope_key` (`'CAMPUS'` or department UUID), `department_id` (nullable FK), `day_order`, `is_holiday`, `holiday_reason`, `updated_by_user_id`; unique `(calendar_date, scope_key)`.
 - **`timetable_configs`**: `id`, `class_id` (unique FK -> `classes`, 1:1 per class), `day_order_cycle_length`, `periods_per_day`, `periods_json`, `breaks_json`.

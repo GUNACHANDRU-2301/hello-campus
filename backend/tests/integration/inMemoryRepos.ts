@@ -31,10 +31,41 @@ export async function createIntegrationRepositories() {
       const normalized = email.trim().toLowerCase();
       return Promise.resolve([...state.users.values()].find((u) => u.email === normalized) ?? null);
     },
+    findUserByIdentifierCode(identifier) {
+      const normalized = identifier.trim().toLowerCase();
+      const matches = [...state.users.values()].filter(
+        (u) => u.rollOrStaffId?.trim().toLowerCase() === normalized
+      );
+      return Promise.resolve(matches.length === 1 ? matches[0]! : null);
+    },
     findUserById(userId) {
       return Promise.resolve(state.users.get(userId) ?? null);
     },
-    updateLastLogin() {
+    updateLastLogin(userId) {
+      const user = state.users.get(userId);
+      if (user) {
+        state.users.set(userId, { ...user, failedLoginAttempts: 0, lockedUntil: null });
+      }
+      return Promise.resolve();
+    },
+    recordFailedLoginAttempt(userId, maxAttempts, lockoutMs) {
+      const user = state.users.get(userId);
+      if (user) {
+        const now = Date.now();
+        const lockExpired = Boolean(user.lockedUntil && user.lockedUntil.getTime() <= now);
+        const base = lockExpired ? 0 : (user.failedLoginAttempts ?? 0);
+        const nextAttempts = base + 1;
+        state.users.set(userId, {
+          ...user,
+          failedLoginAttempts: nextAttempts,
+          lockedUntil: nextAttempts >= maxAttempts ? new Date(now + lockoutMs) : null,
+        });
+      }
+      return Promise.resolve();
+    },
+    resetFailedLoginAttempts(userId) {
+      const user = state.users.get(userId);
+      if (user) state.users.set(userId, { ...user, failedLoginAttempts: 0, lockedUntil: null });
       return Promise.resolve();
     },
     createRefreshToken(data) {

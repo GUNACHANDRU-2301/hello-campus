@@ -16,6 +16,7 @@ export interface UserProfile {
   readonly department: string;
   readonly classOrSection?: string;
   readonly rollOrStaffId?: string;
+  readonly mustRotatePassword?: boolean;
   readonly avatarUrl?: string;
 }
 

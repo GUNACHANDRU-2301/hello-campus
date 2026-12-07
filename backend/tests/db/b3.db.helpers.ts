@@ -62,9 +62,30 @@ export const B3_SAMPLE_CONFIG = {
   ],
 };
 
-export async function loginToken(app: Express, email: string, password: string): Promise<string> {
-  const res = await request(app).post('/api/v1/auth/login').send({ email, password }).expect(200);
-  return res.body.accessToken as string;
+export async function loginToken(
+  app: Express,
+  identifier: string,
+  password: string,
+  rotatedPassword = 'RotatedPass!2026'
+): Promise<string> {
+  const res = await request(app)
+    .post('/api/v1/auth/login')
+    .send({ identifier, password })
+    .expect(200);
+  const token = res.body.accessToken as string;
+  if (res.body.user?.mustRotatePassword) {
+    await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: password, newPassword: rotatedPassword })
+      .expect(200);
+    const reLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ identifier, password: rotatedPassword })
+      .expect(200);
+    return reLogin.body.accessToken as string;
+  }
+  return token;
 }
 
 export async function createDept(app: Express, token: string, code: string, name: string) {

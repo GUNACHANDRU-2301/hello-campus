@@ -23,6 +23,9 @@ export interface AuthenticatedUser {
 
 export interface UserWithPasswordRecord extends AuthenticatedUser {
   readonly passwordHash: string;
+  readonly failedLoginAttempts?: number;
+  readonly lockedUntil?: Date | null;
+  readonly studentDateOfBirth?: Date | null;
 }
 
 export interface RefreshTokenRecord {

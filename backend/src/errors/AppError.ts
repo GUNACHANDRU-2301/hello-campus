@@ -2,6 +2,7 @@ export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
+  | 'PASSWORD_CHANGE_REQUIRED'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'TOO_MANY_REQUESTS'
@@ -47,6 +48,18 @@ export class UnauthorizedError extends AppError {
 export class ForbiddenError extends AppError {
   constructor(message = 'You do not have permission to perform this action') {
     super(403, 'FORBIDDEN', message);
+  }
+}
+
+export class PasswordChangeRequiredError extends AppError {
+  constructor(message = 'You must change your password before accessing this resource') {
+    super(403, 'PASSWORD_CHANGE_REQUIRED', message);
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Too many requests, please try again later') {
+    super(429, 'TOO_MANY_REQUESTS', message);
   }
 }
 

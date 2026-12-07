@@ -204,4 +204,59 @@ describe('Mobile B6a API client, SecureStore tokens & refresh rotation', () => {
       /Invalid email or password/
     );
   });
+
+  it('sends single-field identifier payload and switches session to mustRotatePassword on 403 PASSWORD_CHANGE_REQUIRED', async () => {
+    await SecureStore.setItemAsync('hello_campus.access_token', 'tok-temp');
+    useSessionStore.getState().setSession({
+      accessToken: 'tok-temp',
+      user: {
+        id: 'u1',
+        fullName: 'Sam Student',
+        email: 'student1.demo@campus.edu',
+        rollOrStaffId: 'DEMO2601',
+        role: 'student',
+        department: 'CS',
+        mustRotatePassword: false,
+      },
+    });
+
+    const mockFetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(403, {
+          error: {
+            code: 'PASSWORD_CHANGE_REQUIRED',
+            message: 'You must change your password before accessing this resource',
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          accessToken: 'acc-id-1',
+          refreshToken: 'ref-id-1',
+          user: {
+            id: 'u1',
+            email: 'student1.demo@campus.edu',
+            fullName: 'Sam Student',
+            mustRotatePassword: true,
+            roles: ['STUDENT'],
+          },
+        })
+      );
+    globalThis.fetch = mockFetch as unknown as typeof fetch;
+
+    await expect(apiRequest('/api/v1/announcements')).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'PASSWORD_CHANGE_REQUIRED',
+    });
+    expect(useSessionStore.getState().session?.user.mustRotatePassword).toBe(true);
+
+    const session = await defaultAuthRepository.login('  DEMO2601 ', '14052004');
+    expect(session.user.mustRotatePassword).toBe(true);
+    const secondCallInit = (mockFetch.mock.calls[1] as [string, RequestInit])[1];
+    expect(JSON.parse(secondCallInit.body as string)).toEqual({
+      identifier: 'DEMO2601',
+      password: '14052004',
+    });
+  });
 });

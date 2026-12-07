@@ -6,7 +6,7 @@ JSON error envelope returned by centralized error middleware on all `4xx`/`5xx` 
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR | UNAUTHORIZED | FORBIDDEN | NOT_FOUND | CONFLICT | TOO_MANY_REQUESTS | INTERNAL_ERROR",
+    "code": "VALIDATION_ERROR | UNAUTHORIZED | FORBIDDEN | PASSWORD_CHANGE_REQUIRED | NOT_FOUND | CONFLICT | TOO_MANY_REQUESTS | INTERNAL_ERROR",
     "message": "Human-safe summary",
     "requestId": "uuid",
     "details": [{ "field": "optional.path", "message": "Specific failure" }]
@@ -29,15 +29,15 @@ All authenticated routes require `Authorization: Bearer <accessToken>`. Server-s
 
 ## 2. Auth & Session Lifecycle (Phase B2)
 
-Rate-limited via `authLimiter`. Refresh tokens are high-entropy opaque secrets stored strictly as **SHA-256 hashes** (`refresh_tokens.token_hash`).
+Rate-limited via `authLimiter` with per-account database lockout (5 failed attempts lock for 15 minutes with `429 TOO_MANY_REQUESTS`). Refresh tokens are high-entropy opaque secrets stored strictly as **SHA-256 hashes** (`refresh_tokens.token_hash`). While `user.mustRotatePassword` is `true`, every authenticated endpoint except `POST /api/v1/auth/change-password`, `GET /api/v1/auth/me`, and `POST /api/v1/auth/logout` returns `403 PASSWORD_CHANGE_REQUIRED`.
 
 | Method | Path | Auth / Permission | Request / Notes |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/login` | Public (`authLimiter`) | `{ email, password, deviceLabel? }` -> `{ accessToken, refreshToken, tokenType, expiresIn, user }`. |
+| `POST` | `/api/v1/auth/login` | Public (`authLimiter`) | `{ identifier, password, deviceLabel? }` (`email` alias supported) -> resolves by email if `@` is present, else register number / staff ID (case-insensitive) -> `{ accessToken, refreshToken, tokenType, expiresIn, user }`. Returns generic `401 Invalid credentials` on mismatch. |
 | `POST` | `/api/v1/auth/refresh` | Public (`authLimiter`) | `{ refreshToken, deviceLabel? }` -> atomic token rotation in same `familyId`. Replay of rotated/revoked token revokes the entire `familyId` (`401`). |
-| `POST` | `/api/v1/auth/logout` | `requireAuth` | `{ refreshToken?, allDevices? }` -> revokes current token family or all user sessions. |
-| `POST` | `/api/v1/auth/change-password` | `requireAuth` (`authLimiter`) | `{ currentPassword, newPassword }` -> verifies Argon2id hash, bumps `tokenVersion`, revokes all refresh families. |
-| `GET` | `/api/v1/auth/me` | `requireAuth` | Returns DB-current user identity, active `roles`, `permissions`, and scoped `assignments`. |
+| `POST` | `/api/v1/auth/logout` | `requireAuth` (rotation-exempt) | `{ refreshToken?, allDevices? }` -> revokes current token family or all user sessions. |
+| `POST` | `/api/v1/auth/change-password` | `requireAuth` (`authLimiter`, rotation-exempt) | `{ currentPassword, newPassword }` -> enforces complexity (`>= 8` chars with upper/lower/digit), rejects current password and student DOB patterns, hashes via Argon2id, clears `mustRotatePassword`, bumps `tokenVersion`, revokes all refresh families. |
+| `GET` | `/api/v1/auth/me` | `requireAuth` (rotation-exempt) | Returns DB-current user identity, active `roles`, `permissions`, `mustRotatePassword`, and scoped `assignments`. |
 
 ---
 
@@ -70,10 +70,10 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 ### Admin / HOD User Provisioning (`/api/v1/users`)
 - `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department.
 - `POST /api/v1/users` (`users:write`):
-  - `accountType: "STUDENT"`: requires `rollNumber`, `departmentId`, `classId` (must belong to `departmentId`). One student = one department + one class.
-  - `accountType: "FACULTY"`: requires `staffId`, `initials`, `designation?`, `departmentIds[]` (1+ departments).
-  - `accountType: "DEPARTMENT_ADMIN"`: requires `departmentId`.
-  - `accountType: "COLLEGE_ADMIN" | "SUPER_ADMIN"`.
+  - `accountType: "STUDENT"`: requires `rollNumber` (normalized uppercase, globally unique across students and faculty), `dateOfBirth` (`YYYY-MM-DD`, stored on `students.date_of_birth` and used to derive initial Argon2id password `DDMMYYYY`, never stored/logged in plain text), `departmentId`, `classId` (must belong to `departmentId`). Sets `mustRotatePassword: true`. One student = one department + one class.
+  - `accountType: "FACULTY"`: requires `staffId` (normalized uppercase, globally unique across students and faculty), admin/HOD-supplied strong temporary `password`, `initials`, `designation?`, `departmentIds[]` (1+ departments). Sets `mustRotatePassword: true`.
+  - `accountType: "DEPARTMENT_ADMIN"`: requires `departmentId` and strong temporary `password`.
+  - `accountType: "COLLEGE_ADMIN" | "SUPER_ADMIN"`: requires strong temporary `password`.
   - **Anti-escalation:** HOD may ONLY create `STUDENT` or `FACULTY` inside own department (`403` for higher roles or other departments). `COLLEGE_ADMIN` cannot create `SUPER_ADMIN` (`403`).
 
 ---

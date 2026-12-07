@@ -88,9 +88,11 @@ describe('Phase D Screen 2: LoginScreen', () => {
     async (mode) => {
       const tree = await renderWithProviders(<LoginScreen />, mode);
 
-      // Submit empty -> validation errors
+      // Submit empty -> validation errors and required labels present
+      expect(tree.getByText('Register Number / Staff ID / Email')).toBeTruthy();
+      expect(tree.getByText('Password')).toBeTruthy();
       await fireEvent.press(tree.getByTestId('login-submit-button'));
-      expect(tree.getByText('Enter your campus ID or college email.')).toBeTruthy();
+      expect(tree.getByText('Enter your register number, staff ID, or email.')).toBeTruthy();
       expect(tree.getByText('Enter your password.')).toBeTruthy();
       expect(tree.queryByTestId('login-forgot-password')).toBeNull();
 

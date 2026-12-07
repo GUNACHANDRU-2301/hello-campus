@@ -187,6 +187,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (!res.ok) {
     const errInfo = await parseErrorEnvelope(res);
+    if (res.status === 403 && errInfo.code === 'PASSWORD_CHANGE_REQUIRED') {
+      useSessionStore.getState().requirePasswordChange();
+    }
     throw new ApiHttpError(res.status, errInfo.code, errInfo.message);
   }
 

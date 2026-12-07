@@ -45,7 +45,7 @@ describe('Phase B5 Step 4a Neon PostgreSQL Announcements Dev Seed DB Tests', () 
         maxUploadBytes: 5 * 1024 * 1024,
       },
     });
-    const stuTok = await loginToken(app, 'student1.demo@campus.edu', 'DemoPass123!');
+    const stuTok = await loginToken(app, 'student1.demo@campus.edu', '14052004');
 
     const listRes = await request(app)
       .get('/api/v1/announcements')

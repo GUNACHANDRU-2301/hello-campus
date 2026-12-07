@@ -97,7 +97,7 @@ export function LoginScreen({ repository }: LoginScreenProps) {
                 <VStack gap={4}>
                   <Text variant="h1">Welcome back</Text>
                   <Text variant="body" tone="secondary">
-                    Sign in with your college email or campus ID to continue.
+                    Sign in with your register number, staff ID, or email to continue.
                   </Text>
                 </VStack>
 
@@ -116,12 +116,12 @@ export function LoginScreen({ repository }: LoginScreenProps) {
 
                     <TextInput
                       testID="login-identifier-input"
-                      label="Campus ID or Email"
-                      placeholder="you@hellocampus.edu"
+                      label="Register Number / Staff ID / Email"
+                      placeholder="e.g. DEMO2601, FAC-DEMO-01, or email"
                       leftIcon="user"
                       autoCapitalize="none"
                       autoCorrect={false}
-                      keyboardType="email-address"
+                      keyboardType="default"
                       textContentType="username"
                       returnKeyType="next"
                       value={identifier}
