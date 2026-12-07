@@ -60,10 +60,17 @@ export function useStudentHomeData(
         totalConducted: 0,
         subjects: [],
       };
-      const [attendance, assignments, announcements] = await Promise.all([
+      const [attendance, assignments, announcements, notifications] = await Promise.all([
         optional(() => repositories.attendance.getStudentOverview(), emptyAttendance),
         optional(() => repositories.assignments.listAssignments(), []),
         optional(() => repositories.announcements.listAnnouncements(), []),
+        optional(
+          () =>
+            repositories.announcements.listNotifications
+              ? repositories.announcements.listNotifications()
+              : Promise.resolve([]),
+          []
+        ),
       ]);
 
       return {
@@ -73,6 +80,7 @@ export function useStudentHomeData(
         attendance,
         assignments,
         announcements,
+        unreadNotificationCount: notifications.filter((n) => n.isUnread).length,
       };
     },
   });
@@ -126,6 +134,7 @@ export function useStudentHomeData(
     errorMessage,
     isEmpty,
     data,
+    unreadNotificationCount: data?.unreadNotificationCount ?? 0,
     visibleSlots,
     nextClass,
     refetch: query.refetch,

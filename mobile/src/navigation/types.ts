@@ -22,7 +22,8 @@ export type FacultyTabParamList = {
 export type AppStackParamList = {
   MainTabs: undefined;
   Materials: undefined;
-  Announcements: undefined;
+  Announcements:
+    { readonly initialSection?: 'announcements' | 'notifications' | 'create' } | undefined;
   ProfileSettings: undefined;
   DesignSystem: undefined;
 };

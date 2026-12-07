@@ -10,6 +10,8 @@ export { DayOrderPill } from './DayOrderPill';
 export type { DayOrderPillProps } from './DayOrderPill';
 export { MaterialItem } from './MaterialItem';
 export type { MaterialItemProps } from './MaterialItem';
+export { NotificationBellButton } from './NotificationBellButton';
+export type { NotificationBellButtonProps } from './NotificationBellButton';
 export { NotificationItem } from './NotificationItem';
 export type { NotificationItemProps } from './NotificationItem';
 export { StatTile } from './StatTile';

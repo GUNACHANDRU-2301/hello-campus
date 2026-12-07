@@ -41,9 +41,14 @@ export function useFacultyHomeData(
           throw err;
         }
       };
-      const [pendingReviews, announcements] = await Promise.all([
+      const [pendingReviews, announcements, notifications] = await Promise.all([
         optionalList(() => repositories.faculty.getPendingReviews()),
         optionalList(() => repositories.announcements.listAnnouncements()),
+        optionalList(() =>
+          repositories.announcements.listNotifications
+            ? repositories.announcements.listNotifications()
+            : Promise.resolve([])
+        ),
       ]);
 
       return {
@@ -52,6 +57,7 @@ export function useFacultyHomeData(
         classes: schedule.classes.slice(0, CAMPUS_RULES.periodsPerDay),
         pendingReviews,
         announcements,
+        unreadNotificationCount: notifications.filter((n) => n.isUnread).length,
       };
     },
   });
@@ -108,6 +114,7 @@ export function useFacultyHomeData(
     errorMessage,
     isEmpty,
     data,
+    unreadNotificationCount: data?.unreadNotificationCount ?? 0,
     visibleClasses,
     activeClass,
     totalPendingSubmissions,

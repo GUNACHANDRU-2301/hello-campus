@@ -1,7 +1,10 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { notifyAssignmentCreatedTx } from '../notifications/notifications.hooks';
 import type { AssignmentCommentDto, AssignmentDto, UploadedFileTxInput } from './assignments.types';
 import { mapAssignmentToDto } from './assignments.mappers';
+
+const TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 };
 
 /** Creates assignment, optional brief StoredFile, and audit log inside one transaction. */
 export async function createAssignmentInTx(
@@ -69,11 +72,19 @@ export async function createAssignmentInTx(
       },
     });
 
+    await notifyAssignmentCreatedTx(tx, {
+      assignmentId: created.id,
+      classId: input.classId,
+      courseCode: input.courseCode,
+      title: input.title,
+      actorUserId: input.actorUserId,
+    });
+
     return mapAssignmentToDto(
       { ...created, departmentId: created.classSection.departmentId },
       null
     );
-  });
+  }, TX_OPTIONS);
 }
 
 /** Creates or replaces one student's assignment submission + audit log atomically. */

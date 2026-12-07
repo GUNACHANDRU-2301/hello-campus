@@ -14,6 +14,7 @@ export interface FacultyHomePayload {
   readonly classes: readonly TimetableSlotItem[];
   readonly pendingReviews: readonly FacultyPendingReviewItem[];
   readonly announcements: readonly AnnouncementItemModel[];
+  readonly unreadNotificationCount?: number;
 }
 
 const SAMPLE_FACULTY_CLASSES: readonly TimetableSlotItem[] = [

@@ -1,7 +1,10 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 
 import { ConflictError } from '../../errors/AppError';
+import { notifyAttendanceMarkedTx } from '../notifications/notifications.hooks';
 import type { SaveAttendanceTxInput, SlotWithContextRecord } from './attendance.types';
+
+const TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 };
 
 /** Maps a Prisma `TimetableSlot` query row into `SlotWithContextRecord`. */
 export function mapAttendanceSlotRow(row: {
@@ -113,13 +116,23 @@ export async function saveAttendanceSessionInTransaction(
         },
       });
 
+      await notifyAttendanceMarkedTx(tx, {
+        sessionId: session.id,
+        courseCode: input.courseCode,
+        sessionDate: input.sessionDate,
+        submittedAt: input.submittedAt,
+        action: input.action,
+        actorUserId: input.actorUserId,
+        records: input.records,
+      });
+
       return {
         sessionId: session.id,
         submittedAtIso: session.submittedAt.toISOString(),
         editableUntilIso: session.editableUntil.toISOString(),
         recordCount: input.records.length,
       };
-    });
+    }, TX_OPTIONS);
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
       throw new ConflictError('Duplicate attendance session detected for slot and date');

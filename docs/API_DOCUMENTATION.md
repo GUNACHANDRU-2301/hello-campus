@@ -172,3 +172,22 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 | `PATCH` | `/api/v1/announcements/:announcementId` | Author / dept HOD / Campus Admin | Minimal diff update; sets `editedAt` + writes `ANNOUNCEMENT_UPDATED` only on real change. |
 | `DELETE` | `/api/v1/announcements/:announcementId` | Author / dept HOD / Campus Admin | Soft-deletes announcement (`204`), blocks reads/image downloads (`404`), logs `ANNOUNCEMENT_SOFT_DELETED`. |
 | `POST` | `/api/v1/announcements/:announcementId/read` | `announcement:read` + visibility | Idempotent per-user read receipt (`AnnouncementRead`, `204`). |
+
+---
+
+## 11. In-App Notifications (`/api/v1/notifications`) — Step 4b
+
+**Authorization, Pagination & Transactional Event Hooks:**
+- **Strict Ownership:** Users with `notification:read` can inspect and mark read **only their own notifications** (`403` when attempting to mark another user's notification read; `404` when missing).
+- **In-Transaction Event Hooks (No FCM Yet):** Batched `notification.createMany({ skipDuplicates: true })` calls run inside the originating PostgreSQL `$transaction` on:
+  - **Announcement Published** (`CLASS` / `DEPARTMENT` / `ALL`, excluding author; skipped for future scheduled announcements)
+  - **Assignment Created** (enrolled class students; `notifyAssignmentGradedTx` helper ready for future grading flow)
+  - **Attendance Marked / Updated** (students in the session)
+  - **Timetable Published** (class students and assigned faculty)
+- User opt-outs in `notification_preferences` (`announcements`, `assignments`, `timetable_and_attendance`) are checked in one batched query per transaction. FCM push delivery remains unwired until Batch 5.
+
+| Method | Path | Permission / Scope | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/notifications?limit=&offset=&cursor=&unreadOnly=` | `notification:read` (own only) | Returns `{ notifications[], unreadCount, nextCursor }` newest first. |
+| `POST` | `/api/v1/notifications/:notificationId/read` | `notification:read` (owner only) | Marks own notification read (`isUnread: false`, `204`; `403` cross-user). |
+| `POST` | `/api/v1/notifications/read-all` | `notification:read` (own only) | Bulk-marks caller's unread notifications read -> `{ updatedCount }`. |

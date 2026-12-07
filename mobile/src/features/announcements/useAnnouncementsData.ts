@@ -26,14 +26,15 @@ export type AnnouncementFilterMode =
 /** Coordinates Announcements (pinned-first, filters, search, detail, mark-read, edit/delete) + Create. */
 export function useAnnouncementsData(
   repository: AnnouncementRepository = defaultAnnouncementRepository,
-  role: UserRole = 'student'
+  role: UserRole = 'student',
+  initialSection: AnnouncementsTabSection = 'announcements'
 ) {
   const devSampleEnabled = useUiStore((s) => s.devSampleDataEnabled);
   const isSampleActive = __DEV__ && devSampleEnabled;
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
-  const [section, setSection] = useState<AnnouncementsTabSection>('announcements');
+  const [section, setSection] = useState<AnnouncementsTabSection>(initialSection);
   const [filter, setFilter] = useState<AnnouncementFilterMode>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -153,6 +154,8 @@ export function useAnnouncementsData(
         announcements: prev?.announcements ?? [],
         notifications: (prev?.notifications ?? []).map((n) => ({ ...n, isUnread: false })),
       }));
+      void queryClient.invalidateQueries({ queryKey: ['student', 'home'] });
+      void queryClient.invalidateQueries({ queryKey: ['faculty', 'home'] });
       setNotifError(null);
       const msg = 'All notifications marked read.';
       setNotifSuccess(msg);
@@ -182,6 +185,8 @@ export function useAnnouncementsData(
           n.id === id ? { ...n, isUnread: false } : n
         ),
       }));
+      void queryClient.invalidateQueries({ queryKey: ['student', 'home'] });
+      void queryClient.invalidateQueries({ queryKey: ['faculty', 'home'] });
       setNotifError(null);
     },
     onError: (err) => {

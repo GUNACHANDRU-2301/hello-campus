@@ -16,6 +16,7 @@ export interface StudentHomePayload {
   readonly attendance: StudentAttendanceOverview;
   readonly assignments: readonly AssignmentItem[];
   readonly announcements: readonly AnnouncementItemModel[];
+  readonly unreadNotificationCount?: number;
 }
 
 const SAMPLE_SLOTS: readonly TimetableSlotItem[] = [

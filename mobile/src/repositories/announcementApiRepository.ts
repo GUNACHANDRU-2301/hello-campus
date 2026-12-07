@@ -7,6 +7,7 @@ import type {
   AnnouncementListFilters,
   AnnouncementRepository,
   CreateAnnouncementInput,
+  NotificationItemModel,
   UpdateAnnouncementInput,
 } from './types';
 
@@ -16,6 +17,12 @@ interface BackendAnnouncementListResponse {
 
 interface BackendSingleAnnouncementResponse {
   readonly announcement: AnnouncementItemModel;
+}
+
+interface BackendNotificationsResponse {
+  readonly notifications: readonly NotificationItemModel[];
+  readonly unreadCount: number;
+  readonly nextCursor: string | null;
 }
 
 interface BackendMyTimetableResponse {
@@ -114,7 +121,7 @@ export async function fetchFacultyClassOptions(): Promise<readonly SelectOption<
   }
 }
 
-/** Live Announcements repository backed by Phase B5 scoped endpoints (notifications wired in 4b). */
+/** Live Announcements & Notifications repository backed by Phase B5 endpoints. */
 export const realAnnouncementRepository: AnnouncementRepository = {
   async listAnnouncements(filters): Promise<readonly AnnouncementItemModel[]> {
     const query = buildQueryString(filters);
@@ -187,4 +194,19 @@ export const realAnnouncementRepository: AnnouncementRepository = {
   },
 
   listClassOptions: fetchFacultyClassOptions,
+
+  async listNotifications(): Promise<readonly NotificationItemModel[]> {
+    const res = await apiRequest<BackendNotificationsResponse>('/api/v1/notifications?limit=50');
+    return res.notifications ?? [];
+  },
+
+  async markNotificationAsRead(notificationId: string): Promise<void> {
+    await apiRequest(`/api/v1/notifications/${encodeURIComponent(notificationId)}/read`, {
+      method: 'POST',
+    });
+  },
+
+  async markAllNotificationsRead(): Promise<void> {
+    await apiRequest('/api/v1/notifications/read-all', { method: 'POST' });
+  },
 };

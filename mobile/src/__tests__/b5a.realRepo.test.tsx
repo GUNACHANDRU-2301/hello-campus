@@ -183,6 +183,9 @@ describe('Mobile B5a live AnnouncementRepository, Media Upload, Edit & Soft-Dele
       if (input.endsWith('/api/v1/announcements') && (!init?.method || init.method === 'GET')) {
         return jsonResponse(200, { announcements: [currentItem] });
       }
+      if (input.includes('/api/v1/notifications')) {
+        return jsonResponse(200, { notifications: [], unreadCount: 0, nextCursor: null });
+      }
       if (
         input.endsWith('/api/v1/announcements/ann-10') &&
         (!init?.method || init.method === 'GET')

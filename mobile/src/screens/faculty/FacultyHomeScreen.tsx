@@ -7,8 +7,8 @@ import {
   EmptyState,
   ErrorState,
   HStack,
-  IconButton,
   Logo,
+  NotificationBellButton,
   OfflineBanner,
   RefreshControl,
   Tag,
@@ -51,13 +51,16 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
     errorMessage,
     isEmpty,
     data,
+    unreadNotificationCount,
     visibleClasses,
     activeClass,
     totalPendingSubmissions,
     refetch,
   } = useFacultyHomeData(repositories);
 
-  const nav = navigation as { navigate: (route: string) => void };
+  const nav = navigation as {
+    navigate: (route: string, params?: Record<string, unknown>) => void;
+  };
 
   return (
     <SafeAreaView
@@ -89,11 +92,11 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
               />
             ) : null}
           </HStack>
-          <IconButton
-            icon="bell"
-            accessibilityLabel="Open announcements and notifications"
-            onPress={() => nav.navigate('Announcements')}
+          <NotificationBellButton
+            unreadCount={unreadNotificationCount}
+            onPress={() => nav.navigate('Announcements', { initialSection: 'notifications' })}
             testID="faculty-home-notifications-btn"
+            badgeTestID="faculty-home-notifications-badge"
           />
         </HStack>
 

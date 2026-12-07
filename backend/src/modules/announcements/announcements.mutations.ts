@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 
+import { notifyAnnouncementPublishedTx } from '../notifications/notifications.hooks';
 import type {
   AnnouncementRawRecord,
   CreateAnnouncementTxInput,
@@ -165,6 +166,8 @@ export async function createAnnouncementTx(
         metadata: input.auditMetadata,
       },
     });
+
+    await notifyAnnouncementPublishedTx(tx, created);
 
     return mapRawAnnouncement(created);
   }, TX_OPTIONS);

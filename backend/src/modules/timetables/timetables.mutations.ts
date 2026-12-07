@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type PrismaClient, TimetableStatus } from '@prisma/client';
 
+import { notifyTimetablePublishedTx } from '../notifications/notifications.hooks';
 import { mapTimetableRow, timetableInclude } from './timetables.mappers';
 import type { SaveDraftInput } from './timetables.schema';
 import type { TimetableRecord } from './timetables.types';
@@ -112,6 +113,12 @@ export async function publishTimetableTx(
         },
       }),
     ]);
+    await notifyTimetablePublishedTx(tx, {
+      timetableId: next.id,
+      classId: next.classId,
+      academicTerm: next.academicTerm,
+      actorUserId,
+    });
     return next;
   }, TX_OPTIONS);
 

@@ -99,4 +99,5 @@ erDiagram
 - **`announcement_images`**: `id`, `announcement_id` (cascade), `file_id` (unique FK -> `stored_files`), `width`, `height`, `alt_text`, `sort_order`. Served privately via `/api/v1/files/:fileId/download` gated on current announcement visibility & non-deleted status.
 - **`announcement_reads`**: Per-user read receipts (`UNIQUE(announcement_id, user_id)`).
 - **`announcement_audit_logs`**: Tracks `ANNOUNCEMENT_CREATED`, `ANNOUNCEMENT_UPDATED`, and `ANNOUNCEMENT_SOFT_DELETED` actions.
-- **Notification & Push Tables Provisioned in Migration (Engine/Dispatch Pending 4b/Batch 5):** `notifications` (`dedupe_key` unique idempotency), `notification_preferences`, `attendance_threshold_states`, `fcm_device_tokens`, and `push_delivery_outbox`.
+- **In-App Notifications Active (Step 4b):** `notifications` (`user_id`, `dedupe_key` unique idempotency per user, `title`, `body`, `target_kind`, `target_id`, `is_unread`, `created_at`) and `notification_preferences` (`announcements`, `assignments`, `timetable_and_attendance`) written atomically via batched `createMany` in announcement/assignment/attendance/timetable transactions.
+- **Push Dispatch Tables Reserved for Batch 5:** `attendance_threshold_states`, `fcm_device_tokens`, and `push_delivery_outbox`.

@@ -41,18 +41,20 @@ export interface AnnouncementsScreenProps {
   readonly roleOverride?: UserRole;
   readonly isOffline?: boolean;
   readonly onOpenRelated?: (targetKind: NotificationTargetKind, targetId?: string) => void;
+  readonly route?: { readonly params?: { readonly initialSection?: AnnouncementsTabSection } };
 }
 
 /**
  * Screen 9 (Announcements & Notifications): Priority/category bulletins, pinned first,
  * detail + repository mark-as-read, day-grouped notifications center with tap-to-open &
- * mark-all-read, and Faculty/Staff create announcement shell (FCM deferred to dev build).
+ * mark-all-read, and Faculty/Staff create announcement UI (FCM push wired separately).
  */
 export function AnnouncementsScreen({
   repository,
   roleOverride,
   isOffline = false,
   onOpenRelated,
+  route,
 }: AnnouncementsScreenProps) {
   const navigation = useNavigation();
   const { theme } = useTheme();
@@ -63,7 +65,11 @@ export function AnnouncementsScreen({
   const canCreate = effectiveRole === 'faculty' || effectiveRole === 'admin';
   const nav = navigation as { navigate: (route: string, params?: Record<string, unknown>) => void };
 
-  const state = useAnnouncementsData(repository, effectiveRole);
+  const state = useAnnouncementsData(
+    repository,
+    effectiveRole,
+    route?.params?.initialSection ?? 'announcements'
+  );
 
   const sectionOptions: readonly FilterChipOption<AnnouncementsTabSection>[] = [
     { label: 'Announcements', value: 'announcements', testID: 'section-announcements-chip' },
