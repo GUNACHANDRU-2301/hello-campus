@@ -22,6 +22,7 @@ export function createRateLimiters(
     max: env.rateLimitMaxRequests,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    skip: (req) => req.path === '/health',
     handler: (req, res) => {
       res.status(429).json(rateLimitMessage(req));
     },

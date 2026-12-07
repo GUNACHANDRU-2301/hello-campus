@@ -1,0 +1,162 @@
+# HELLO CAMPUS — Free Pilot Deployment & Operations Guide (Step H1)
+
+This guide covers deploying **Hello Campus** on a zero-cost / low-cost pilot stack (**Neon PostgreSQL + Cloudflare R2 + Render + UptimeRobot + Expo EAS**) and migrating later to a dedicated paid VPS with no application code changes.
+
+> **Important:** Provider quotas, storage caps, build limits, and idle sleep policies change frequently. Every free-tier limit noted below is a baseline guideline — **verify current terms** on each provider's pricing page before production cutover.
+
+---
+
+## Architecture Overview (Pilot)
+
+- **Mobile App (`mobile/`)**: React Native / Expo app communicating strictly over `https://` in release builds (`apiConfig.ts` rejects `http://` when `__DEV__ === false`), storing tokens in `expo-secure-store`.
+- **Backend API (`backend/`)**: Express + TypeScript + Prisma containerized via `backend/Dockerfile` (or native Node build), running behind Render's TLS reverse proxy (`TRUST_PROXY=1`).
+- **Database (Neon)**: Separate **production** Neon branch isolated from `dev` and `test` branches.
+- **Object Storage (Cloudflare R2)**: Strictly private S3-compatible bucket (`STORAGE_PROVIDER=r2`); files are never given public URLs and are streamed only after backend authorization checks via `GET /api/v1/files/:fileId/download`.
+- **Keep-Alive (UptimeRobot)**: Periodic `GET /health` ping to detect outages and reduce free-tier cold starts.
+
+---
+
+## 1. Neon Production Branch Setup
+
+1. Create a dedicated **production** branch (or separate production project) in Neon — never share `dev` or `test` databases with pilot/production users.
+2. Copy both PostgreSQL connection strings from the Neon console (`sslmode=require`):
+   - **Pooled connection string** (`-pooler` host) → set as `DATABASE_URL`.
+   - **Direct connection string** (non-pooler host) → set as `DIRECT_URL` (used for Prisma schema migrations and `pg_dump` backups).
+3. *Free-tier compute/storage caps & auto-suspend behavior: **verify current terms** on Neon.*
+
+---
+
+## 2. Cloudflare R2 Private Bucket Setup
+
+Render free/ephemeral containers do not persist local `./uploads/` across deploys or restarts. Use Cloudflare R2 (`STORAGE_PROVIDER=r2`) in pilot/production:
+
+1. Create a private R2 bucket (e.g., `hello-campus-pilot-files`). Do **not** enable public bucket access, custom public domains, or `r2.dev` public URLs.
+2. Create an R2 **API Token** scoped exclusively to this bucket with **Object Read & Write** permissions.
+3. Record the S3 API endpoint (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`), bucket name, Access Key ID, and Secret Access Key.
+4. *Free-tier storage, Class A/B operations, and zero-egress quotas: **verify current terms** on Cloudflare R2.*
+
+---
+
+## 3. Render Web Service Setup
+
+1. Connect the repository and configure a **Web Service**:
+   - **Root Directory**: `backend`
+   - **Runtime**: `Docker` (uses `backend/Dockerfile`) **or** Node (`npm ci && npx prisma generate && npm run build`, Start Command: `npm run start`).
+   - **Health Check Path**: `/health` (`GET /health` returns HTTP `200` without hammering PostgreSQL; exempted from global rate limiting).
+   - **Readiness Endpoint**: `GET /ready` (pings PostgreSQL and returns `200` ready or `503` degraded).
+2. *Free-tier monthly instance hours, RAM limits, and 15-minute idle spin-down: **verify current terms** on Render.* Note that mobile already includes `<WakingUpBanner />` (`> 2.5s`) for cold-start feedback.
+
+---
+
+## 4. Environment Variables Reference (NAMES ONLY)
+
+Never commit `.env` files, print secrets in CI logs, or reuse dev secrets in production. Set these variables in the Render dashboard (**names only listed below**):
+
+| Variable Name | Required In Prod | Notes |
+| --- | --- | --- |
+| `NODE_ENV` | Yes | Set to `production` |
+| `PORT` | Optional | Defaults to `4000` (or platform-injected port) |
+| `LOG_LEVEL` | Optional | Recommended: `info` |
+| `TRUST_PROXY` | Optional | Set to `1` behind Render / single reverse proxy |
+| `DATABASE_URL` | Yes | Neon pooled PostgreSQL URI (`sslmode=require`) |
+| `DIRECT_URL` | Yes | Neon direct PostgreSQL URI for migrations & `pg_dump` |
+| `CORS_ORIGINS` | Optional | Exact comma-separated `https://` origins (`*` and `http://` are rejected in `production`); leave empty if mobile-only |
+| `JWT_ACCESS_SECRET` | Yes | Cryptographically random, min 32 chars, no placeholder text |
+| `JWT_REFRESH_SECRET` | Yes | Distinct cryptographically random secret, min 32 chars |
+| `JWT_ACCESS_TTL` | Optional | Default `15m` |
+| `JWT_REFRESH_TTL_DAYS` | Optional | Default `7` |
+| `RATE_LIMIT_WINDOW_MS` | Optional | Default `900000` (15 min) |
+| `RATE_LIMIT_MAX_REQUESTS` | Optional | Default `300` |
+| `AUTH_RATE_LIMIT_MAX_REQUESTS` | Optional | Default `15` |
+| `STORAGE_PROVIDER` | Yes | Set to `r2` (`local` is for local dev only) |
+| `MAX_UPLOAD_BYTES` | Optional | Default `10485760` (10 MB; announcement images cap at 5 MB / 3 files) |
+| `R2_BUCKET` | When `r2` | Private R2 bucket name |
+| `R2_ENDPOINT` | When `r2` | Must start with `https://` |
+| `R2_ACCESS_KEY_ID` | When `r2` | Bucket-scoped R2 access key ID |
+| `R2_SECRET_ACCESS_KEY` | When `r2` | Bucket-scoped R2 secret key |
+| `R2_REGION` | Optional | Default `auto` |
+| `SEED_SUPER_ADMIN_EMAIL` | Setup only | Used once during `seed:super-admin`, then remove or leave unset |
+| `SEED_SUPER_ADMIN_PASSWORD` | Setup only | Temporary >= 12-char bootstrap password; clear after first login |
+| `SEED_SUPER_ADMIN_NAME` | Setup only | Initial Super Admin display name |
+
+---
+
+## 5. Safe Production Migrations & Initial Super Admin Seed
+
+Never run `prisma migrate reset`, `prisma db push`, or `npm run seed:dev` against production (`seed:dev` blocks `NODE_ENV=production`).
+
+1. **Apply forward migrations only** from a trusted admin shell or release job using the production `DATABASE_URL` / `DIRECT_URL`:
+   ```bash
+   cd backend
+   npx prisma migrate deploy
+   ```
+2. **Verify migration state**:
+   ```bash
+   npx prisma migrate status
+   ```
+3. **Seed RBAC roles/permissions & first Super Admin** (idempotent; safely sets permissions without overwriting existing passwords):
+   - Provide `SEED_SUPER_ADMIN_EMAIL`, `SEED_SUPER_ADMIN_PASSWORD` (>= 12 chars), and `SEED_SUPER_ADMIN_NAME` temporarily in shell or Render one-off job.
+   - Run:
+     ```bash
+     npm run seed:super-admin
+     ```
+   - Log in as Super Admin, **immediately rotate the password** (enforced by `mustRotatePassword: true`), and remove `SEED_SUPER_ADMIN_PASSWORD` from deployment env vars.
+
+---
+
+## 6. UptimeRobot Monitoring
+
+1. Create an **HTTP(s)** monitor targeting `https://<YOUR_RENDER_SERVICE>/health`.
+2. Alert contacts: email / Slack notification on downtime.
+3. Optional second check: `https://<YOUR_RENDER_SERVICE>/ready` (keep-alive vs DB wake trade-off depends on Neon compute hours).
+4. *Free-tier monitor count and minimum check interval (e.g., 5 minutes): **verify current terms** on UptimeRobot.*
+
+---
+
+## 7. PostgreSQL Backups (`pg_dump`) & Restore Verification
+
+1. **Take a compressed logical backup** against the Neon **direct** connection URI:
+   ```bash
+   pg_dump "$DIRECT_URL" --format=custom --no-owner --no-acl --file="hello-campus-$(date +%F).dump"
+   ```
+   Encrypt/store backup files off-host safely (never in Git).
+2. **Test restore regularly (mandatory before relying on any backup)**:
+   - Create a temporary **scratch** branch in Neon (`restore-drill`).
+   - Run restore against the scratch branch URI (never against production):
+     ```bash
+     pg_restore --clean --if-exists --no-owner --no-acl --dbname="$SCRATCH_DIRECT_URL" hello-campus-YYYY-MM-DD.dump
+     ```
+   - Verify table row counts (`users`, `students`, `attendance_records`, `stored_files`, `announcements`, `notifications`) and confirm `GET /ready` passes against the restored scratch branch, then delete the scratch branch.
+
+---
+
+## 8. Building an Android APK with EAS Free Tier
+
+1. Install / log in with EAS CLI from `mobile/`:
+   ```bash
+   npm install -g eas-cli
+   eas login
+   ```
+2. `mobile/eas.json` defines:
+   - **`preview`**: builds an installable internal **APK** (`"android": { "buildType": "apk" }`) for pilot device testing.
+   - **`production`**: builds a Play Store **AAB** (`"app-bundle"`).
+3. Configure `EXPO_PUBLIC_API_BASE_URL` for EAS builds using your **HTTPS** Render backend URL (for example via EAS environment variable / secret: `EXPO_PUBLIC_API_BASE_URL=https://<your-backend>.onrender.com`). Release builds reject `http://` URLs automatically in `mobile/src/config/apiConfig.ts`.
+4. Run release-bundle hygiene check locally first, then trigger the APK build:
+   ```bash
+   cd mobile
+   npm run verify:release
+   npx eas build -p android --profile preview
+   ```
+5. Download the APK from the EAS build link onto pilot Android devices.
+6. *Free-tier monthly Android/iOS build limits and queue priority: **verify current terms** on Expo EAS.*
+
+---
+
+## 9. Moving to a Paid VPS Later
+
+When campus usage outgrows free-tier limits (e.g., Hetzner / DigitalOcean / AWS Lightsail):
+
+1. Provision a Linux VPS with Docker + Docker Compose and point your domain (`api.yourdomain.edu`) via DNS `A`/`AAAA` record.
+2. Place **Caddy** or **Nginx** in front of the `backend/Dockerfile` container for automatic Let's Encrypt TLS (`https://`) terminating on port `443` and forwarding to container port `4000`.
+3. Keep `TRUST_PROXY=1`, `NODE_ENV=production`, `STORAGE_PROVIDER=r2` (continue reading the exact same R2 bucket without moving files), and either keep Neon paid Postgres or migrate PostgreSQL using `pg_dump` / `pg_restore` into managed/self-hosted PostgreSQL with automated off-site encrypted snapshots.
+4. Zero mobile code changes are needed if you keep `api.yourdomain.edu` stable via DNS/CNAME from pilot day 1.

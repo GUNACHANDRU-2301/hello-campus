@@ -3,18 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { ForbiddenError } from '../../errors/AppError';
-import type { StorageProvider, StoredObjectHandle } from './storage.interface';
-
-const SAFE_STORAGE_KEY_REGEX = /^[a-z0-9-]+\.[a-z0-9]+$/i;
+import {
+  assertSafeStorageKey,
+  type StorageProvider,
+  type StoredObjectHandle,
+} from './storage.interface';
 
 /** Local filesystem implementation of `StorageProvider` with strict path-traversal guards. */
 export function createLocalDiskStorage(rootDir: string): StorageProvider {
   const resolvedRoot = path.resolve(rootDir);
 
   function resolveSafePath(storageKey: string): string {
-    if (!SAFE_STORAGE_KEY_REGEX.test(storageKey)) {
-      throw new ForbiddenError('Invalid storage key');
-    }
+    assertSafeStorageKey(storageKey);
     const target = path.resolve(resolvedRoot, storageKey);
     if (!target.startsWith(`${resolvedRoot}${path.sep}`)) {
       throw new ForbiddenError('Storage path traversal blocked');

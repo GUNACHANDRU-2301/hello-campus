@@ -35,6 +35,10 @@ Only items implemented and verified with passing checks/tests are marked complet
 - **Phase B5b — In-App Notifications Engine, Event Hooks & Mobile Center (Step 4b):** Complete
   - Backend `/api/v1/notifications` (`GET /` paginated own-only with `unreadCount`/`nextCursor`, `POST /:notificationId/read` with cross-user `403` isolation, `POST /read-all`) backed by batched in-transaction `notification.createMany({ skipDuplicates: true })` event hooks on announcement publish, assignment creation, attendance mark/update, and timetable publish (respecting `notification_preferences`; `notifyAssignmentGradedTx` ready for future grading; FCM push not yet wired).
   - Mobile `realAnnouncementRepository` notifications methods, `NotificationBellButton` with live unread count badges on Student & Faculty Home screens, deep tap-to-target navigation (`Announcements` detail, `AssignmentsTab`, `AttendanceTab`, `TimetableTab`, `Materials`), and server-confirmed read/mark-all-read state.
+- **Step H1 — Free Pilot Hosting Readiness (Dockerfile, R2 Storage, Prod Hardening & Docs):** Complete
+  - Added multi-stage non-root `backend/Dockerfile` + `.dockerignore`, `start:prod`, strict `NODE_ENV=production` validation (strong non-placeholder JWT secrets, exact `https://` CORS origins, configurable `TRUST_PROXY`, `/health` rate-limit exemption).
+  - Added S3-compatible Cloudflare R2 `StorageProvider` (`r2Storage.ts`, `storageFactory.ts`, `STORAGE_PROVIDER=local|r2`) preserving identical authorization and private streaming download rules.
+  - Enforced credential-free `https://` `EXPO_PUBLIC_API_BASE_URL` in mobile release builds (`!__DEV__`), added `mobile/eas.json` APK/AAB profiles, sanitized `.env.example` templates, and authored [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).
 
 ## Phase D — Screen Implementation (Incremental)
 - [x] **1. Splash + Onboarding** (`OnboardingScreen`, 3 slides, skippable, dynamic `CAMPUS_RULES`, light & dark tested)

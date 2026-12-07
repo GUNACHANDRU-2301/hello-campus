@@ -37,7 +37,7 @@ import {
   createDepartmentsRepository,
 } from './modules/departments/departments.repository';
 import { createFilesRepository, type FilesRepository } from './modules/files/files.repository';
-import { createLocalDiskStorage } from './modules/files/localDiskStorage';
+import { createConfiguredStorage } from './modules/files/storageFactory';
 import type { StorageProvider } from './modules/files/storage.interface';
 import { createHealthRepository, type HealthRepository } from './modules/health/health.repository';
 import {
@@ -96,11 +96,11 @@ export function createApp(deps: AppDependencies): Express {
     deps.notificationsRepo
   );
   const prisma = allMocked ? null : getPrismaClient(env.databaseUrl);
-  const storage = deps.storageProvider ?? createLocalDiskStorage(env.uploadDir);
+  const storage = deps.storageProvider ?? createConfiguredStorage(env);
 
   const authRepo = deps.authRepo ?? createAuthRepository(prisma!);
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.trustProxy ?? 1);
   app.use(helmet());
   app.use(createRequestLoggerMiddleware(logger));
   app.use(createCorsMiddleware(env));

@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+uploads
+uploads_quarantine
+tests
+.env
+.env.*
+*.log
+.git

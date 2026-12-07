@@ -9,11 +9,22 @@ const BASE_ENV = {
   JWT_REFRESH_SECRET: 'dev-refresh-secret-minimum-32-characters-long',
 };
 
+const PROD_BASE_ENV = {
+  NODE_ENV: 'production',
+  PORT: '4000',
+  DATABASE_URL: 'postgresql://user:pw@db.example.com:5432/hello_campus_prod?sslmode=require',
+  CORS_ORIGINS: 'https://admin.campus.edu',
+  JWT_ACCESS_SECRET: 'X9qL2mP8vR4tK7wN1zB5cH3jF6yD0sA!@#',
+  JWT_REFRESH_SECRET: 'M4pT9xW2kR7nQ5vL8bC1hJ6dZ3fG0sE$%^',
+};
+
 describe('parseEnv', () => {
   it('parses valid environment configuration with defaults', () => {
     const parsed = parseEnv(BASE_ENV);
     expect(parsed.nodeEnv).toBe('development');
     expect(parsed.port).toBe(4000);
+    expect(parsed.trustProxy).toBe(1);
+    expect(parsed.storageProvider).toBe('local');
     expect(parsed.corsOrigins).toEqual(['http://localhost:8081']);
     expect(parsed.jwtRefreshTtlDays).toBe(7);
   });
@@ -37,13 +48,36 @@ describe('parseEnv', () => {
     ).toThrow(/JWT_REFRESH_SECRET must differ from JWT_ACCESS_SECRET/);
   });
 
-  it('forbids wildcard CORS origin in production', () => {
+  it('enforces strong non-placeholder JWT secrets, https CORS origins, and R2 settings in production', () => {
+    expect(parseEnv(PROD_BASE_ENV).corsOrigins).toEqual(['https://admin.campus.edu']);
+
     expect(() =>
       parseEnv({
-        ...BASE_ENV,
-        NODE_ENV: 'production',
+        ...PROD_BASE_ENV,
         CORS_ORIGINS: '*',
       })
     ).toThrow(/Wildcard "\*" CORS origin is forbidden in production/);
+
+    expect(() =>
+      parseEnv({
+        ...PROD_BASE_ENV,
+        CORS_ORIGINS: 'http://admin.campus.edu',
+      })
+    ).toThrow(/must be exact https:\/\/ origins/);
+
+    expect(() =>
+      parseEnv({
+        ...PROD_BASE_ENV,
+        JWT_ACCESS_SECRET: 'change-me-please-make-this-32-chars-minimum',
+      })
+    ).toThrow(/strong non-placeholder secret in production/);
+
+    expect(() =>
+      parseEnv({
+        ...PROD_BASE_ENV,
+        STORAGE_PROVIDER: 'r2',
+        R2_ENDPOINT: 'http://insecure.r2.example.com',
+      })
+    ).toThrow(/R2_ENDPOINT must be a valid https:\/\//);
   });
 });

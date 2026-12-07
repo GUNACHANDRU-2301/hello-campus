@@ -41,8 +41,10 @@ describe('Health, CORS, Validation, and Rate Limit API (B1)', () => {
     const missing = await request(app).get('/api/v1/does-not-exist').expect(404);
     expect(missing.body.error.code).toBe('NOT_FOUND');
 
+    // /health stays exempt for Render/UptimeRobot probes while /ready enforces global rate limit
     await request(app).get('/health').expect(200);
-    const limited = await request(app).get('/health').expect(429);
+    await request(app).get('/ready').expect(200);
+    const limited = await request(app).get('/ready').expect(429);
     expect(limited.body.error.code).toBe('TOO_MANY_REQUESTS');
   });
 });
