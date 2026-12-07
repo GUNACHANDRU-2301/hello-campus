@@ -1,12 +1,14 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, TimetableStatus } from '@prisma/client';
 
 import type {
   FacultyDerivedSlot,
   SlotTypeValue,
+  TimetableAuditRecord,
   TimetableBreakItem,
   TimetableConfigRecord,
   TimetablePeriodItem,
   TimetableRecord,
+  TimetableVersionSummary,
 } from './timetables.types';
 
 export const timetableInclude = {
@@ -125,5 +127,43 @@ export function mapFacultyDerivedSlot(row: {
     courseTitle: row.courseTitle,
     room: row.room,
     batchOrSection: row.batchOrSection,
+  };
+}
+
+export function mapAuditLogRow(row: {
+  id: string;
+  timetableId: string | null;
+  classId: string;
+  actorUserId: string | null;
+  actor: { fullName: string } | null;
+  action: string;
+  summary: string;
+  createdAt: Date;
+}): TimetableAuditRecord {
+  return {
+    id: row.id,
+    timetableId: row.timetableId,
+    classId: row.classId,
+    actorUserId: row.actorUserId,
+    actorName: row.actor?.fullName ?? null,
+    action: row.action,
+    summary: row.summary,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function mapVersionSummaryRow(row: {
+  id: string;
+  classId: string;
+  academicTerm: string;
+  version: number;
+  status: TimetableStatus;
+  publishedAt: Date | null;
+  createdAt: Date;
+}): TimetableVersionSummary {
+  return {
+    ...row,
+    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
   };
 }

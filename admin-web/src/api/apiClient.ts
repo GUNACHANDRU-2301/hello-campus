@@ -6,15 +6,27 @@ import {
 } from "./tokenMemory";
 import type { AuthUserDto, LoginResponseDto } from "./types";
 
+export interface ApiErrorDetail {
+  readonly field?: string;
+  readonly message: string;
+}
+
 export class ApiHttpError extends Error {
   readonly statusCode: number;
   readonly code: string;
+  readonly details: readonly ApiErrorDetail[];
 
-  constructor(statusCode: number, code: string, message: string) {
+  constructor(
+    statusCode: number,
+    code: string,
+    message: string,
+    details: readonly ApiErrorDetail[] = [],
+  ) {
     super(message);
     this.name = "ApiHttpError";
     this.statusCode = statusCode;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -52,19 +64,30 @@ export function registerApiSessionHooks(nextHooks: SessionHooks): void {
   hooks = nextHooks;
 }
 
-async function parseError(
-  res: Response,
-): Promise<{ code: string; message: string }> {
+async function parseError(res: Response): Promise<{
+  code: string;
+  message: string;
+  details: readonly ApiErrorDetail[];
+}> {
   try {
     const json = (await res.json()) as {
       readonly error?: {
         readonly code?: string;
         readonly message?: string;
-        readonly details?: readonly { readonly message?: string }[];
+        readonly details?: readonly {
+          readonly field?: string;
+          readonly message?: string;
+        }[];
       };
       readonly message?: string;
     };
-    const detail = json.error?.details?.[0]?.message;
+    const details = (json.error?.details ?? [])
+      .filter((d): d is ApiErrorDetail => typeof d?.message === "string")
+      .map((d) => ({
+        ...(d.field ? { field: d.field } : {}),
+        message: d.message,
+      }));
+    const detail = details[0]?.message;
     return {
       code: json.error?.code ?? "API_ERROR",
       message:
@@ -72,11 +95,13 @@ async function parseError(
         json.error?.message ??
         json.message ??
         `Request failed (${res.status})`,
+      details,
     };
   } catch {
     return {
       code: "API_ERROR",
       message: `Request failed with status ${res.status}`,
+      details: [],
     };
   }
 }
@@ -170,7 +195,7 @@ export async function webApiRequest<T>(
     if (res.status === 403 && err.code === "PASSWORD_CHANGE_REQUIRED") {
       hooks.onPasswordChangeRequired?.();
     }
-    throw new ApiHttpError(res.status, err.code, err.message);
+    throw new ApiHttpError(res.status, err.code, err.message, err.details);
   }
 
   if (res.status === 204) return undefined as T;

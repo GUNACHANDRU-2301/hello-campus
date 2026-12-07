@@ -117,3 +117,103 @@ export interface AssignRolePayload {
   readonly scopeType: "CAMPUS" | "DEPARTMENT" | "HOSTEL" | "CLASS";
   readonly scopeId: string;
 }
+
+export type SlotTypeValue =
+  "THEORY" | "PRACTICAL" | "PROJECT" | "LIBRARY" | "FREE";
+
+export type TimetableStatusValue = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export interface TimetablePeriodDto {
+  readonly periodNumber: number;
+  readonly startTime: string;
+  readonly endTime: string;
+}
+
+export interface TimetableBreakDto {
+  readonly afterPeriod: number;
+  readonly label: string;
+  readonly durationLabel: string;
+  readonly startTime: string;
+  readonly endTime: string;
+}
+
+export interface TimetableConfigDto {
+  readonly id?: string;
+  readonly classId?: string;
+  readonly dayOrderCycleLength: number;
+  readonly periodsPerDay: number;
+  readonly periods: readonly TimetablePeriodDto[];
+  readonly breaks: readonly TimetableBreakDto[];
+}
+
+export interface TimetableSlotFacultyDto {
+  readonly facultyId: string;
+  readonly initials: string;
+  readonly fullName: string;
+}
+
+export interface TimetableSlotDto {
+  readonly id?: string;
+  readonly dayOrder: number;
+  readonly periodNumber: number;
+  readonly periodSpan: number;
+  readonly slotType: SlotTypeValue;
+  readonly courseCode: string;
+  readonly courseTitle: string;
+  readonly room: string;
+  readonly batchOrSection: string | null;
+  readonly faculty: readonly TimetableSlotFacultyDto[];
+}
+
+export interface TimetableSlotInputPayload {
+  readonly dayOrder: number;
+  readonly periodNumber: number;
+  readonly periodSpan: number;
+  readonly slotType: SlotTypeValue;
+  readonly courseCode: string;
+  readonly courseTitle: string;
+  readonly room: string;
+  readonly batchOrSection?: string | null;
+  readonly facultyIds: readonly string[];
+}
+
+export interface TimetableRecordDto {
+  readonly id: string;
+  readonly classId: string;
+  readonly academicTerm: string;
+  readonly version: number;
+  readonly status: TimetableStatusValue;
+  readonly publishedAt: string | null;
+  readonly slots: readonly TimetableSlotDto[];
+}
+
+export interface TimetableVersionSummaryDto {
+  readonly id: string;
+  readonly classId: string;
+  readonly academicTerm: string;
+  readonly version: number;
+  readonly status: TimetableStatusValue;
+  readonly publishedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface TimetableAuditDto {
+  readonly id: string;
+  readonly timetableId: string | null;
+  readonly classId: string;
+  readonly actorUserId: string | null;
+  readonly actorName?: string | null;
+  readonly action: string;
+  readonly summary: string;
+  readonly createdAt: string;
+}
+
+export interface CalendarDayDto {
+  readonly id: string;
+  readonly date: string;
+  readonly scopeKey: string;
+  readonly departmentId: string | null;
+  readonly dayOrder: number | null;
+  readonly isHoliday: boolean;
+  readonly holidayReason: string | null;
+}

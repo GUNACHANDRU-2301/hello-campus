@@ -5,12 +5,14 @@ import { createAdminQueryClient } from "./api/queryClient";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { isWebAdminAuthorized } from "./auth/roleUtils";
 import { type AdminSectionKey, AdminShellLayout } from "./components/Layout";
+import { CalendarPage } from "./pages/CalendarPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DepartmentsPage } from "./pages/DepartmentsPage";
 import { ForcePasswordChangePage } from "./pages/ForcePasswordChangePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MobileOnlyPage } from "./pages/MobileOnlyPage";
+import { TimetableBuilderPage } from "./pages/TimetableBuilderPage";
 import { UsersPage } from "./pages/UsersPage";
 import { ThemeProvider } from "./theme/ThemeProvider";
 
@@ -34,6 +36,8 @@ export function AdminAppRouter() {
       ) : null}
       {section === "departments" ? <DepartmentsPage /> : null}
       {section === "classes" ? <ClassesPage /> : null}
+      {section === "timetables" ? <TimetableBuilderPage /> : null}
+      {section === "calendar" ? <CalendarPage /> : null}
       {section === "users" ? <UsersPage /> : null}
     </AdminShellLayout>
   );

@@ -76,7 +76,18 @@ export interface TimetableAuditRecord {
   readonly timetableId: string | null;
   readonly classId: string;
   readonly actorUserId: string | null;
+  readonly actorName?: string | null;
   readonly action: string;
   readonly summary: string;
+  readonly createdAt: string;
+}
+
+export interface TimetableVersionSummary {
+  readonly id: string;
+  readonly classId: string;
+  readonly academicTerm: string;
+  readonly version: number;
+  readonly status: TimetableStatusValue;
+  readonly publishedAt: string | null;
   readonly createdAt: string;
 }

@@ -1,6 +1,7 @@
 import { webApiRequest } from "./apiClient";
 import type {
   AssignRolePayload,
+  CalendarDayDto,
   ClassSectionDto,
   CreateUserPayload,
   DepartmentDto,
@@ -8,6 +9,13 @@ import type {
   ProvisionedUserDto,
   RoleAssignmentDto,
   RoleSummaryDto,
+  TimetableAuditDto,
+  TimetableBreakDto,
+  TimetableConfigDto,
+  TimetablePeriodDto,
+  TimetableRecordDto,
+  TimetableSlotInputPayload,
+  TimetableVersionSummaryDto,
 } from "./types";
 
 export const adminApi = {
@@ -122,4 +130,110 @@ export const adminApi = {
       method: "POST",
       body: payload,
     }).then((r) => r.assignment),
+
+  getTimetableConfig: (classId: string): Promise<TimetableConfigDto> =>
+    webApiRequest<{ config: TimetableConfigDto }>(
+      `/api/v1/timetables/classes/${classId}/config`,
+    ).then((r) => r.config),
+
+  upsertTimetableConfig: (
+    classId: string,
+    input: {
+      readonly dayOrderCycleLength: number;
+      readonly periodsPerDay: number;
+      readonly periods: readonly TimetablePeriodDto[];
+      readonly breaks: readonly TimetableBreakDto[];
+    },
+  ): Promise<TimetableConfigDto> =>
+    webApiRequest<{ config: TimetableConfigDto }>(
+      `/api/v1/timetables/classes/${classId}/config`,
+      { method: "PUT", body: input },
+    ).then((r) => r.config),
+
+  getPublishedTimetable: (
+    classId: string,
+    academicTerm?: string,
+  ): Promise<{
+    readonly config: TimetableConfigDto | null;
+    readonly timetable: TimetableRecordDto | null;
+  }> => {
+    const qs = academicTerm
+      ? `?academicTerm=${encodeURIComponent(academicTerm)}`
+      : "";
+    return webApiRequest<{
+      config: TimetableConfigDto | null;
+      timetable: TimetableRecordDto | null;
+    }>(`/api/v1/timetables/classes/${classId}${qs}`);
+  },
+
+  getTimetableDraft: (
+    classId: string,
+    academicTerm?: string,
+  ): Promise<TimetableRecordDto | null> => {
+    const qs = academicTerm
+      ? `?academicTerm=${encodeURIComponent(academicTerm)}`
+      : "";
+    return webApiRequest<{ draft: TimetableRecordDto | null }>(
+      `/api/v1/timetables/classes/${classId}/draft${qs}`,
+    ).then((r) => r.draft);
+  },
+
+  saveTimetableDraft: (
+    classId: string,
+    input: {
+      readonly academicTerm: string;
+      readonly slots: readonly TimetableSlotInputPayload[];
+    },
+  ): Promise<TimetableRecordDto> =>
+    webApiRequest<{ draft: TimetableRecordDto }>(
+      `/api/v1/timetables/classes/${classId}/draft`,
+      { method: "PUT", body: input },
+    ).then((r) => r.draft),
+
+  publishTimetable: (timetableId: string): Promise<TimetableRecordDto> =>
+    webApiRequest<{ timetable: TimetableRecordDto }>(
+      `/api/v1/timetables/${timetableId}/publish`,
+      { method: "POST" },
+    ).then((r) => r.timetable),
+
+  listTimetableAudits: (
+    classId: string,
+  ): Promise<readonly TimetableAuditDto[]> =>
+    webApiRequest<{ audits: TimetableAuditDto[] }>(
+      `/api/v1/timetables/classes/${classId}/audit`,
+    ).then((r) => r.audits),
+
+  listTimetableVersions: (
+    classId: string,
+  ): Promise<readonly TimetableVersionSummaryDto[]> =>
+    webApiRequest<{ versions: TimetableVersionSummaryDto[] }>(
+      `/api/v1/timetables/classes/${classId}/versions`,
+    ).then((r) => r.versions),
+
+  listCalendarDays: (params?: {
+    readonly from?: string;
+    readonly to?: string;
+    readonly departmentId?: string;
+  }): Promise<readonly CalendarDayDto[]> => {
+    const sp = new URLSearchParams();
+    if (params?.from) sp.set("from", params.from);
+    if (params?.to) sp.set("to", params.to);
+    if (params?.departmentId) sp.set("departmentId", params.departmentId);
+    const qs = sp.toString();
+    return webApiRequest<{ days: CalendarDayDto[] }>(
+      `/api/v1/calendar${qs ? `?${qs}` : ""}`,
+    ).then((r) => r.days);
+  },
+
+  upsertCalendarDay: (input: {
+    readonly date: string;
+    readonly departmentId?: string | null;
+    readonly dayOrder?: number | null;
+    readonly isHoliday: boolean;
+    readonly holidayReason?: string | null;
+  }): Promise<CalendarDayDto> =>
+    webApiRequest<{ day: CalendarDayDto }>("/api/v1/calendar", {
+      method: "PUT",
+      body: input,
+    }).then((r) => r.day),
 };

@@ -105,5 +105,15 @@ export function createTimetablesController(service: TimetablesService) {
         next(err);
       }
     },
+
+    listVersions: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!req.authUser) throw new UnauthorizedError();
+        const versions = await service.listClassVersions(req.authUser, String(req.params.classId));
+        res.status(200).json({ versions });
+      } catch (err) {
+        next(err);
+      }
+    },
   };
 }

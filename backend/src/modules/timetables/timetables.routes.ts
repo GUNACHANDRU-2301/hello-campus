@@ -62,6 +62,12 @@ export function createTimetablesRoutes(
     validateRequest({ params: classIdParamSchema }),
     controller.listAudits
   );
+  router.get(
+    '/classes/:classId/versions',
+    requirePermissions('timetable:manage'),
+    validateRequest({ params: classIdParamSchema }),
+    controller.listVersions
+  );
 
   return router;
 }

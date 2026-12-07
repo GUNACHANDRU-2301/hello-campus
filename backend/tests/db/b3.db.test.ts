@@ -16,6 +16,7 @@ import {
   createClass,
   createDept,
   fetchAuditActions,
+  fetchClassVersions,
   loadSafeTestUrl,
   loginToken,
   provisionAccount,
@@ -169,15 +170,10 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       },
     ]);
 
-    const beforeStu = await request(app)
-      .get('/api/v1/timetables/me')
-      .set('Authorization', `Bearer ${stuATok}`)
-      .expect(200);
+    const getMe = (tok: string) =>
+      request(app).get('/api/v1/timetables/me').set('Authorization', `Bearer ${tok}`).expect(200);
+    const [beforeStu, beforeFac] = await Promise.all([getMe(stuATok), getMe(facTok)]);
     expect(beforeStu.body.timetable).toBeNull();
-    const beforeFac = await request(app)
-      .get('/api/v1/timetables/me')
-      .set('Authorization', `Bearer ${facTok}`)
-      .expect(200);
     expect(beforeFac.body.facultySlots).toEqual([]);
 
     await request(app)
@@ -185,30 +181,20 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       .set('Authorization', `Bearer ${hodTok}`)
       .expect(200);
 
-    const afterStu = await request(app)
-      .get('/api/v1/timetables/me')
-      .set('Authorization', `Bearer ${stuATok}`)
-      .expect(200);
+    const [afterStu, , afterFac, stuMe] = await Promise.all([
+      getMe(stuATok),
+      request(app)
+        .get(`/api/v1/timetables/classes/${clsB1.id}`)
+        .set('Authorization', `Bearer ${stuATok}`)
+        .expect(403),
+      getMe(facTok),
+      request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${stuATok}`).expect(200),
+    ]);
     expect(afterStu.body.timetable.status).toBe('PUBLISHED');
-    await request(app)
-      .get(`/api/v1/timetables/classes/${clsB1.id}`)
-      .set('Authorization', `Bearer ${stuATok}`)
-      .expect(403);
-    const afterFac = await request(app)
-      .get('/api/v1/timetables/me')
-      .set('Authorization', `Bearer ${facTok}`)
-      .expect(200);
     expect(afterFac.body.facultySlots).toHaveLength(1);
-    expect(afterFac.body.facultySlots[0].startTime).toBe('09:50');
-    expect(afterFac.body.facultySlots[0].endTime).toBe('11:30');
+    expect(afterFac.body.facultySlots[0]).toMatchObject({ startTime: '09:50', endTime: '11:30' });
     expect(afterFac.body.config.periodsPerDay).toBe(4);
-
-    const stuMe = await request(app)
-      .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${stuATok}`)
-      .expect(200);
-    expect(stuMe.body.user.department).toBe('Dept A');
-    expect(stuMe.body.user.classOrSection).toBe('Class A1');
+    expect(stuMe.body.user).toMatchObject({ department: 'Dept A', classOrSection: 'Class A1' });
 
     await saveDraft(
       app,
@@ -229,6 +215,9 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       409
     );
 
+    expect(await fetchClassVersions(app, hodTok, clsA1.id)).toEqual([
+      expect.objectContaining({ academicTerm: '2026-EVEN', version: 1, status: 'PUBLISHED' }),
+    ]);
     expect(await fetchAuditActions(app, hodTok, clsA1.id)).toEqual(
       expect.arrayContaining([
         'TIMETABLE_CONFIG_UPDATED',

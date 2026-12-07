@@ -176,16 +176,32 @@ export function DashboardPage({
         </h2>
         <p
           style={{
-            margin: 0,
+            margin: "0 0 12px",
             fontSize: 14,
             color: "var(--hc-text-secondary)",
             lineHeight: 1.55,
           }}
         >
           {campusWide
-            ? "Campus administrators can manage departments, classes, campus users, and scoped role assignments. Timetable authoring is scheduled for Step W2."
-            : "Department Heads (HOD) are strictly scoped to their own department for classes, students, and teaching faculty. Campus-wide operations remain restricted."}
+            ? "Campus administrators can manage departments, classes, campus timetables, day-order calendars, users, and scoped role assignments."
+            : "Department Heads (HOD) are strictly scoped to their own department for classes, timetables, department calendar overrides, students, and faculty."}
         </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="hc-btn hc-btn-primary"
+            onClick={() => onNavigate("timetables")}
+          >
+            Open Timetable Builder
+          </button>
+          <button
+            type="button"
+            className="hc-btn hc-btn-secondary"
+            onClick={() => onNavigate("calendar")}
+          >
+            Open Day-Order Calendar
+          </button>
+        </div>
       </div>
     </div>
   );

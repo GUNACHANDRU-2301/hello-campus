@@ -14,6 +14,7 @@ import type {
   TimetableAuditRecord,
   TimetableConfigRecord,
   TimetableRecord,
+  TimetableVersionSummary,
 } from './timetables.types';
 
 export interface TimetablesService {
@@ -53,6 +54,10 @@ export interface TimetablesService {
     actor: AuthenticatedUser,
     classId: string
   ): Promise<readonly TimetableAuditRecord[]>;
+  listClassVersions(
+    actor: AuthenticatedUser,
+    classId: string
+  ): Promise<readonly TimetableVersionSummary[]>;
 }
 
 /** Coordinates HOD manual draft/publish, span conflict checks, and published-only student/faculty views. */
@@ -197,6 +202,13 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
       if (!cls) throw new NotFoundError('Class not found');
       assertDepartmentScope(actor, cls.departmentId);
       return repo.listAuditLogs(classId);
+    },
+
+    async listClassVersions(actor, classId) {
+      const cls = await repo.findClassDepartment(classId);
+      if (!cls) throw new NotFoundError('Class not found');
+      assertDepartmentScope(actor, cls.departmentId);
+      return repo.listClassVersions(classId);
     },
   };
 }

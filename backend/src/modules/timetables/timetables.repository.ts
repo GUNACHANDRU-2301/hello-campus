@@ -2,9 +2,11 @@ import { type PrismaClient, TimetableStatus } from '@prisma/client';
 
 import type { ExistingPublishedFacultySlot } from './conflictDetector';
 import {
+  mapAuditLogRow,
   mapFacultyDerivedSlot,
   mapTimetableConfig,
   mapTimetableRow,
+  mapVersionSummaryRow,
   timetableInclude,
 } from './timetables.mappers';
 import { publishTimetableTx, saveTimetableDraftTx } from './timetables.mutations';
@@ -14,6 +16,7 @@ import type {
   TimetableAuditRecord,
   TimetableConfigRecord,
   TimetableRecord,
+  TimetableVersionSummary,
 } from './timetables.types';
 
 export interface TimetablesRepository {
@@ -43,6 +46,7 @@ export interface TimetablesRepository {
   saveDraft(classId: string, actorUserId: string, input: SaveDraftInput): Promise<TimetableRecord>;
   publishTimetable(timetableId: string, actorUserId: string): Promise<TimetableRecord>;
   listAuditLogs(classId: string): Promise<readonly TimetableAuditRecord[]>;
+  listClassVersions(classId: string): Promise<readonly TimetableVersionSummary[]>;
 }
 
 /** Prisma repository for class TimetableConfig, manual DRAFT/PUBLISHED versions, faculty derivation, and audits. */
@@ -218,9 +222,27 @@ export function createTimetablesRepository(prisma: PrismaClient): TimetablesRepo
     async listAuditLogs(classId) {
       const rows = await prisma.timetableAuditLog.findMany({
         where: { classId },
+        include: { actor: { select: { fullName: true } } },
         orderBy: { createdAt: 'desc' },
       });
-      return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+      return rows.map(mapAuditLogRow);
+    },
+
+    async listClassVersions(classId) {
+      const rows = await prisma.timetable.findMany({
+        where: { classId },
+        orderBy: [{ updatedAt: 'desc' }, { version: 'desc' }],
+        select: {
+          id: true,
+          classId: true,
+          academicTerm: true,
+          version: true,
+          status: true,
+          publishedAt: true,
+          createdAt: true,
+        },
+      });
+      return rows.map(mapVersionSummaryRow);
     },
   };
 }

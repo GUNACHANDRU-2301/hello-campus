@@ -113,6 +113,7 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
     saveDraft: () => Promise.reject(new Error('unused')),
     publishTimetable: () => Promise.reject(new Error('unused')),
     listAuditLogs: () => Promise.resolve([]),
+    listClassVersions: () => Promise.resolve([]),
   };
 
   const unused = {} as never;
@@ -164,6 +165,10 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
       .get(`/api/v1/timetables/classes/${clsA}/draft`)
       .set('Authorization', `Bearer ${stuToken}`)
       .expect(403);
+    await request(app)
+      .get(`/api/v1/timetables/classes/${clsA}/versions`)
+      .set('Authorization', `Bearer ${stuToken}`)
+      .expect(403);
   });
 
   it('blocks HOD cross-department operations and role escalation, and College Admin SUPER_ADMIN escalation', async () => {
@@ -212,6 +217,14 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
       .set('Authorization', `Bearer ${cAdminToken}`)
       .send({ targetUserId: studentId, roleCode: 'SUPER_ADMIN', scopeType: 'CAMPUS', scopeId: '' })
       .expect(403);
+    await request(app)
+      .get(`/api/v1/timetables/classes/${clsB}/versions`)
+      .set('Authorization', `Bearer ${hodToken}`)
+      .expect(403);
+    await request(app)
+      .get(`/api/v1/timetables/classes/${clsA}/versions`)
+      .set('Authorization', `Bearer ${hodToken}`)
+      .expect(200);
   });
 
   it('validates TimetableConfig and Calendar payloads with Zod (400)', async () => {

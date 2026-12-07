@@ -101,7 +101,8 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 | `GET` | `/api/v1/timetables/classes/:classId/draft` | `timetable:manage` (HOD own dept / Admin) | Returns current `DRAFT` version for editing (`STUDENT`/`FACULTY` -> `403`). |
 | `PUT` | `/api/v1/timetables/classes/:classId/draft` | `timetable:manage` (HOD own dept / Admin) | `{ academicTerm, slots[] }` -> validates bounds against `TimetableConfig`, intra-class overlaps, `FREE` slot faculty exclusion, and **cross-class faculty period-span conflicts** (`409` on overlap) -> saves `DRAFT` + audit row. |
 | `POST` | `/api/v1/timetables/:timetableId/publish` | `timetable:manage` (HOD own dept / Admin) | Re-checks cross-class faculty conflicts (`409` on conflict), archives prior `PUBLISHED` version for `(classId, academicTerm)`, promotes target to `PUBLISHED`, logs `TIMETABLE_PUBLISHED`. |
-| `GET` | `/api/v1/timetables/classes/:classId/audit` | `timetable:manage` (HOD own dept / Admin) | Returns chronological timetable config/draft/publish audit log entries. |
+| `GET` | `/api/v1/timetables/classes/:classId/versions` | `timetable:manage` (HOD own dept / Admin) | Lists saved draft/published/archived versions & `academicTerm` values for the class (`{ versions[] }`). |
+| `GET` | `/api/v1/timetables/classes/:classId/audit` | `timetable:manage` (HOD own dept / Admin) | Returns chronological timetable config/draft/publish audit log entries including `actorName`. |
 
 ---
 

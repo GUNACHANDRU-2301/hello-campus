@@ -1,5 +1,7 @@
 import {
   Building2,
+  CalendarClock,
+  CalendarDays,
   GraduationCap,
   LayoutDashboard,
   LogOut,
@@ -15,7 +17,8 @@ import { useTheme } from "../theme/ThemeProvider";
 import { StatusPill } from "./Feedback";
 import { BrandLogo } from "./Logo";
 
-export type AdminSectionKey = "dashboard" | "departments" | "classes" | "users";
+export type AdminSectionKey =
+  "dashboard" | "departments" | "classes" | "timetables" | "calendar" | "users";
 
 const NAV_ITEMS: ReadonlyArray<{
   readonly key: AdminSectionKey;
@@ -25,6 +28,8 @@ const NAV_ITEMS: ReadonlyArray<{
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "departments", label: "Departments", icon: Building2 },
   { key: "classes", label: "Classes", icon: GraduationCap },
+  { key: "timetables", label: "Timetable Builder", icon: CalendarClock },
+  { key: "calendar", label: "Day-Order Calendar", icon: CalendarDays },
   { key: "users", label: "Users & Roles", icon: Users },
 ];
 

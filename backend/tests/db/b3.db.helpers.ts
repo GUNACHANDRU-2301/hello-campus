@@ -145,7 +145,16 @@ export async function fetchAuditActions(app: Express, token: string, classId: st
     .get(`/api/v1/timetables/classes/${classId}/audit`)
     .set('Authorization', `Bearer ${token}`)
     .expect(200);
+  expect(res.body.audits[0]?.actorName).toBeTruthy();
   return (res.body.audits as Array<{ action: string }>).map((a) => a.action);
+}
+
+export async function fetchClassVersions(app: Express, token: string, classId: string) {
+  const res = await request(app)
+    .get(`/api/v1/timetables/classes/${classId}/versions`)
+    .set('Authorization', `Bearer ${token}`)
+    .expect(200);
+  return res.body.versions as Array<{ academicTerm: string; version: number; status: string }>;
 }
 
 export const DEMO_CLEANUP_EMAILS = [

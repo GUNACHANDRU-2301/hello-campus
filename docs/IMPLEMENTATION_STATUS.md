@@ -41,7 +41,11 @@ Only items implemented and verified with passing checks/tests are marked complet
   - Enforced credential-free `https://` `EXPO_PUBLIC_API_BASE_URL` in mobile release builds (`!__DEV__`), added `mobile/eas.json` APK/AAB profiles, sanitized `.env.example` templates, and authored [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).
 - **Step W1 — Admin Web Portal Foundation (`/admin-web`):** Complete
   - Created React + Vite + strict TypeScript `/admin-web` using Hello Campus brand tokens (`#B8F500`, `#171717`, `#F8F8F5`) with light/dark toggle, in-memory token store (`tokenMemory.ts`, zero `localStorage`/`sessionStorage`), single-flight 401 refresh rotation, forced password rotation (`ForcePasswordChangePage`), and strict web role gate (`SUPER_ADMIN`, `COLLEGE_ADMIN`, `DEPARTMENT_ADMIN` vs `"Please use the mobile app"` screen).
-  - Built live Dashboard counts, Departments CRUD (read-only for HOD), scoped Classes CRUD, and Users provisioning (Student register number + DOB, Faculty/Staff temp password) + Campus/Super Admin Role Assignment UI (`POST /api/v1/roles/assign` hardened on backend against `COLLEGE_ADMIN` escalating to `SUPER_ADMIN`). Timetable builder UI remains scoped for Step W2.
+  - Built live Dashboard counts, Departments CRUD (read-only for HOD), scoped Classes CRUD, and Users provisioning (Student register number + DOB, Faculty/Staff temp password) + Campus/Super Admin Role Assignment UI (`POST /api/v1/roles/assign` hardened on backend against `COLLEGE_ADMIN` escalating to `SUPER_ADMIN`).
+- **Step W2 — Admin Web HOD Timetable Builder & Academic Day-Order Calendar (`/admin-web`):** Complete
+  - Added `/api/v1/timetables/classes/:classId/versions` (scoped to `timetable:manage` + department scope) and `actorName` on timetable audit entries.
+  - Built `/admin-web` `TimetableBuilderPage` (class & academic term selector, editable `TimetableConfig` cycle length/period timings/breaks, interactive `dayOrder × period` grid with horizontal period spans and break indicators, slot modal for `THEORY`/`PRACTICAL`/`PROJECT`/`LIBRARY`/`FREE` with multi-faculty assignment, draft save/publish keeping unsaved work on error and surfacing detailed `409` faculty span conflict errors, and class audit history view).
+  - Built `/admin-web` `CalendarPage` (monthly grid + date editor for Day Orders `1-10` and Holiday flags/reasons, scoped strictly to own department for HOD and supporting Campus default or Department override for Campus/Super Admin).
 
 ## Phase D — Screen Implementation (Incremental)
 - [x] **1. Splash + Onboarding** (`OnboardingScreen`, 3 slides, skippable, dynamic `CAMPUS_RULES`, light & dark tested)
@@ -59,10 +63,10 @@ Only items implemented and verified with passing checks/tests are marked complet
 - **Manual Entry Only (No PDF Import):** HOD (`= Department Admin`, **confirmed**) manually enters class timetables slot by slot (subject, single/multiple faculty, slot type, multi-period span, free slots) and configures period times and lunch per class.
 - **Backend Enforcement:** Faculty conflict detection, draft/publish states, versioning, and audit log are enforced server-side.
 - **Visibility:** **Students and faculty see only PUBLISHED timetables.**
-- **Builder UI Status:** Not built yet; **builder UI platform (mobile vs. web) is an Open Question**.
+- **Builder UI Status:** Completed in `/admin-web` (Step W2) for `DEPARTMENT_ADMIN` (HOD, own department) and Campus/Super Admins.
 
 ## Open Questions (Pending Confirmation)
-- **HOD timetable builder UI platform:** Should the HOD manual timetable entry builder live on **mobile** or **`admin-web`**? (`HOD = Department Admin` role mapping is confirmed; do not build builder UI until decided.)
+- **HOD timetable builder UI platform:** Resolved (`admin-web`, built in Step W2).
 - **Per-class/department timings:** Real period start/end times and lunch intervals will come from backend `TimetableConfig`; `campusRules.ts` remains a temporary default until class/department configs are configured.
 - **5-day cycle rules:** Confirm when a 5-day Day Order cycle applies (vs. 6-day) and whether period timings/breaks differ.
 - **Today's Day Order source:** Must come strictly from the backend academic calendar API (`TimetableRepository.getTodayDayOrder()`) — never computed or inferred on the mobile device.
