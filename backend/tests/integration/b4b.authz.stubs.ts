@@ -43,6 +43,7 @@ export function buildB4bAuthzTestStubs() {
   const fac2Prof = randomUUID();
   const subFileId = randomUUID();
   const matFileId = randomUUID();
+  const briefFileId = randomUUID();
 
   const stuPerms = [
     'auth:self',
@@ -194,12 +195,26 @@ export function buildB4bAuthzTestStubs() {
           assignmentSubmission: null,
         });
       }
+      if (fid === briefFileId) {
+        return Promise.resolve({
+          id: briefFileId,
+          storageKey: 'brief.pdf',
+          originalName: 'brief.pdf',
+          detectedMimeType: 'application/pdf',
+          sizeBytes: 12,
+          uploadedByUserId: fac1User,
+          learningMaterial: null,
+          assignmentBrief: { classId: clsA, departmentId: deptA, facultyId: fac1Prof },
+          announcementImage: null,
+          assignmentSubmission: null,
+        });
+      }
       return Promise.resolve(null);
     },
   };
 
   return {
-    ids: { asgA, stu1User, stu2User, fac1User, fac2User, subFileId, matFileId },
+    ids: { asgA, stu1User, stu2User, fac1User, fac2User, subFileId, matFileId, briefFileId },
     repos: { authRepo, assignmentsRepo, materialsRepo, filesRepo },
   };
 }

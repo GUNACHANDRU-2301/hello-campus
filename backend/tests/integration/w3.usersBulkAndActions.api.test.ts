@@ -86,31 +86,37 @@ describe('Step W3 CSV Bulk Import & User Actions API Integration Tests', () => {
     [stuAId, makeAuthActor(stuAId, 'STUDENT')],
   ]);
 
+  const makeAdmin = (
+    id: string,
+    email: string,
+    fullName: string,
+    roleCode: string,
+    scopeId = ''
+  ): ProvisionedUserRecord => ({
+    id,
+    email,
+    fullName,
+    isActive: true,
+    mustRotatePassword: false,
+    failedLoginAttempts: 0,
+    lockedUntil: null,
+    roles: [roleCode],
+    assignments: [
+      {
+        roleCode,
+        displayName: roleCode,
+        scopeType: scopeId ? 'DEPARTMENT' : 'CAMPUS',
+        scopeId,
+        isWebOnly: true,
+      },
+    ],
+  });
+
   const managed = new Map<string, ProvisionedUserRecord>([
     [stuAId, makeStu(stuAId, 'stua@campus.edu', '26CS01', deptA, clsA, true)],
     [stuBId, makeStu(stuBId, 'stub@campus.edu', '26EC01', deptB, clsB)],
-    [
-      hodId,
-      {
-        id: hodId,
-        email: 'hod@campus.edu',
-        fullName: 'HOD A',
-        isActive: true,
-        mustRotatePassword: false,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        roles: ['DEPARTMENT_ADMIN'],
-        assignments: [
-          {
-            roleCode: 'DEPARTMENT_ADMIN',
-            displayName: 'HOD',
-            scopeType: 'DEPARTMENT',
-            scopeId: deptA,
-            isWebOnly: true,
-          },
-        ],
-      },
-    ],
+    [hodId, makeAdmin(hodId, 'hod@campus.edu', 'HOD A', 'DEPARTMENT_ADMIN', deptA)],
+    [saId, makeAdmin(saId, 'sa@campus.edu', 'Super Admin', 'SUPER_ADMIN')],
   ]);
 
   const bulkCommitCalls: number[] = [];
@@ -217,6 +223,9 @@ describe('Step W3 CSV Bulk Import & User Actions API Integration Tests', () => {
     await post(`/api/v1/users/${stuAId}/unlock`, hodTok).expect(200);
     await post(`/api/v1/users/${stuBId}/deactivate`, hodTok).expect(403);
     await post(`/api/v1/users/${hodId}/reset-password`, caTok).send({}).expect(403);
+    await post(`/api/v1/users/${saId}/unlock`, caTok).expect(403);
+    await post(`/api/v1/users/${saId}/reset-password`, caTok).send({}).expect(403);
+    await post(`/api/v1/users/${saId}/deactivate`, caTok).expect(403);
     const reset = await post(`/api/v1/users/${hodId}/reset-password`, saTok).send({}).expect(200);
     expect(reset.body.generated).toBe(true);
     expect(typeof reset.body.temporaryPassword).toBe('string');

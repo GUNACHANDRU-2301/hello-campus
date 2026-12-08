@@ -39,7 +39,7 @@ Every authenticated route requires a valid Bearer JWT verified against DB `isAct
 | :--- | :--- | :--- | :--- | :--- |
 | `GET /api/v1/roles` | JWT | `roles:read` | Admin/HOD roles only (`STUDENT`/`FACULTY` -> `403`) | Global |
 | `POST /api/v1/roles` | JWT | `roles:write` | `SUPER_ADMIN` only | Global |
-| `POST /api/v1/roles/assign` | JWT | `roles:assign` | Campus Admins; `COLLEGE_ADMIN` blocked from `SUPER_ADMIN` (`403`) | Global |
+| `POST /api/v1/roles/assign` | JWT | `roles:assign` | Target existing roles inspected: only `SUPER_ADMIN` manages admin-role holders (`SUPER_ADMIN`, `COLLEGE_ADMIN`, `DEPARTMENT_ADMIN`, `isWebOnly`) or assigns admin roles (`403`) | Global |
 
 ### Departments & Classes (`/api/v1/departments`, `/api/v1/classes`)
 
@@ -126,3 +126,11 @@ Every authenticated route requires a valid Bearer JWT verified against DB `isAct
 1. **Programmatic `seedDevSampleData()` lacked internal prod guard:** `seedDev.ts` guarded `main()` CLI execution, but an imported caller of `seedDevSampleData()` bypassed `assertSafeDevSeedEnvironment()`. Added `assertSafeDevSeedEnvironment(process.env.NODE_ENV, process.env.DATABASE_URL)` at entry of `seedDevSampleData()` (`seedDev.ts`).
 2. **`seed:super-admin` production credential hardening:** Added `assertValidSuperAdminSeedInput()` inside `seed.ts` rejecting `@campus.edu` demo domains, placeholder strings, or low-complexity passwords when `NODE_ENV=production`.
 3. **Structured logger redaction for W3 temp passwords:** Added `*.temporaryPassword` and `*.generatedPasswords` to `REDACT_PATHS` in `logger.ts`.
+4. **`POST /api/v1/roles/assign` target-role admin protection:** Updated `roles.repository.ts` (`getTargetUserRoles`) and `roles.service.ts` (`assignRole`) to load the target user's current roles and `isWebOnly` flag before mutating assignments. Non-`SUPER_ADMIN` callers (including `COLLEGE_ADMIN` and `DEPARTMENT_ADMIN`) receive `403` when targeting any user holding `SUPER_ADMIN`, `COLLEGE_ADMIN`, `DEPARTMENT_ADMIN`, or any `isWebOnly` admin role, or when assigning an admin role (`roles.policy.test.ts`, `roles.hardening.api.test.ts`, `roles.db.test.ts`).
+
+---
+
+## 4. Accepted / Open Items
+
+1. **No HTTP audit-log viewer endpoint (`GET /api/v1/audit-logs`):** User lifecycle actions write persistent records to `auth_audit_logs` in PostgreSQL, and `audit:read` exists in `SYSTEM_PERMISSIONS`, but no public/admin HTTP read endpoint exposes `auth_audit_logs` yet. Accepted for pilot launch (DB-level audit inspection available; future read endpoint tracked post-pilot).
+2. **Strict faculty author scoping on `learningMaterial` and `assignmentBrief` file downloads:** `GET /api/v1/files/:fileId/download` currently allows class students and the authoring faculty member (`facultyId === caller.faculty.id`) while returning `403` to other faculty members (`security.hardening.api.test.ts`). Accepted as deliberate strict isolation; co-teaching faculty sharing can be added explicitly if requested.

@@ -141,6 +141,14 @@ export async function createIntegrationRepositories() {
 
   const rolesRepo: RolesRepository = {
     listRoles: () => Promise.resolve([...state.roles.values()]),
+    getTargetUserRoles(userId) {
+      const target = state.users.get(userId);
+      if (!target) return Promise.resolve(null);
+      return Promise.resolve({
+        roles: target.roles,
+        isWebOnlyAdmin: target.assignments.some((a) => a.isWebOnly),
+      });
+    },
     createRole(input) {
       if (state.roles.has(input.code)) throw new ConflictError('Role already exists');
       const valid = new Set([

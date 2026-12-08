@@ -165,6 +165,16 @@ describe('Pre-Launch Security Hardening API Verification', () => {
       .set('Authorization', `Bearer ${fac2Tok}`)
       .send({ body: 'Foreign faculty comment', studentId: randomUUID() })
       .expect(403);
+
+    await request(app)
+      .get(`/api/v1/files/${ids.matFileId}/download`)
+      .set('Authorization', `Bearer ${fac2Tok}`)
+      .expect(403);
+
+    await request(app)
+      .get(`/api/v1/files/${ids.briefFileId}/download`)
+      .set('Authorization', `Bearer ${fac2Tok}`)
+      .expect(403);
   });
 
   it('enforces helmet headers, strict CORS allowlist, /health exemption, and auth brute-force rate limit', async () => {

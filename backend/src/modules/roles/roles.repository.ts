@@ -14,8 +14,14 @@ export interface RoleSummary {
   readonly permissions: readonly string[];
 }
 
+export interface TargetUserRoleContext {
+  readonly roles: readonly string[];
+  readonly isWebOnlyAdmin: boolean;
+}
+
 export interface RolesRepository {
   listRoles(): Promise<readonly RoleSummary[]>;
+  getTargetUserRoles(userId: string): Promise<TargetUserRoleContext | null>;
   createRole(input: CreateRoleInput): Promise<RoleSummary>;
   assignRoleToUser(actorUserId: string, input: AssignRoleInput): Promise<RoleAssignmentSummary>;
 }
@@ -37,6 +43,23 @@ export function createRolesRepository(prisma: PrismaClient): RolesRepository {
         isWebOnly: row.isWebOnly,
         permissions: row.permissions.map((p) => p.permission.code),
       }));
+    },
+
+    async getTargetUserRoles(userId) {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          roleAssignments: {
+            select: { role: { select: { code: true, isWebOnly: true } } },
+          },
+        },
+      });
+      if (!user) return null;
+      return {
+        roles: [...new Set(user.roleAssignments.map((a) => a.role.code))],
+        isWebOnlyAdmin: user.roleAssignments.some((a) => a.role.isWebOnly),
+      };
     },
 
     async createRole(input) {
