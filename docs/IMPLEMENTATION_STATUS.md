@@ -49,6 +49,10 @@ Only items implemented and verified with passing checks/tests are marked complet
   - Added `/api/v1/timetables/classes/:classId/versions` (scoped to `timetable:manage` + department scope) and `actorName` on timetable audit entries.
   - Built `/admin-web` `TimetableBuilderPage` (class & academic term selector, editable `TimetableConfig` cycle length/period timings/breaks, interactive `dayOrder × period` grid with horizontal period spans and break indicators, slot modal for `THEORY`/`PRACTICAL`/`PROJECT`/`LIBRARY`/`FREE` with multi-faculty assignment, draft save/publish keeping unsaved work on error and surfacing detailed `409` faculty span conflict errors, and class audit history view).
   - Built `/admin-web` `CalendarPage` (monthly grid + date editor for Day Orders `1-10` and Holiday flags/reasons, scoped strictly to own department for HOD and supporting Campus default or Department override for Campus/Super Admin).
+- **Step W3 — CSV Bulk User Import & Admin Account Lifecycle Actions (`/backend` + `/admin-web`):** Complete
+  - Added CSV bulk import endpoints (`/api/v1/users/import/template`, `/preview`, `/commit`) supporting up to 2 MB / 1000 rows, CSV formula-injection protection, student DOB (`DDMMYYYY` or `YYYY-MM-DD`) and faculty supplied or one-time auto-generated temporary passwords (Argon2id hashed, never stored/logged plain text), batched single-transaction `createMany`, and strict HOD department scoping.
+  - Added user lifecycle endpoints (`unlock`, `reset-password`, `deactivate`, `reactivate`) with refresh-token revocation, audit logging (`auth_audit_logs`), HOD own-department scoping, and Super-Admin-only enforcement for managing administrator accounts.
+  - Built `/admin-web` `BulkImportDrawer`, `ResetPasswordModal`, and `UsersPage` row actions with `ConfirmDialog` confirmations and 2xx-only toasts.
 
 ## Phase D — Screen Implementation (Incremental)
 - [x] **1. Splash + Onboarding** (`OnboardingScreen`, 3 slides, skippable, dynamic `CAMPUS_RULES`, light & dark tested)

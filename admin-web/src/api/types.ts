@@ -51,6 +51,8 @@ export interface ProvisionedUserDto {
   readonly fullName: string;
   readonly isActive: boolean;
   readonly mustRotatePassword?: boolean;
+  readonly failedLoginAttempts?: number;
+  readonly lockedUntil?: string | null;
   readonly roles: readonly string[];
   readonly assignments?: readonly RoleAssignmentDto[];
   readonly student?: {
@@ -216,4 +218,19 @@ export interface CalendarDayDto {
   readonly dayOrder: number | null;
   readonly isHoliday: boolean;
   readonly holidayReason: string | null;
+}
+
+export type {
+  BulkAccountType,
+  BulkImportCommitDto,
+  BulkImportErrorDto,
+  BulkImportPreviewDto,
+  BulkImportPreviewRowDto,
+  GeneratedFacultyCredentialDto,
+} from "./userBulkTypes";
+
+export interface ResetUserPasswordDto {
+  readonly user: ProvisionedUserDto;
+  readonly generated: boolean;
+  readonly temporaryPassword?: string;
 }

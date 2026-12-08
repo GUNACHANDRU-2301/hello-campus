@@ -55,5 +55,25 @@ export const listUsersQuerySchema = z.object({
   departmentId: z.string().uuid().optional(),
 });
 
+export const userIdParamSchema = z.object({
+  userId: z.string().uuid(),
+});
+
+export const importTemplateQuerySchema = z.object({
+  accountType: z.enum(['STUDENT', 'FACULTY']).default('STUDENT'),
+});
+
+export const bulkImportBodySchema = z.object({
+  accountType: z.enum(['STUDENT', 'FACULTY']),
+});
+
+export const resetPasswordBodySchema = z.object({
+  temporaryPassword: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+    strongPasswordField.optional()
+  ),
+});
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type ListUsersQueryInput = z.infer<typeof listUsersQuerySchema>;
+export type ResetPasswordBodyInput = z.infer<typeof resetPasswordBodySchema>;

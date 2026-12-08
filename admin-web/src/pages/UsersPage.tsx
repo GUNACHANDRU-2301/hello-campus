@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { adminApi } from "../api/endpoints";
@@ -9,18 +9,20 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { isCampusWideAdmin } from "../auth/roleUtils";
+import { BulkImportDrawer } from "../components/BulkImportDrawer";
 import { DataTable } from "../components/DataTable";
 import { Banner } from "../components/Feedback";
 import { Modal } from "../components/Modal";
 import { RoleAssignModal } from "../components/RoleAssignModal";
 import { useToast } from "../components/ToastProvider";
 import { USER_COLUMNS } from "../components/userColumns";
+import { UserLifecycleModals } from "../components/UserLifecycleModals";
 import { UserProvisionForm } from "../components/UserProvisionForm";
+import { useUserLifecycle } from "../hooks/useUserLifecycle";
 
 export function UsersPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const queryClient = useQueryClient();
   const canWrite = Boolean(user?.permissions.includes("users:write"));
   const canAssignRoles =
     isCampusWideAdmin(user) &&
@@ -29,11 +31,23 @@ export function UsersPage() {
 
   const [filterDeptId, setFilterDeptId] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [assignTarget, setAssignTarget] = useState<ProvisionedUserDto | null>(
     null,
   );
   const [assignError, setAssignError] = useState<string | null>(null);
+
+  const lifecycle = useUserLifecycle({
+    actor: user,
+    canWrite,
+    canAssignRoles,
+    canManageAdmins: canAssignSuperAdmin,
+    onOpenAssign: (row) => {
+      setAssignError(null);
+      setAssignTarget(row);
+    },
+  });
 
   const departmentsQuery = useQuery({
     queryKey: ["admin", "departments"],
@@ -67,7 +81,7 @@ export function UsersPage() {
         title: "User provisioned",
         message: `${created.fullName} (${code}) created. Password change required on first login.`,
       });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      lifecycle.invalidateUsers();
     },
     onError: (err) =>
       setFormError(
@@ -85,7 +99,7 @@ export function UsersPage() {
         title: "Role assigned",
         message: `Assigned ${assignment.displayName} (${assignment.scopeType}).`,
       });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      lifecycle.invalidateUsers();
     },
     onError: (err) =>
       setAssignError(
@@ -99,21 +113,32 @@ export function UsersPage() {
         <div>
           <h1 className="hc-title">Users &amp; Role Assignments</h1>
           <p className="hc-subtitle">
-            Provision students, faculty/staff, and manage scoped permissions.
+            Provision students, faculty/staff, bulk CSV imports, and account
+            security actions.
           </p>
         </div>
         {canWrite ? (
-          <button
-            type="button"
-            className="hc-btn hc-btn-primary"
-            data-testid="users-open-provision-btn"
-            onClick={() => {
-              setFormError(null);
-              setDrawerOpen(true);
-            }}
-          >
-            + Provision User
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="hc-btn hc-btn-secondary"
+              data-testid="users-open-import-btn"
+              onClick={() => setImportOpen(true)}
+            >
+              Bulk Import CSV
+            </button>
+            <button
+              type="button"
+              className="hc-btn hc-btn-primary"
+              data-testid="users-open-provision-btn"
+              onClick={() => {
+                setFormError(null);
+                setDrawerOpen(true);
+              }}
+            >
+              + Provision User
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -156,20 +181,17 @@ export function UsersPage() {
             </select>
           }
           rowActions={
-            canAssignRoles
-              ? (row) => [
-                  {
-                    label: "Assign Role",
-                    onClick: () => {
-                      setAssignError(null);
-                      setAssignTarget(row);
-                    },
-                  },
-                ]
-              : undefined
+            canWrite || canAssignRoles ? lifecycle.buildRowActions : undefined
           }
         />
       )}
+
+      {importOpen && canWrite ? (
+        <BulkImportDrawer
+          onClose={() => setImportOpen(false)}
+          onCommitted={lifecycle.invalidateUsers}
+        />
+      ) : null}
 
       {drawerOpen && canWrite ? (
         <Modal
@@ -197,6 +219,8 @@ export function UsersPage() {
           />
         </Modal>
       ) : null}
+
+      <UserLifecycleModals lifecycle={lifecycle} />
 
       {assignTarget && canAssignRoles ? (
         <RoleAssignModal

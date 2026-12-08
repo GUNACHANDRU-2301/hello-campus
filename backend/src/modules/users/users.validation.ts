@@ -10,6 +10,8 @@ export interface ProvisionedUserRecord {
   readonly fullName: string;
   readonly isActive: boolean;
   readonly mustRotatePassword: boolean;
+  readonly failedLoginAttempts: number;
+  readonly lockedUntil: string | null;
   readonly roles: readonly string[];
   readonly assignments: readonly RoleAssignmentSummary[];
   readonly student?: {
@@ -32,6 +34,8 @@ export const userSelect = {
   fullName: true,
   isActive: true,
   mustRotatePassword: true,
+  failedLoginAttempts: true,
+  lockedUntil: true,
   roleAssignments: {
     select: {
       scopeType: true,
@@ -58,6 +62,8 @@ export type UserRow = {
   fullName: string;
   isActive: boolean;
   mustRotatePassword: boolean;
+  failedLoginAttempts: number;
+  lockedUntil: Date | null;
   roleAssignments: Array<{
     scopeType: string;
     scopeId: string;
@@ -80,6 +86,8 @@ export function mapUser(row: UserRow): ProvisionedUserRecord {
     fullName: row.fullName,
     isActive: row.isActive,
     mustRotatePassword: row.mustRotatePassword,
+    failedLoginAttempts: row.failedLoginAttempts,
+    lockedUntil: row.lockedUntil ? row.lockedUntil.toISOString() : null,
     roles: [...new Set(row.roleAssignments.map((r) => r.role.code))],
     assignments: row.roleAssignments.map((r) => ({
       roleCode: r.role.code,

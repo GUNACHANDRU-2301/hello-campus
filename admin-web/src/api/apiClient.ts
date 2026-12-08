@@ -148,14 +148,17 @@ export async function webApiRequest<T>(
     readonly method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     readonly body?: unknown;
     readonly auth?: boolean;
+    readonly responseType?: "json" | "text";
     readonly isRetry?: boolean;
   } = {},
 ): Promise<T> {
   const baseUrl = resolveWebApiBaseUrl();
   const requireAuth = options.auth !== false;
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+  const headers: Record<string, string> = isFormData
+    ? {}
+    : { "Content-Type": "application/json" };
   if (requireAuth) {
     const token = getMemoryAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -167,7 +170,7 @@ export async function webApiRequest<T>(
       method: options.method ?? "GET",
       headers,
       ...(options.body !== undefined
-        ? { body: JSON.stringify(options.body) }
+        ? { body: isFormData ? options.body : JSON.stringify(options.body) }
         : {}),
     });
   } catch {
@@ -199,5 +202,6 @@ export async function webApiRequest<T>(
   }
 
   if (res.status === 204) return undefined as T;
+  if (options.responseType === "text") return (await res.text()) as T;
   return (await res.json()) as T;
 }

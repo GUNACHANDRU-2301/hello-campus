@@ -67,14 +67,21 @@ No self-signup exists; accounts are provisioned solely by authorized admins/HODs
 - `POST /api/v1/classes` (`classes:write`, Campus/Super Admin only) — `{ departmentId, code, name, academicBatch, semester }`. `DEPARTMENT_ADMIN` (HOD) is blocked with `403` even for their own department.
 - `PATCH /api/v1/classes/:id` (`classes:write`, Campus/Super Admin only) — `{ name?, academicBatch?, semester?, isActive? }`. `DEPARTMENT_ADMIN` (HOD) is blocked with `403`.
 
-### Admin / HOD User Provisioning (`/api/v1/users`)
-- `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department. Returns `mustRotatePassword` and scoped `assignments`.
+### Admin / HOD User Provisioning, Bulk CSV Import & Lifecycle Actions (`/api/v1/users`)
+- `GET /api/v1/users?departmentId=` (`users:read`) — Campus admins see all; HOD sees only users tied to own department. Returns `mustRotatePassword`, `failedLoginAttempts`, `lockedUntil`, and scoped `assignments`.
 - `POST /api/v1/users` (`users:write`):
   - `accountType: "STUDENT"`: requires `rollNumber` (normalized uppercase, globally unique across students and faculty), `dateOfBirth` (`YYYY-MM-DD`, stored on `students.date_of_birth` and used to derive initial Argon2id password `DDMMYYYY`, never stored/logged in plain text), `departmentId`, `classId` (must belong to `departmentId`). Sets `mustRotatePassword: true`. One student = one department + one class.
   - `accountType: "FACULTY"`: requires `staffId` (normalized uppercase, globally unique across students and faculty), admin/HOD-supplied strong temporary `password`, `initials`, `designation?`, `departmentIds[]` (1+ departments). Sets `mustRotatePassword: true`.
   - `accountType: "DEPARTMENT_ADMIN"`: requires `departmentId` and strong temporary `password`.
   - `accountType: "COLLEGE_ADMIN" | "SUPER_ADMIN"`: requires strong temporary `password`.
   - **Anti-escalation:** HOD may ONLY create `STUDENT` or `FACULTY` inside own department (`403` for higher roles or other departments). `COLLEGE_ADMIN` cannot create `SUPER_ADMIN` (`403`).
+- `GET /api/v1/users/import/template?accountType=STUDENT|FACULTY` (`users:write`) — Downloads RFC-4180 CSV template with formula-injection neutralization (`text/csv`).
+- `POST /api/v1/users/import/preview` (`users:write`, multipart `file` max 2 MB, max 1000 rows, + `accountType`) — Dry-run validates CSV injection prefixes, email/identifier uniqueness across CSV and DB (`users`, `students`, `faculty`), student DOB (`DDMMYYYY` or `YYYY-MM-DD`), department/class existence, and HOD own-department scope (`403` if any row targets another department), returning per-row errors without DB writes.
+- `POST /api/v1/users/import/commit` (`users:write`, multipart `file` + `accountType`) — Re-validates atomically, hashes initial passwords via Argon2id outside DB lock, commits all users/role assignments/profiles in one `prisma.$transaction` with batched `createMany` + `USER_BULK_IMPORTED` audit row, and returns one-time auto-generated faculty temporary passwords (never stored or logged in plain text).
+- `POST /api/v1/users/:userId/unlock` (`users:write`) — Resets `failedLoginAttempts` and `lockedUntil` and records `USER_UNLOCKED` audit log.
+- `POST /api/v1/users/:userId/reset-password` (`users:write`) — Body `{ temporaryPassword? }` (auto-generates strong password if blank), hashes with Argon2id, sets `mustRotatePassword: true`, increments `tokenVersion`, revokes all active refresh tokens, and records `USER_PASSWORD_RESET` audit log (never logging plaintext password).
+- `POST /api/v1/users/:userId/deactivate` / `POST /api/v1/users/:userId/reactivate` (`users:write`) — Toggles `isActive` (`deactivate` also increments `tokenVersion` and revokes refresh tokens; blocks self-deactivation) and writes `USER_DEACTIVATED` / `USER_REACTIVATED` audit log.
+- **Lifecycle Scope & Admin Protection:** HOD (`DEPARTMENT_ADMIN`) may manage students and single-department faculty strictly within own department (`403` otherwise); only `SUPER_ADMIN` may unlock, reset password, deactivate, or reactivate administrator accounts (`DEPARTMENT_ADMIN`, `COLLEGE_ADMIN`, `SUPER_ADMIN`, or custom web-only roles).
 
 ---
 

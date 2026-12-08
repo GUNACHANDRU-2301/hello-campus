@@ -17,7 +17,26 @@ export interface UsersRepository {
   list(filter?: {
     readonly departmentIds?: readonly string[];
   }): Promise<readonly ProvisionedUserRecord[]>;
+  findById(userId: string): Promise<ProvisionedUserRecord | null>;
   createUser(actorUserId: string, input: CreateUserInput): Promise<ProvisionedUserRecord>;
+  unlockAccount(
+    actorUserId: string,
+    targetUserId: string,
+    requestId?: string
+  ): Promise<ProvisionedUserRecord>;
+  resetPassword(params: {
+    readonly actorUserId: string;
+    readonly targetUserId: string;
+    readonly newPasswordHash: string;
+    readonly generated: boolean;
+    readonly requestId?: string;
+  }): Promise<ProvisionedUserRecord>;
+  setActiveState(params: {
+    readonly actorUserId: string;
+    readonly targetUserId: string;
+    readonly isActive: boolean;
+    readonly requestId?: string;
+  }): Promise<ProvisionedUserRecord>;
 }
 
 /** Prisma repository for admin/HOD user, student, and faculty provisioning (no self-signup). */
@@ -43,6 +62,11 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
         select: userSelect,
       });
       return rows.map(mapUser);
+    },
+
+    async findById(userId) {
+      const row = await prisma.user.findUnique({ where: { id: userId }, select: userSelect });
+      return row ? mapUser(row) : null;
     },
 
     async createUser(actorUserId, input) {
@@ -142,6 +166,84 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
       });
 
       return mapUser(created);
+    },
+
+    async unlockAccount(actorUserId, targetUserId, requestId) {
+      const updated = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.update({
+          where: { id: targetUserId },
+          data: { failedLoginAttempts: 0, lockedUntil: null },
+          select: userSelect,
+        });
+        await tx.authAuditLog.create({
+          data: {
+            actorUserId,
+            action: 'USER_UNLOCKED',
+            targetType: 'User',
+            targetId: targetUserId,
+            requestId: requestId ?? null,
+          },
+        });
+        return user;
+      });
+      return mapUser(updated);
+    },
+
+    async resetPassword({ actorUserId, targetUserId, newPasswordHash, generated, requestId }) {
+      const updated = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.update({
+          where: { id: targetUserId },
+          data: {
+            passwordHash: newPasswordHash,
+            mustRotatePassword: true,
+            tokenVersion: { increment: 1 },
+          },
+          select: userSelect,
+        });
+        await tx.refreshToken.updateMany({
+          where: { userId: targetUserId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await tx.authAuditLog.create({
+          data: {
+            actorUserId,
+            action: 'USER_PASSWORD_RESET',
+            targetType: 'User',
+            targetId: targetUserId,
+            requestId: requestId ?? null,
+            metadata: { generated },
+          },
+        });
+        return user;
+      });
+      return mapUser(updated);
+    },
+
+    async setActiveState({ actorUserId, targetUserId, isActive, requestId }) {
+      const updated = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.update({
+          where: { id: targetUserId },
+          data: isActive ? { isActive: true } : { isActive: false, tokenVersion: { increment: 1 } },
+          select: userSelect,
+        });
+        if (!isActive) {
+          await tx.refreshToken.updateMany({
+            where: { userId: targetUserId, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        }
+        await tx.authAuditLog.create({
+          data: {
+            actorUserId,
+            action: isActive ? 'USER_REACTIVATED' : 'USER_DEACTIVATED',
+            targetType: 'User',
+            targetId: targetUserId,
+            requestId: requestId ?? null,
+          },
+        });
+        return user;
+      });
+      return mapUser(updated);
     },
   };
 }

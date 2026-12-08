@@ -2,6 +2,11 @@ import type { ProvisionedUserDto } from "../api/types";
 import type { DataTableColumn } from "./DataTable";
 import { StatusPill } from "./Feedback";
 
+export function isUserLocked(user: ProvisionedUserDto): boolean {
+  if (!user.lockedUntil) return false;
+  return new Date(user.lockedUntil).getTime() > Date.now();
+}
+
 export const USER_COLUMNS: readonly DataTableColumn<ProvisionedUserDto>[] = [
   {
     key: "name",
@@ -36,14 +41,19 @@ export const USER_COLUMNS: readonly DataTableColumn<ProvisionedUserDto>[] = [
     ),
   },
   {
-    key: "passwordStatus",
-    label: "Password Status",
-    sortValue: (u) => (u.mustRotatePassword ? 0 : 1),
-    render: (u) => (
-      <StatusPill
-        label={u.mustRotatePassword ? "Rotation Pending" : "Active"}
-        tone={u.mustRotatePassword ? "warning" : "success"}
-      />
-    ),
+    key: "status",
+    label: "Status",
+    sortValue: (u) =>
+      !u.isActive ? 0 : isUserLocked(u) ? 1 : u.mustRotatePassword ? 2 : 3,
+    render: (u) => {
+      if (!u.isActive) return <StatusPill label="Deactivated" tone="danger" />;
+      if (isUserLocked(u)) return <StatusPill label="Locked" tone="danger" />;
+      return (
+        <StatusPill
+          label={u.mustRotatePassword ? "Rotation Pending" : "Active"}
+          tone={u.mustRotatePassword ? "warning" : "success"}
+        />
+      );
+    },
   },
 ];

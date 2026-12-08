@@ -17,6 +17,7 @@ import type {
   TimetableSlotInputPayload,
   TimetableVersionSummaryDto,
 } from "./types";
+import { usersLifecycleApi } from "./usersEndpoints";
 
 export const adminApi = {
   login: (identifier: string, password: string): Promise<LoginResponseDto> =>
@@ -119,6 +120,8 @@ export const adminApi = {
       method: "POST",
       body: payload,
     }).then((r) => r.user),
+
+  ...usersLifecycleApi,
 
   listRoles: (): Promise<readonly RoleSummaryDto[]> =>
     webApiRequest<{ roles: RoleSummaryDto[] }>("/api/v1/roles").then(

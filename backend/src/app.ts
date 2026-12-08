@@ -53,6 +53,10 @@ import {
   createTimetablesRepository,
   type TimetablesRepository,
 } from './modules/timetables/timetables.repository';
+import {
+  type BulkUsersRepository,
+  createBulkUsersRepository,
+} from './modules/users/users.bulkRepository';
 import { createUsersRepository, type UsersRepository } from './modules/users/users.repository';
 
 export interface AppDependencies {
@@ -64,6 +68,7 @@ export interface AppDependencies {
   readonly departmentsRepo?: DepartmentsRepository;
   readonly classesRepo?: ClassesRepository;
   readonly usersRepo?: UsersRepository;
+  readonly bulkUsersRepo?: BulkUsersRepository;
   readonly calendarRepo?: CalendarRepository;
   readonly timetablesRepo?: TimetablesRepository;
   readonly attendanceRepo?: AttendanceRepository;
@@ -120,6 +125,7 @@ export function createApp(deps: AppDependencies): Express {
     departmentsRepo: deps.departmentsRepo ?? createDepartmentsRepository(prisma!),
     classesRepo: deps.classesRepo ?? createClassesRepository(prisma!),
     usersRepo: deps.usersRepo ?? createUsersRepository(prisma!),
+    bulkUsersRepo: deps.bulkUsersRepo ?? (prisma ? createBulkUsersRepository(prisma) : undefined),
     calendarRepo: deps.calendarRepo ?? createCalendarRepository(prisma!),
     timetablesRepo: deps.timetablesRepo ?? createTimetablesRepository(prisma!),
     attendanceRepo: deps.attendanceRepo ?? createAttendanceRepository(prisma!),

@@ -55,6 +55,7 @@ import type { TimetablesRepository } from './modules/timetables/timetables.repos
 import { createTimetablesRoutes } from './modules/timetables/timetables.routes';
 import { createTimetablesService } from './modules/timetables/timetables.service';
 import { createUsersController } from './modules/users/users.controller';
+import type { BulkUsersRepository } from './modules/users/users.bulkRepository';
 import type { UsersRepository } from './modules/users/users.repository';
 import { createUsersRoutes } from './modules/users/users.routes';
 import { createUsersService } from './modules/users/users.service';
@@ -70,6 +71,7 @@ export interface DomainRouteRepos {
   readonly departmentsRepo: DepartmentsRepository;
   readonly classesRepo: ClassesRepository;
   readonly usersRepo: UsersRepository;
+  readonly bulkUsersRepo?: BulkUsersRepository;
   readonly calendarRepo: CalendarRepository;
   readonly timetablesRepo: TimetablesRepository;
   readonly attendanceRepo: AttendanceRepository;
@@ -108,7 +110,7 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
   );
   app.use(
     '/api/v1/users',
-    createUsersRoutes(createUsersController(createUsersService(r.usersRepo)), auth)
+    createUsersRoutes(createUsersController(createUsersService(r.usersRepo, r.bulkUsersRepo)), auth)
   );
   app.use(
     '/api/v1/calendar',
