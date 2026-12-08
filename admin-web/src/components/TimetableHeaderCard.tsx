@@ -2,6 +2,7 @@ import type { ClassSectionDto } from "../api/types";
 import { StatusPill } from "./Feedback";
 
 export function TimetableHeaderCard({
+  canEdit,
   classes,
   selectedClassId,
   onClassChange,
@@ -23,6 +24,7 @@ export function TimetableHeaderCard({
   showAudit,
   onToggleAudit,
 }: {
+  readonly canEdit: boolean;
   readonly classes: readonly ClassSectionDto[];
   readonly selectedClassId: string;
   readonly onClassChange: (id: string) => void;
@@ -51,23 +53,28 @@ export function TimetableHeaderCard({
       <div className="hc-page-head">
         <div>
           <h1 style={{ margin: 0, fontSize: 18 }}>
-            HOD Timetable Builder{" "}
+            {canEdit
+              ? "HOD Timetable Builder"
+              : "Timetable Builder (Read-Only)"}{" "}
             {selectedClass ? `· ${selectedClass.code}` : ""}
           </h1>
           <div style={{ fontSize: 13, color: "var(--hc-text-secondary)" }}>
-            Select class and term, configure period times, build spans &amp;
-            faculty, save draft, and publish.
+            {canEdit
+              ? "Select class and term, configure period times, build spans & faculty, save draft, and publish."
+              : "Inspect class schedules, drafts, and audit history across departments."}
           </div>
         </div>
         <div className="hc-row">
-          <button
-            type="button"
-            className="hc-btn hc-btn-secondary"
-            data-testid="toggle-config-btn"
-            onClick={onToggleConfig}
-          >
-            {showConfig ? "Hide Config" : "Edit TimetableConfig"}
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              className="hc-btn hc-btn-secondary"
+              data-testid="toggle-config-btn"
+              onClick={onToggleConfig}
+            >
+              {showConfig ? "Hide Config" : "Edit TimetableConfig"}
+            </button>
+          ) : null}
           <button
             type="button"
             className="hc-btn hc-btn-secondary"
@@ -152,26 +159,28 @@ export function TimetableHeaderCard({
             <StatusPill label="Unsaved Grid Edits" tone="warning" />
           ) : null}
         </div>
-        <div className="hc-row">
-          <button
-            type="button"
-            className="hc-btn hc-btn-secondary"
-            data-testid="save-draft-btn"
-            disabled={!canSaveDraft || savingDraft}
-            onClick={onSaveDraft}
-          >
-            {savingDraft ? "Saving Draft..." : "Save Draft"}
-          </button>
-          <button
-            type="button"
-            className="hc-btn hc-btn-primary"
-            data-testid="publish-timetable-btn"
-            disabled={!canPublish || publishing}
-            onClick={onPublish}
-          >
-            {publishing ? "Publishing..." : "Publish Timetable"}
-          </button>
-        </div>
+        {canEdit ? (
+          <div className="hc-row">
+            <button
+              type="button"
+              className="hc-btn hc-btn-secondary"
+              data-testid="save-draft-btn"
+              disabled={!canSaveDraft || savingDraft}
+              onClick={onSaveDraft}
+            >
+              {savingDraft ? "Saving Draft..." : "Save Draft"}
+            </button>
+            <button
+              type="button"
+              className="hc-btn hc-btn-primary"
+              data-testid="publish-timetable-btn"
+              disabled={!canPublish || publishing}
+              onClick={onPublish}
+            >
+              {publishing ? "Publishing..." : "Publish Timetable"}
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

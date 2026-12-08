@@ -15,11 +15,17 @@ import type {
   TimetablePeriodDto,
   TimetableSlotDto,
 } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/ToastProvider";
 
 export function useTimetableBuilder() {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const canEditTimetable = Boolean(
+    user?.roles.includes("DEPARTMENT_ADMIN") &&
+    user.permissions.includes("timetable:manage"),
+  );
 
   const classesQuery = useQuery({
     queryKey: ["classes", "ALL"],
@@ -27,6 +33,7 @@ export function useTimetableBuilder() {
   });
   const usersQuery = useQuery({
     queryKey: ["users", "ALL"],
+    enabled: canEditTimetable,
     queryFn: () => adminApi.listUsers(),
   });
 
@@ -208,6 +215,7 @@ export function useTimetableBuilder() {
   );
 
   return {
+    canEditTimetable,
     classes,
     facultyUsers,
     selectedClassId,

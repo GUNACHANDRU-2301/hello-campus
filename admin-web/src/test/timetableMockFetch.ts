@@ -8,13 +8,17 @@ import type {
 } from "../api/types";
 import { HOD_USER, jsonRes, parseBody, urlFromInput } from "./portalFixtures";
 
-export function createTimetableMockFetch() {
-  let storedConfig: TimetableConfigDto | null = null;
+export function createTimetableMockFetch(seed?: {
+  readonly config?: TimetableConfigDto | null;
+  readonly published?: TimetableRecordDto | null;
+  readonly audits?: readonly TimetableAuditDto[];
+}) {
+  let storedConfig: TimetableConfigDto | null = seed?.config ?? null;
   let storedDraft: TimetableRecordDto | null = null;
-  let storedPublished: TimetableRecordDto | null = null;
+  let storedPublished: TimetableRecordDto | null = seed?.published ?? null;
   let draftSaveAttempts = 0;
   const versions: TimetableVersionSummaryDto[] = [];
-  const audits: TimetableAuditDto[] = [];
+  const audits: TimetableAuditDto[] = [...(seed?.audits ?? [])];
 
   return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = urlFromInput(input);

@@ -52,11 +52,16 @@ describe('RBAC helpers, seed permissions & service boundaries', () => {
     expect(hodPerms).toContain('classes:read');
     expect(hodPerms).toContain('users:write');
     expect(hodPerms).toContain('timetable:manage');
+    expect(hodPerms).toContain('timetable:read_all');
     expect(hodPerms).toContain('calendar:write');
     expect(caPerms).toContain('classes:write');
     expect(caPerms).toContain('departments:write');
+    expect(caPerms).toContain('timetable:read_all');
+    expect(caPerms).not.toContain('timetable:manage');
     expect(saPerms).toContain('classes:write');
     expect(saPerms).toContain('departments:write');
+    expect(saPerms).toContain('timetable:read_all');
+    expect(saPerms).not.toContain('timetable:manage');
   });
 
   it('blocks HOD create/update on classes and departments at service layer even for own department', async () => {

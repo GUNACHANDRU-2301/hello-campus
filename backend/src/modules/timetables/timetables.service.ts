@@ -4,7 +4,11 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../errors/AppError';
-import { assertDepartmentScope, isCampusAdmin } from '../../middleware/scopeHelpers';
+import {
+  assertDepartmentScope,
+  getHodDepartmentIds,
+  isCampusAdmin,
+} from '../../middleware/scopeHelpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { detectFacultyConflicts, validateDraftSlotsAgainstConfig } from './conflictDetector';
 import type { TimetablesRepository } from './timetables.repository';
@@ -62,6 +66,15 @@ export interface TimetablesService {
 
 /** Coordinates HOD manual draft/publish, span conflict checks, and published-only student/faculty views. */
 export function createTimetablesService(repo: TimetablesRepository): TimetablesService {
+  function assertHodWriteScope(actor: AuthenticatedUser, departmentId: string): void {
+    if (!actor.roles.includes('DEPARTMENT_ADMIN')) {
+      throw new ForbiddenError('Only the department HOD can edit or publish timetables');
+    }
+    if (!getHodDepartmentIds(actor).includes(departmentId)) {
+      throw new ForbiddenError('Access is restricted to your own department');
+    }
+  }
+
   async function assertClassReadScope(actor: AuthenticatedUser, classId: string) {
     const cls = await repo.findClassDepartment(classId);
     if (!cls) throw new NotFoundError('Class not found');
@@ -129,7 +142,7 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
     async upsertConfig(actor, classId, input) {
       const cls = await repo.findClassDepartment(classId);
       if (!cls) throw new NotFoundError('Class not found');
-      assertDepartmentScope(actor, cls.departmentId);
+      assertHodWriteScope(actor, cls.departmentId);
       return repo.upsertConfig(classId, actor.id, input);
     },
 
@@ -143,7 +156,7 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
     async saveDraft(actor, classId, input) {
       const cls = await repo.findClassDepartment(classId);
       if (!cls) throw new NotFoundError('Class not found');
-      assertDepartmentScope(actor, cls.departmentId);
+      assertHodWriteScope(actor, cls.departmentId);
 
       const cfg = await repo.getConfig(classId);
       if (!cfg) {
@@ -167,7 +180,7 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
     async publish(actor, timetableId) {
       const found = await repo.findTimetableById(timetableId);
       if (!found) throw new NotFoundError('Timetable not found');
-      assertDepartmentScope(actor, found.departmentId);
+      assertHodWriteScope(actor, found.departmentId);
 
       if (found.timetable.status !== 'DRAFT') {
         throw new ConflictError('Only DRAFT timetables can be published');

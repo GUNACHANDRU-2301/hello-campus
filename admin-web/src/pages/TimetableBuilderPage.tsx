@@ -22,6 +22,7 @@ export function TimetableBuilderPage() {
   return (
     <div className="hc-page" data-testid="timetable-builder-page">
       <TimetableHeaderCard
+        canEdit={tt.canEditTimetable}
         classes={tt.classes}
         selectedClassId={tt.selectedClassId}
         onClassChange={(id) => {
@@ -61,7 +62,17 @@ export function TimetableBuilderPage() {
         onToggleAudit={() => setShowAudit((v) => !v)}
       />
 
-      {!tt.configQuery.data &&
+      {!tt.canEditTimetable ? (
+        <Banner
+          tone="info"
+          title="Read-Only Mode"
+          message="Only the department HOD can edit timetables"
+          testId="tt-readonly-note"
+        />
+      ) : null}
+
+      {tt.canEditTimetable &&
+      !tt.configQuery.data &&
       !tt.configQuery.isLoading &&
       tt.selectedClassId ? (
         <Banner
@@ -102,7 +113,7 @@ export function TimetableBuilderPage() {
           testId="timetable-success-banner"
         />
       ) : null}
-      {showConfig ? (
+      {tt.canEditTimetable && showConfig ? (
         <TimetableConfigEditor
           initialConfig={tt.effectiveConfig}
           saving={tt.saveConfigMutation.isPending}
@@ -118,22 +129,27 @@ export function TimetableBuilderPage() {
         config={tt.effectiveConfig}
         slots={tt.workingSlots}
         conflictCoords={tt.conflictCoords}
-        onAddSlot={(dayOrder, periodNumber) =>
-          setModalTarget({ dayOrder, periodNumber, editing: null })
-        }
-        onEditSlot={(slot) =>
-          setModalTarget({
-            dayOrder: slot.dayOrder,
-            periodNumber: slot.periodNumber,
-            editing: slot,
-          })
-        }
+        readOnly={!tt.canEditTimetable}
+        onAddSlot={(dayOrder, periodNumber) => {
+          if (tt.canEditTimetable) {
+            setModalTarget({ dayOrder, periodNumber, editing: null });
+          }
+        }}
+        onEditSlot={(slot) => {
+          if (tt.canEditTimetable) {
+            setModalTarget({
+              dayOrder: slot.dayOrder,
+              periodNumber: slot.periodNumber,
+              editing: slot,
+            });
+          }
+        }}
       />
 
       {showAudit ? (
         <TimetableAuditPanel audits={tt.auditQuery.data ?? []} />
       ) : null}
-      {modalTarget ? (
+      {tt.canEditTimetable && modalTarget ? (
         <TimetableSlotModal
           config={tt.effectiveConfig}
           existingSlots={tt.workingSlots}

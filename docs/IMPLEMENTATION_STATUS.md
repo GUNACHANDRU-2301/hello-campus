@@ -53,6 +53,9 @@ Only items implemented and verified with passing checks/tests are marked complet
   - Added CSV bulk import endpoints (`/api/v1/users/import/template`, `/preview`, `/commit`) supporting up to 2 MB / 1000 rows, CSV formula-injection protection, student DOB (`DDMMYYYY` or `YYYY-MM-DD`) and faculty supplied or one-time auto-generated temporary passwords (Argon2id hashed, never stored/logged plain text), batched single-transaction `createMany`, and strict HOD department scoping.
   - Added user lifecycle endpoints (`unlock`, `reset-password`, `deactivate`, `reactivate`) with refresh-token revocation, audit logging (`auth_audit_logs`), HOD own-department scoping, and Super-Admin-only enforcement for managing administrator accounts.
   - Built `/admin-web` `BulkImportDrawer`, `ResetPasswordModal`, and `UsersPage` row actions with `ConfirmDialog` confirmations and 2xx-only toasts.
+- **Step T1 — HOD-Only Timetable Write Permissions & Read-Only Admin View (`/backend` + `/admin-web`):** Complete
+  - Separated `timetable:read_all` (held by `SUPER_ADMIN`, `COLLEGE_ADMIN`, `DEPARTMENT_ADMIN`) from `timetable:manage` (held solely by `DEPARTMENT_ADMIN`), synced seed permissions cleanly, and enforced `DEPARTMENT_ADMIN` own-department scope on all timetable config/draft/publish writes (`403` for `SUPER_ADMIN` and `COLLEGE_ADMIN`; `200` on read endpoints).
+  - Updated `/admin-web` `TimetableBuilderPage` into read-only inspection mode for `SUPER_ADMIN` / `COLLEGE_ADMIN` with `"Only the department HOD can edit timetables"` notice, while keeping full editing for own-department HODs.
 
 ## Phase D — Screen Implementation (Incremental)
 - [x] **1. Splash + Onboarding** (`OnboardingScreen`, 3 slides, skippable, dynamic `CAMPUS_RULES`, light & dark tested)

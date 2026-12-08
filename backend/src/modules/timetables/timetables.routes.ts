@@ -1,6 +1,6 @@
 import { type RequestHandler, Router } from 'express';
 
-import { requirePermissions } from '../../middleware/rbacMiddleware';
+import { requireAnyPermission, requirePermissions } from '../../middleware/rbacMiddleware';
 import { validateRequest } from '../../middleware/validateRequest';
 import type { createTimetablesController } from './timetables.controller';
 import {
@@ -40,7 +40,7 @@ export function createTimetablesRoutes(
   );
   router.get(
     '/classes/:classId/draft',
-    requirePermissions('timetable:manage'),
+    requireAnyPermission('timetable:read_all', 'timetable:manage'),
     validateRequest({ params: classIdParamSchema, query: termQuerySchema }),
     controller.getDraft
   );
@@ -58,13 +58,13 @@ export function createTimetablesRoutes(
   );
   router.get(
     '/classes/:classId/audit',
-    requirePermissions('timetable:manage'),
+    requireAnyPermission('timetable:read_all', 'timetable:manage'),
     validateRequest({ params: classIdParamSchema }),
     controller.listAudits
   );
   router.get(
     '/classes/:classId/versions',
-    requirePermissions('timetable:manage'),
+    requireAnyPermission('timetable:read_all', 'timetable:manage'),
     validateRequest({ params: classIdParamSchema }),
     controller.listVersions
   );

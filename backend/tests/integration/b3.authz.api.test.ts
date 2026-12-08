@@ -81,7 +81,8 @@ describe('Phase B3 Authorization & Validation Boundaries API', () => {
           'users:write',
           'departments:write',
           'classes:write',
-          'timetable:manage',
+          'timetable:read_published',
+          'timetable:read_all',
         ],
         'CAMPUS',
         ''

@@ -20,12 +20,14 @@ export function TimetableGrid({
   config,
   slots,
   conflictCoords,
+  readOnly = false,
   onAddSlot,
   onEditSlot,
 }: {
   readonly config: TimetableConfigDto;
   readonly slots: readonly TimetableSlotDto[];
   readonly conflictCoords: ReadonlySet<string>;
+  readonly readOnly?: boolean;
   readonly onAddSlot: (dayOrder: number, periodNumber: number) => void;
   readonly onEditSlot: (slot: TimetableSlotDto) => void;
 }) {
@@ -120,15 +122,17 @@ export function TimetableGrid({
                           }
                           tone={slotTone(slot.slotType)}
                         />
-                        <button
-                          type="button"
-                          className="hc-btn hc-btn-ghost"
-                          style={{ padding: "2px 8px", fontSize: 11 }}
-                          data-testid={`edit-slot-d${dayOrder}-p${pNum}`}
-                          onClick={() => onEditSlot(slot)}
-                        >
-                          Edit
-                        </button>
+                        {!readOnly ? (
+                          <button
+                            type="button"
+                            className="hc-btn hc-btn-ghost"
+                            style={{ padding: "2px 8px", fontSize: 11 }}
+                            data-testid={`edit-slot-d${dayOrder}-p${pNum}`}
+                            onClick={() => onEditSlot(slot)}
+                          >
+                            Edit
+                          </button>
+                        ) : null}
                       </div>
                       <div style={{ fontWeight: 700, fontSize: 13 }}>
                         {slot.courseCode}
@@ -177,15 +181,26 @@ export function TimetableGrid({
                       className="hc-tt-cell"
                       style={{ verticalAlign: "middle", textAlign: "center" }}
                     >
-                      <button
-                        type="button"
-                        className="hc-btn hc-btn-ghost"
-                        style={{ fontSize: 12, padding: "6px 10px" }}
-                        data-testid={`add-slot-d${dayOrder}-p${cur}`}
-                        onClick={() => onAddSlot(dayOrder, cur)}
-                      >
-                        + Add
-                      </button>
+                      {!readOnly ? (
+                        <button
+                          type="button"
+                          className="hc-btn hc-btn-ghost"
+                          style={{ fontSize: 12, padding: "6px 10px" }}
+                          data-testid={`add-slot-d${dayOrder}-p${cur}`}
+                          onClick={() => onAddSlot(dayOrder, cur)}
+                        >
+                          + Add
+                        </button>
+                      ) : (
+                        <span
+                          style={{
+                            color: "var(--hc-text-secondary)",
+                            fontSize: 12,
+                          }}
+                        >
+                          —
+                        </span>
+                      )}
                     </td>,
                   );
                   pNum += 1;
