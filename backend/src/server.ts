@@ -10,8 +10,12 @@ function startServer(): void {
   const prisma = getPrismaClient(env.databaseUrl);
 
   const app = createApp({ env, logger });
-  const server = app.listen(env.port, () => {
-    logger.info({ port: env.port, environment: env.nodeEnv }, 'Hello Campus backend listening');
+  const listenHost = env.host ?? '0.0.0.0';
+  const server = app.listen(env.port, listenHost, () => {
+    logger.info(
+      { host: listenHost, port: env.port, environment: env.nodeEnv },
+      'Hello Campus backend listening'
+    );
   });
 
   const shutdown = (signal: string) => {

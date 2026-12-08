@@ -22,11 +22,17 @@ describe('parseEnv', () => {
   it('parses valid environment configuration with defaults', () => {
     const parsed = parseEnv(BASE_ENV);
     expect(parsed.nodeEnv).toBe('development');
+    expect(parsed.host).toBe('0.0.0.0');
     expect(parsed.port).toBe(4000);
     expect(parsed.trustProxy).toBe(1);
     expect(parsed.storageProvider).toBe('local');
     expect(parsed.corsOrigins).toEqual(['http://localhost:8081']);
     expect(parsed.jwtRefreshTtlDays).toBe(7);
+  });
+
+  it('allows overriding default 0.0.0.0 host when HOST is specified', () => {
+    const parsed = parseEnv({ ...BASE_ENV, HOST: '127.0.0.1' });
+    expect(parsed.host).toBe('127.0.0.1');
   });
 
   it('rejects missing DATABASE_URL and short JWT secrets', () => {

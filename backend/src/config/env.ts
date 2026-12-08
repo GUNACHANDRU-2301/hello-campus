@@ -35,6 +35,7 @@ function isValidHttpsUrl(raw: string, requireNoPath = false): boolean {
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().trim().min(1).default('0.0.0.0'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -133,6 +134,7 @@ const envSchema = z
 
 export interface AppEnv {
   readonly nodeEnv: NodeEnv;
+  readonly host?: string;
   readonly port: number;
   readonly logLevel: string;
   readonly databaseUrl: string;
@@ -174,6 +176,7 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
 
   return {
     nodeEnv: d.NODE_ENV,
+    host: d.HOST,
     port: d.PORT,
     logLevel: d.NODE_ENV === 'test' && !source.LOG_LEVEL ? 'silent' : d.LOG_LEVEL,
     databaseUrl: d.DATABASE_URL,
