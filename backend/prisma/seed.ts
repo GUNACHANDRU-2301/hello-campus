@@ -12,11 +12,39 @@ export interface SeedSuperAdminOptions {
   readonly fullName: string;
 }
 
+const WEAK_SEED_MARKERS = ['change-me', 'placeholder', 'example', 'devseed', 'dev-', 'minimum-32'];
+
+export function assertValidSuperAdminSeedInput(
+  adminInput: SeedSuperAdminOptions,
+  nodeEnv: string | undefined = process.env.NODE_ENV
+): void {
+  if (adminInput.password.length < 12) {
+    throw new Error('SEED_SUPER_ADMIN_PASSWORD must be at least 12 characters long');
+  }
+  if (nodeEnv === 'production') {
+    const lowerEmail = adminInput.email.trim().toLowerCase();
+    const lowerPass = adminInput.password.toLowerCase();
+    if (
+      lowerEmail.endsWith('@campus.edu') ||
+      WEAK_SEED_MARKERS.some((m) => lowerPass.includes(m))
+    ) {
+      throw new Error('Refusing placeholder/demo Super Admin credentials when NODE_ENV=production');
+    }
+    if (new Set(adminInput.password).size < 8) {
+      throw new Error('SEED_SUPER_ADMIN_PASSWORD is too weak for NODE_ENV=production');
+    }
+  }
+}
+
 /** Upserts base roles/permissions and bootstraps a Super Admin account without hardcoded credentials. */
 export async function seedRbacAndSuperAdmin(
   prisma: PrismaClient,
   adminInput?: SeedSuperAdminOptions
 ): Promise<{ readonly seededRoles: number; readonly superAdminId: string | null }> {
+  if (adminInput) {
+    assertValidSuperAdminSeedInput(adminInput);
+  }
+
   await Promise.all([
     prisma.permission.createMany({
       data: SYSTEM_PERMISSIONS.map((p) => ({ code: p.code, description: p.description })),
@@ -33,10 +61,6 @@ export async function seedRbacAndSuperAdmin(
       skipDuplicates: true,
     }),
   ]);
-
-  if (adminInput && adminInput.password.length < 12) {
-    throw new Error('SEED_SUPER_ADMIN_PASSWORD must be at least 12 characters long');
-  }
 
   const [allPerms, allRoles, passwordHash] = await Promise.all([
     prisma.permission.findMany(),

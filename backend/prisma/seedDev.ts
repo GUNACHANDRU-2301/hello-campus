@@ -21,6 +21,7 @@ export async function seedDevSampleData(
   rawPassword: string,
   uploadDir?: string
 ) {
+  assertSafeDevSeedEnvironment(process.env.NODE_ENV, process.env.DATABASE_URL);
   if (rawPassword.length < 10) {
     throw new Error('DEV_SEED_PASSWORD must be at least 10 characters long');
   }
