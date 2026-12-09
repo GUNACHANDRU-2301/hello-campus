@@ -48,9 +48,11 @@ export function TimetableSlotModal({
   const [periodSpanText, setPeriodSpanText] = useState(
     String(editingSlot?.periodSpan ?? 1),
   );
-  const [courseCode, setCourseCode] = useState(editingSlot?.courseCode ?? "");
   const [courseTitle, setCourseTitle] = useState(
     editingSlot?.courseTitle ?? "",
+  );
+  const subjectSuggestions = Array.from(
+    new Set(existingSlots.map((s) => s.courseTitle.trim()).filter(Boolean)),
   );
   const [room, setRoom] = useState(editingSlot?.room ?? "");
   const [batchOrSection, setBatchOrSection] = useState(
@@ -83,11 +85,9 @@ export function TimetableSlotModal({
     setSlotType(next);
     if (next === "FREE") {
       setSelectedFacultyIds([]);
-      if (!courseCode.trim()) setCourseCode("FREE");
       if (!courseTitle.trim()) setCourseTitle("Free Period");
       if (!room.trim()) setRoom("-");
     } else if (next === "LIBRARY") {
-      if (!courseCode.trim()) setCourseCode("LIB");
       if (!courseTitle.trim()) setCourseTitle("Library Hour");
       if (!room.trim()) setRoom("Central Library");
     }
@@ -96,8 +96,8 @@ export function TimetableSlotModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLocalError(null);
-    if (!courseCode.trim() || !courseTitle.trim() || !room.trim()) {
-      setLocalError("Course code, title, and room are required.");
+    if (!courseTitle.trim() || !room.trim()) {
+      setLocalError("Subject and room are required.");
       return;
     }
     if (slotType === "FREE" && selectedFacultyIds.length > 0) {
@@ -135,7 +135,6 @@ export function TimetableSlotModal({
       periodNumber,
       periodSpan: effectiveSpan,
       slotType,
-      courseCode: courseCode.trim().toUpperCase(),
       courseTitle: courseTitle.trim(),
       room: room.trim(),
       batchOrSection: batchOrSection.trim() || null,
@@ -170,13 +169,13 @@ export function TimetableSlotModal({
         <TimetableSlotFields
           slotType={slotType}
           onSlotTypeChange={handleSlotTypeChange}
+          periodNumber={periodNumber}
           maxSpan={maxSpan}
           periodSpanText={periodSpanText}
           setPeriodSpanText={setPeriodSpanText}
-          courseCode={courseCode}
-          setCourseCode={setCourseCode}
           courseTitle={courseTitle}
           setCourseTitle={setCourseTitle}
+          subjectSuggestions={subjectSuggestions}
           room={room}
           setRoom={setRoom}
           batchOrSection={batchOrSection}

@@ -7,6 +7,7 @@ import { seedRbacAndSuperAdmin } from './seed';
 import { seedDevB5Content } from './seedDevAnnouncements';
 import { seedDevAttendanceSamples } from './seedDevAttendance';
 import { seedDevB4bContent } from './seedDevContent';
+import { ensureDevIiMcaTimetable } from './iiMcaDevFixture';
 import {
   DEV_SAMPLE_BREAKS,
   DEV_SAMPLE_PERIODS,
@@ -175,6 +176,10 @@ export async function seedDevSampleData(
     hodUserId: hod.id,
     fac1Id: fac1.id,
     fac2Id: fac2.id,
+  });
+  await ensureDevIiMcaTimetable(prisma, {
+    departmentId: dept.id,
+    hodUserId: hod.id,
   });
 
   const slotPick = (s: { id: string; periodNumber: number; periodSpan: number }) => ({

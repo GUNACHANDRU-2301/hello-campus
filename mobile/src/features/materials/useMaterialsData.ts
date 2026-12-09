@@ -80,10 +80,11 @@ export function useMaterialsData({
       if (facultyRepository) {
         const schedule = await facultyRepository.getTodaySchedule();
         for (const slot of schedule.classes) {
-          if (!uniqueCourses.has(slot.courseCode)) {
-            uniqueCourses.set(slot.courseCode, {
-              label: `${slot.courseCode} · ${slot.courseTitle}`,
-              value: slot.courseCode,
+          const code = (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32);
+          if (code && !uniqueCourses.has(code)) {
+            uniqueCourses.set(code, {
+              label: slot.courseTitle,
+              value: code,
             });
           }
         }

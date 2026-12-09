@@ -83,13 +83,19 @@ export async function findPublishedTeachingTargetsForFaculty(
 
   const byClass = new Map<string, FacultyCourseTarget>();
   for (const slot of slots) {
-    if (slot.courseCode.trim().toUpperCase() !== normalized) continue;
+    const slotKey = slot.courseCode.trim() || slot.courseTitle.trim();
+    if (
+      slotKey.toUpperCase() !== normalized &&
+      slot.courseTitle.trim().toUpperCase() !== normalized
+    ) {
+      continue;
+    }
     byClass.set(slot.timetable.classId, {
       facultyId,
       classId: slot.timetable.classId,
       classCode: slot.timetable.classSection.code,
       departmentId: slot.timetable.classSection.departmentId,
-      courseCode: slot.courseCode,
+      courseCode: slot.courseCode.trim() || slot.courseTitle.trim().slice(0, 32),
       courseTitle: slot.courseTitle,
     });
   }

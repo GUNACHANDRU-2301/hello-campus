@@ -27,7 +27,7 @@ interface BackendSlotItem {
   readonly periodNumber: number;
   readonly periodSpan: number;
   readonly slotType: string;
-  readonly courseCode: string;
+  readonly courseCode?: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
@@ -50,7 +50,7 @@ interface BackendFacultySlotItem {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly slotType: string;
-  readonly courseCode: string;
+  readonly courseCode?: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
@@ -123,7 +123,6 @@ function mapTimetableResponseSlots(
           periodSpan: s.periodSpan,
           startTime: times.startTime,
           endTime: times.endTime,
-          courseCode: s.courseCode,
           courseTitle: s.courseTitle,
           subject: s.courseTitle,
           room: s.room,
@@ -144,7 +143,6 @@ function mapTimetableResponseSlots(
         periodSpan: s.periodSpan,
         startTime: times.startTime,
         endTime: times.endTime,
-        courseCode: s.courseCode,
         courseTitle: s.courseTitle,
         subject: s.courseTitle,
         room: s.room,
@@ -208,6 +206,7 @@ export const realFacultyRepository: FacultyRepository = {
     return {
       dayOrder: today.dayOrder,
       dateIso: today.dateIso,
+      periodsPerDay: myTimetable.config?.periods.length || undefined,
       classes: mapTimetableResponseSlots(myTimetable, today.dayOrder),
     };
   },

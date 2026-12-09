@@ -12,6 +12,7 @@ export const STUDENT_HOME_DEV_SAMPLE_MARKER = 'STUDENT_HOME_DEV_SAMPLE_MARKER';
 export interface StudentHomePayload {
   readonly dayOrder: DayOrderIndex;
   readonly dateIso: string;
+  readonly periodsPerDay?: number;
   readonly slots: readonly TimetableSlotItem[];
   readonly attendance: StudentAttendanceOverview;
   readonly assignments: readonly AssignmentItem[];

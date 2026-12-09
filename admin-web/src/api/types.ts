@@ -160,7 +160,6 @@ export interface TimetableSlotDto {
   readonly periodNumber: number;
   readonly periodSpan: number;
   readonly slotType: SlotTypeValue;
-  readonly courseCode: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
@@ -172,7 +171,6 @@ export interface TimetableSlotInputPayload {
   readonly periodNumber: number;
   readonly periodSpan: number;
   readonly slotType: SlotTypeValue;
-  readonly courseCode: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection?: string | null;

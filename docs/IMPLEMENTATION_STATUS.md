@@ -56,6 +56,9 @@ Only items implemented and verified with passing checks/tests are marked complet
 - **Step T1 — HOD-Only Timetable Write Permissions & Read-Only Admin View (`/backend` + `/admin-web`):** Complete
   - Separated `timetable:read_all` (held by `SUPER_ADMIN`, `COLLEGE_ADMIN`, `DEPARTMENT_ADMIN`) from `timetable:manage` (held solely by `DEPARTMENT_ADMIN`), synced seed permissions cleanly, and enforced `DEPARTMENT_ADMIN` own-department scope on all timetable config/draft/publish writes (`403` for `SUPER_ADMIN` and `COLLEGE_ADMIN`; `200` on read endpoints).
   - Updated `/admin-web` `TimetableBuilderPage` into read-only inspection mode for `SUPER_ADMIN` / `COLLEGE_ADMIN` with `"Only the department HOD can edit timetables"` notice, while keeping full editing for own-department HODs.
+- **Timetable Builder UX, 12h Display & Course-Code Removal (`/backend` + `/admin-web` + `/mobile`):** Complete
+  - Removed `courseCode` from timetable UI, grid cells, draft save payload (`slotInputSchema.courseCode` optional/ignored for backwards compatibility without dropping DB data), and mobile timetable displays while keeping subject titles (`courseTitle`).
+  - Added 12h AM/PM custom time pickers & display across web/mobile while preserving 24h `HH:mm` storage/API contracts, Quick-Fill schedule generator with break shifting & per-period length overrides, editable II MCA 7-period preset (`P7 = 55m`, `11:30–11:50 Break`), copy timings from another class, exact period-named timing validation (`Period 4: start must be before end`) with card highlighting, 1-click fill-across-periods span controls, subject `<datalist>` suggestions, empty cells, copy-row across day orders, and dev-only II MCA 7-period × 6-day fixture (`seedDev.ts` & `__DEV__` mobile fixtures).
 
 ## Phase D — Screen Implementation (Incremental)
 - [x] **1. Splash + Onboarding** (`OnboardingScreen`, 3 slides, skippable, dynamic `CAMPUS_RULES`, light & dark tested)

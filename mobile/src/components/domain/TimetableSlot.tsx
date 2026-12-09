@@ -14,7 +14,7 @@ export interface TimetableSlotProps {
   readonly periodSpan?: number;
   readonly startTime: string;
   readonly endTime: string;
-  readonly courseCode: string;
+  readonly courseCode?: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly instructorOrBatch?: string;
@@ -39,7 +39,6 @@ export function TimetableSlot({
   periodSpan = 1,
   startTime,
   endTime,
-  courseCode,
   courseTitle,
   room,
   instructorOrBatch,
@@ -102,11 +101,6 @@ export function TimetableSlot({
           </View>
 
           <View style={{ gap: spacing[4] }}>
-            {courseCode ? (
-              <Text variant="caption" tone={isFree ? 'secondary' : 'accent'}>
-                {courseCode}
-              </Text>
-            ) : null}
             <Text variant="title" tone={isFree ? 'secondary' : 'primary'} numberOfLines={2}>
               {courseTitle}
             </Text>

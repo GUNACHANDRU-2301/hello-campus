@@ -112,6 +112,12 @@ export function formatDateTime12h(iso: string): string {
   });
 }
 
+export interface TimetableValidationIssue {
+  readonly message: string;
+  readonly invalidPeriods: ReadonlySet<number>;
+  readonly invalidBreaks: ReadonlySet<number>;
+}
+
 /** Validates period/break end-after-start ordering and non-overlapping periods before save. */
 export function validateTimetableTimings(
   periods: readonly {
@@ -120,22 +126,32 @@ export function validateTimetableTimings(
     readonly endTime: string;
   }[],
   breaks: readonly {
+    readonly afterPeriod: number;
     readonly label: string;
     readonly startTime: string;
     readonly endTime: string;
   }[],
-): string | null {
+): TimetableValidationIssue | null {
+  const invalidPeriods = new Set<number>();
+  const invalidBreaks = new Set<number>();
+  const messages: string[] = [];
   const ranges: Array<{ periodNumber: number; start: number; end: number }> =
     [];
+
   for (const p of periods) {
     const start = toMinutes24h(p.startTime);
     const end = toMinutes24h(p.endTime);
     if (start === null || end === null || end <= start) {
-      return `Period ${p.periodNumber} end time must be after start time.`;
+      invalidPeriods.add(p.periodNumber);
+      messages.push(`Period ${p.periodNumber}: start must be before end`);
+      continue;
     }
     for (const prev of ranges) {
       if (start < prev.end && prev.start < end) {
-        return `Period ${p.periodNumber} (${formatTimeRange12h(p.startTime, p.endTime)}) overlaps Period ${prev.periodNumber}.`;
+        invalidPeriods.add(p.periodNumber);
+        messages.push(
+          `Period ${p.periodNumber}: overlaps Period ${prev.periodNumber}`,
+        );
       }
     }
     ranges.push({ periodNumber: p.periodNumber, start, end });
@@ -144,9 +160,79 @@ export function validateTimetableTimings(
     const start = toMinutes24h(b.startTime);
     const end = toMinutes24h(b.endTime);
     if (start === null || end === null || end <= start) {
-      const name = b.label.trim() || `Break ${idx + 1}`;
-      return `${name} end time must be after start time.`;
+      invalidBreaks.add(idx);
+      const name = b.label.trim() || `Break after P${b.afterPeriod}`;
+      messages.push(`${name}: start must be before end`);
     }
   }
-  return null;
+  if (messages.length === 0) return null;
+  return { message: messages[0]!, invalidPeriods, invalidBreaks };
 }
+
+/** Adds minutes to a 24h `HH:mm` clock value (clamped to `23:59`). */
+export function addMinutes24h(hhmm: string, mins: number): string {
+  const start = toMinutes24h(hhmm) ?? 9 * 60;
+  const clamped = Math.max(
+    0,
+    Math.min(23 * 60 + 59, start + Math.max(0, mins)),
+  );
+  const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
+  const mm = String(clamped % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+export interface QuickFillParams {
+  readonly firstStartTime: string;
+  readonly periodLengthMinutes: number;
+  readonly periodsPerDay: number;
+  readonly breakAfterPeriod: number | null;
+  readonly breakLengthMinutes: number;
+  readonly breakLabel: string;
+  readonly periodOverrides?: Readonly<Record<number, number>>;
+}
+
+/** Auto-generates sequential 24h period timings and breaks, shifting periods after the break. */
+export function generateQuickFillSchedule(params: QuickFillParams) {
+  const count = Math.max(1, Math.min(12, Math.floor(params.periodsPerDay)));
+  const baseLen = Math.max(10, Math.min(180, params.periodLengthMinutes));
+  const periods = [];
+  const breaks = [];
+  let cursor = params.firstStartTime || "09:00";
+
+  for (let n = 1; n <= count; n += 1) {
+    const override = params.periodOverrides?.[n];
+    const len =
+      typeof override === "number" && Number.isFinite(override) && override > 0
+        ? Math.min(180, override)
+        : baseLen;
+    const endTime = addMinutes24h(cursor, len);
+    periods.push({ periodNumber: n, startTime: cursor, endTime });
+    cursor = endTime;
+    if (
+      params.breakAfterPeriod === n &&
+      params.breakLengthMinutes > 0 &&
+      n < count
+    ) {
+      const breakEnd = addMinutes24h(cursor, params.breakLengthMinutes);
+      breaks.push({
+        afterPeriod: n,
+        label: params.breakLabel.trim() || "Break",
+        durationLabel: `${params.breakLengthMinutes} min`,
+        startTime: cursor,
+        endTime: breakEnd,
+      });
+      cursor = breakEnd;
+    }
+  }
+  return { periods, breaks };
+}
+
+export const II_MCA_PRESET_PARAMS: QuickFillParams = {
+  firstStartTime: "09:00",
+  periodLengthMinutes: 50,
+  periodsPerDay: 7,
+  breakAfterPeriod: 3,
+  breakLengthMinutes: 20,
+  breakLabel: "Break",
+  periodOverrides: { 7: 55 },
+};

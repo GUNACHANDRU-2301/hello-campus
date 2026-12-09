@@ -54,6 +54,11 @@ export function useStudentHomeData(
         }
       };
 
+      const config = repositories.timetable.getTimetableConfig
+        ? await optional(() => repositories.timetable.getTimetableConfig!(), null)
+        : null;
+      const periodsPerDay = config?.periods.length || CAMPUS_RULES.periodsPerDay;
+
       const emptyAttendance: StudentAttendanceOverview = {
         overallPercentage: 0,
         totalAttended: 0,
@@ -76,7 +81,8 @@ export function useStudentHomeData(
       return {
         dayOrder: today.dayOrder,
         dateIso: today.dateIso,
-        slots: slots.slice(0, CAMPUS_RULES.periodsPerDay),
+        periodsPerDay,
+        slots: slots.slice(0, periodsPerDay),
         attendance,
         assignments,
         announcements,
@@ -104,8 +110,8 @@ export function useStudentHomeData(
 
   const data = query.data;
   const visibleSlots = useMemo(
-    () => (data?.slots ?? []).slice(0, CAMPUS_RULES.periodsPerDay),
-    [data?.slots]
+    () => (data?.slots ?? []).slice(0, data?.periodsPerDay ?? CAMPUS_RULES.periodsPerDay),
+    [data?.periodsPerDay, data?.slots]
   );
   const nextClass = useMemo(() => pickNextClassSlot(visibleSlots), [visibleSlots]);
 

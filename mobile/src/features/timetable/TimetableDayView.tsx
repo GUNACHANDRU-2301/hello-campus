@@ -101,7 +101,6 @@ export function TimetableDayView({
               periodSpan={span}
               startTime={startTime}
               endTime={endTime}
-              courseCode={slot.courseCode}
               courseTitle={slot.subject ?? slot.courseTitle}
               room={slot.room}
               instructorOrBatch={slot.batchOrSection ?? slot.instructorName}

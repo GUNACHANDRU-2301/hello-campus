@@ -50,7 +50,6 @@ const VALID_DRAFT = {
       periodNumber: 1,
       periodSpan: 1,
       slotType: 'FREE',
-      courseCode: 'FREE',
       courseTitle: 'Free Period',
       room: '-',
       facultyIds: [],

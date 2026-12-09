@@ -39,9 +39,10 @@ export async function fetchLiveFacultyAttendance(params: {
     targetSessionId = selectedSessionId ?? sessions[0]!.sessionId;
   } else if (facultyRepository) {
     const schedule = await facultyRepository.getTodaySchedule();
-    sessions = schedule.classes.slice(0, CAMPUS_RULES.periodsPerDay).map((slot) => ({
+    const maxPeriods = schedule.periodsPerDay ?? CAMPUS_RULES.periodsPerDay;
+    sessions = schedule.classes.slice(0, maxPeriods).map((slot) => ({
       sessionId: slot.id,
-      courseCode: slot.courseCode,
+      courseCode: (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32),
       courseTitle: slot.subject ?? slot.courseTitle,
       periodLabel: `P${slot.periodNumber} · ${slot.startTime}–${slot.endTime}`,
     }));

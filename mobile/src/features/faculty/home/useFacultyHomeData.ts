@@ -51,10 +51,12 @@ export function useFacultyHomeData(
         ),
       ]);
 
+      const maxPeriods = schedule.periodsPerDay ?? CAMPUS_RULES.periodsPerDay;
       return {
         dayOrder: schedule.dayOrder,
         dateIso: schedule.dateIso,
-        classes: schedule.classes.slice(0, CAMPUS_RULES.periodsPerDay),
+        periodsPerDay: maxPeriods,
+        classes: schedule.classes.slice(0, maxPeriods),
         pendingReviews,
         announcements,
         unreadNotificationCount: notifications.filter((n) => n.isUnread).length,
@@ -80,8 +82,8 @@ export function useFacultyHomeData(
 
   const data = query.data;
   const visibleClasses = useMemo(
-    () => (data?.classes ?? []).slice(0, CAMPUS_RULES.periodsPerDay),
-    [data?.classes]
+    () => (data?.classes ?? []).slice(0, data?.periodsPerDay ?? CAMPUS_RULES.periodsPerDay),
+    [data?.classes, data?.periodsPerDay]
   );
   const activeClass = visibleClasses[0] ?? null;
 

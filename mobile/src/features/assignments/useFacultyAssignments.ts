@@ -74,9 +74,11 @@ export function useFacultyAssignments({
         const schedule = await facultyRepository.getTodaySchedule();
         const unique = new Map<string, SelectOption<string>>();
         for (const slot of schedule.classes) {
-          unique.set(slot.courseCode, {
-            label: `${slot.courseCode} · ${slot.batchOrSection ?? slot.courseTitle}`,
-            value: slot.courseCode,
+          const code = (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32);
+          if (!code) continue;
+          unique.set(code, {
+            label: `${slot.courseTitle} · ${slot.batchOrSection ?? code}`,
+            value: code,
           });
         }
         if (unique.size > 0) classOptions = Array.from(unique.values());

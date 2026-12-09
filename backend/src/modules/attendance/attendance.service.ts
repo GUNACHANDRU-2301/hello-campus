@@ -188,6 +188,7 @@ export function createAttendanceService(repo: AttendanceRepository): AttendanceS
         assertDepartmentScope(actor, slot.departmentId);
       }
 
+      const effectiveCode = slot.courseCode.trim() || slot.courseTitle.trim().slice(0, 32);
       const saved = await repo.saveSessionInTransaction({
         existingSessionId: existing?.id ?? null,
         slotId: slot.id,
@@ -197,16 +198,16 @@ export function createAttendanceService(repo: AttendanceRepository): AttendanceS
         dayOrder: slot.dayOrder,
         periodNumber: slot.periodNumber,
         periodSpan: slot.periodSpan,
-        courseCode: slot.courseCode,
+        courseCode: effectiveCode,
         courseTitle: slot.courseTitle,
         actorUserId: actor.id,
         submittedAt: now,
         editableUntil: existing?.editableUntil ?? computeEditWindowDeadline(now),
         action,
-        summary: `${action} for ${slot.courseCode} (${slot.classCode}) on ${dateStr}`,
+        summary: `${action} for ${effectiveCode} (${slot.classCode}) on ${dateStr}`,
         metadata: {
           date: dateStr,
-          courseCode: slot.courseCode,
+          courseCode: effectiveCode,
           periodNumber: slot.periodNumber,
           recordCount: input.records.length,
           afterEditWindow: !withinWindow,

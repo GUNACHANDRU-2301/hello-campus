@@ -34,6 +34,7 @@ export interface FacultyRepository {
   getTodaySchedule(): Promise<{
     readonly dayOrder: DayOrderIndex;
     readonly dateIso: string;
+    readonly periodsPerDay?: number;
     readonly classes: readonly TimetableSlotItem[];
   }>;
   getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]>;

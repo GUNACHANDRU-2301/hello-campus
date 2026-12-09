@@ -5,10 +5,12 @@ import { TimePicker12h } from "./TimePicker12h";
 export function TimetableBreaksEditor({
   periods,
   breaks,
+  invalidBreakIndices,
   onChange,
 }: {
   readonly periods: readonly TimetablePeriodDto[];
   readonly breaks: readonly TimetableBreakDto[];
+  readonly invalidBreakIndices?: ReadonlySet<number>;
   readonly onChange: (next: TimetableBreakDto[]) => void;
 }) {
   return (
@@ -56,10 +58,12 @@ export function TimetableBreaksEditor({
               b.startTime,
               b.endTime,
             );
+            const isInvalid = Boolean(invalidBreakIndices?.has(idx));
             return (
               <div
                 key={idx}
                 data-testid={`break-row-${idx}`}
+                data-invalid={isInvalid ? "true" : undefined}
                 style={{
                   display: "flex",
                   flexWrap: "wrap",
@@ -67,8 +71,12 @@ export function TimetableBreaksEditor({
                   alignItems: "center",
                   padding: 8,
                   borderRadius: 10,
-                  border: "1px solid var(--hc-border)",
-                  background: "var(--hc-surface-muted)",
+                  border: isInvalid
+                    ? "2px solid var(--hc-danger-fg)"
+                    : "1px solid var(--hc-border)",
+                  background: isInvalid
+                    ? "var(--hc-danger-bg)"
+                    : "var(--hc-surface-muted)",
                 }}
               >
                 <select

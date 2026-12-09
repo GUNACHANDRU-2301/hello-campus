@@ -78,7 +78,7 @@ export function TimetableWeekView({
                     const rangeLabel = formatPeriodRangeLabel(slot, periodsPerDay);
                     const summaryTitle = isFree
                       ? `${rangeLabel} · Free Hour`
-                      : `${rangeLabel} · ${slot.courseCode} — ${slot.subject ?? slot.courseTitle}${initialsText}`;
+                      : `${rangeLabel} · ${slot.subject ?? slot.courseTitle}${initialsText}`;
                     const { startTime, endTime } = getSlotTimeRange(slot, config);
                     return (
                       <HStack key={slot.id} justify="space-between" gap={8}>

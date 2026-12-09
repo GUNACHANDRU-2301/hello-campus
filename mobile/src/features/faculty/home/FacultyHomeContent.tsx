@@ -101,9 +101,7 @@ export function FacultyHomeContent({
 
             <VStack gap={4}>
               <Text variant="h2" color={colors.brand.offWhite}>
-                {activeClass
-                  ? `${activeClass.courseCode} · ${activeClass.courseTitle}`
-                  : 'Mark Attendance'}
+                {activeClass ? activeClass.courseTitle : 'Mark Attendance'}
               </Text>
               <Text variant="bodySmall" color={colors.brand.offWhite}>
                 {activeClass

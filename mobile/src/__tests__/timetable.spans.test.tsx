@@ -98,7 +98,7 @@ describe('Timetable spans, free slots, backend TimetableConfig, and empty-safe b
     expect(tree.getByText('Live')).toBeTruthy();
 
     await fireEvent.press(tree.getByLabelText('Week'));
-    expect(tree.getByText(/P4–P6 · SUB104 — Subject D \(F1 · F2\)/)).toBeTruthy();
+    expect(tree.getByText(/P4–P6 · Subject D \(F1 · F2\)/)).toBeTruthy();
   });
 
   it('uses backend-supplied TimetableConfig cycle, period times, and breaks over temporary defaults', async () => {

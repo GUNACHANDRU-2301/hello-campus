@@ -45,7 +45,7 @@ export async function saveTimetableDraftTx(
       periodNumber: slot.periodNumber,
       periodSpan: slot.periodSpan,
       slotType: slot.slotType,
-      courseCode: slot.courseCode,
+      courseCode: '',
       courseTitle: slot.courseTitle,
       room: slot.room,
       batchOrSection: slot.batchOrSection ?? null,

@@ -44,7 +44,6 @@ describe("Admin Web W2 Timetable Builder", () => {
     );
     await user.clear(screen.getByTestId("slot-span-input"));
     await user.type(screen.getByTestId("slot-span-input"), "2");
-    await user.type(screen.getByTestId("slot-course-code"), "CS204L");
     await user.type(screen.getByTestId("slot-course-title"), "OS Lab");
     await user.type(screen.getByTestId("slot-room"), "Lab-1");
     await user.click(screen.getByTestId("slot-faculty-fac-1"));
@@ -123,7 +122,6 @@ describe("Admin Web W2 Timetable Builder", () => {
               periodNumber: 1,
               periodSpan: 1,
               slotType: "THEORY",
-              courseCode: "CS101",
               courseTitle: "Algorithms",
               room: "R1",
               batchOrSection: null,
@@ -162,7 +160,9 @@ describe("Admin Web W2 Timetable Builder", () => {
       ),
     );
     await waitFor(() =>
-      expect(screen.getByTestId("grid-slot-d1-p1")).toHaveTextContent("CS101"),
+      expect(screen.getByTestId("grid-slot-d1-p1")).toHaveTextContent(
+        "Algorithms",
+      ),
     );
 
     expect(screen.queryByTestId("toggle-config-btn")).toBeNull();
@@ -205,7 +205,7 @@ describe("Admin Web W2 Timetable Builder", () => {
     expect(screen.getByTestId("break-0-duration")).toHaveValue("Invalid");
     await user.click(screen.getByTestId("save-config-btn"));
     expect(screen.getByTestId("config-validation-error")).toHaveTextContent(
-      "end time must be after start time",
+      "start must be before end",
     );
 
     // Fix break to 11:30 AM – 11:50 AM and confirm duration = 20 min, saved as 24h HH:mm

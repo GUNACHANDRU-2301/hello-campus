@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 
 import {
+  addMinutes24h,
   computeDurationLabel,
+  type TimetableValidationIssue,
   validateTimetableTimings,
 } from "../api/timeFormat";
 import type {
+  ClassSectionDto,
   TimetableBreakDto,
   TimetableConfigDto,
   TimetablePeriodDto,
@@ -12,15 +15,7 @@ import type {
 import { Banner } from "./Feedback";
 import { TimetableBreaksEditor } from "./TimetableBreaksEditor";
 import { TimetablePeriodsGrid } from "./TimetablePeriodsGrid";
-
-function addMinutes(hhmm: string, mins: number): string {
-  const [hStr, mStr] = hhmm.split(":");
-  const total = Number(hStr) * 60 + Number(mStr) + mins;
-  const clamped = Math.min(total, 23 * 60 + 59);
-  const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
-  const mm = String(clamped % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
+import { TimetableQuickFillBar } from "./TimetableQuickFillBar";
 
 function normalizeBreaks(
   list: readonly TimetableBreakDto[],
@@ -36,10 +31,14 @@ function normalizeBreaks(
 
 export function TimetableConfigEditor({
   initialConfig,
+  classes = [],
+  currentClassId = "",
   saving,
   onSave,
 }: {
   readonly initialConfig: TimetableConfigDto;
+  readonly classes?: readonly ClassSectionDto[];
+  readonly currentClassId?: string;
   readonly saving: boolean;
   readonly onSave: (config: {
     readonly dayOrderCycleLength: number;
@@ -60,14 +59,15 @@ export function TimetableConfigEditor({
   const [breaks, setBreaks] = useState<TimetableBreakDto[]>(() =>
     normalizeBreaks(initialConfig.breaks),
   );
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationIssue, setValidationIssue] =
+    useState<TimetableValidationIssue | null>(null);
 
   useEffect(() => {
     setCycleText(String(initialConfig.dayOrderCycleLength));
     setPeriods([...initialConfig.periods]);
     setPeriodsText(String(initialConfig.periods.length));
     setBreaks(normalizeBreaks(initialConfig.breaks));
-    setValidationError(null);
+    setValidationIssue(null);
   }, [initialConfig]);
 
   function handlePeriodCountChange(raw: string) {
@@ -75,6 +75,7 @@ export function TimetableConfigEditor({
     const parsed = Number.parseInt(raw, 10);
     if (!Number.isFinite(parsed) || parsed < 1) return;
     const clamped = Math.max(1, Math.min(12, parsed));
+    setValidationIssue(null);
     setPeriods((prev) => {
       if (clamped <= prev.length) return prev.slice(0, clamped);
       const next = [...prev];
@@ -84,7 +85,7 @@ export function TimetableConfigEditor({
         next.push({
           periodNumber: next.length + 1,
           startTime: start,
-          endTime: addMinutes(start, 50),
+          endTime: addMinutes24h(start, 50),
         });
       }
       return next;
@@ -101,12 +102,12 @@ export function TimetableConfigEditor({
           ...p,
           periodNumber: idx + 1,
         }));
-        const timingErr = validateTimetableTimings(orderedPeriods, breaks);
-        if (timingErr) {
-          setValidationError(timingErr);
+        const issue = validateTimetableTimings(orderedPeriods, breaks);
+        if (issue) {
+          setValidationIssue(issue);
           return;
         }
-        setValidationError(null);
+        setValidationIssue(null);
         const parsedCycle = Number.parseInt(cycleText, 10);
         const dayOrderCycleLength = Number.isFinite(parsedCycle)
           ? Math.max(1, Math.min(10, parsedCycle))
@@ -148,11 +149,11 @@ export function TimetableConfigEditor({
         </button>
       </div>
 
-      {validationError ? (
+      {validationIssue ? (
         <Banner
           tone="danger"
           title="Invalid Timings"
-          message={validationError}
+          message={validationIssue.message}
           testId="config-validation-error"
         />
       ) : null}
@@ -191,10 +192,30 @@ export function TimetableConfigEditor({
         </label>
       </div>
 
+      <TimetableQuickFillBar
+        classes={classes}
+        currentClassId={currentClassId}
+        periodsCount={periods.length}
+        onApplySchedule={(nextPeriods, nextBreaks) => {
+          setValidationIssue(null);
+          setPeriods(nextPeriods);
+          setPeriodsText(String(nextPeriods.length));
+          setBreaks(normalizeBreaks(nextBreaks));
+        }}
+        onCopyConfig={(cfg) => {
+          setValidationIssue(null);
+          setCycleText(String(cfg.dayOrderCycleLength));
+          setPeriods([...cfg.periods]);
+          setPeriodsText(String(cfg.periods.length));
+          setBreaks(normalizeBreaks(cfg.breaks));
+        }}
+      />
+
       <TimetablePeriodsGrid
         periods={periods}
+        invalidPeriodNumbers={validationIssue?.invalidPeriods}
         onChangePeriod={(idx, patch) => {
-          setValidationError(null);
+          setValidationIssue(null);
           setPeriods((prev) =>
             prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
           );
@@ -204,8 +225,9 @@ export function TimetableConfigEditor({
       <TimetableBreaksEditor
         periods={periods}
         breaks={breaks}
+        invalidBreakIndices={validationIssue?.invalidBreaks}
         onChange={(nextBreaks) => {
-          setValidationError(null);
+          setValidationIssue(null);
           setBreaks(nextBreaks);
         }}
       />

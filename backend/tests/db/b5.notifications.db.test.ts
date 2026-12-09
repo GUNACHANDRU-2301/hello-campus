@@ -81,7 +81,6 @@ describe('Phase B5 Step 4b Neon PostgreSQL Notifications & Transactional Hooks D
         periodNumber: 1,
         periodSpan: 1,
         slotType: 'THEORY',
-        courseCode: 'CS401',
         courseTitle: 'Distributed Systems',
         room: 'R101',
         facultyIds: [fac1Prof.id],
@@ -112,7 +111,7 @@ describe('Phase B5 Step 4b Neon PostgreSQL Notifications & Transactional Hooks D
         title: `Lab ${tag}`,
         description: 'Submit PDF.',
         dueAtIso: new Date(Date.now() + 86_400_000).toISOString(),
-        classOrCourseCode: 'CS401',
+        classOrCourseCode: 'Distributed Systems',
       })
       .expect(201);
 

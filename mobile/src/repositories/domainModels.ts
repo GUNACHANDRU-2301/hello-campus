@@ -57,7 +57,7 @@ export interface TimetableSlotItem {
   readonly periodSpan?: number;
   readonly startTime: string;
   readonly endTime: string;
-  readonly courseCode: string;
+  readonly courseCode?: string;
   readonly courseTitle: string;
   /** Canonical subject label (falls back to courseTitle when omitted). */
   readonly subject?: string;

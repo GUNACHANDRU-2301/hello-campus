@@ -36,7 +36,6 @@ export interface TimetableSlotRecord {
   readonly periodNumber: number;
   readonly periodSpan: number;
   readonly slotType: SlotTypeValue;
-  readonly courseCode: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
@@ -65,7 +64,6 @@ export interface FacultyDerivedSlot {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly slotType: SlotTypeValue;
-  readonly courseCode: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;

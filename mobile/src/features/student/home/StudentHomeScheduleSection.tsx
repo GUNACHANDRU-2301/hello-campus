@@ -103,10 +103,11 @@ export function StudentHomeScheduleSection({
                   <Text variant="h2" color={colors.brand.offWhite} numberOfLines={2}>
                     {nextClass.subject ?? nextClass.courseTitle}
                   </Text>
-                  <Text variant="bodySmall" color={colors.brand.offWhite}>
-                    {nextClass.courseCode}
-                    {nextClass.instructorName ? ` · ${nextClass.instructorName}` : ''}
-                  </Text>
+                  {nextClass.instructorName ? (
+                    <Text variant="bodySmall" color={colors.brand.offWhite}>
+                      {nextClass.instructorName}
+                    </Text>
+                  ) : null}
                 </VStack>
               </VStack>
             </Card>
@@ -138,7 +139,7 @@ export function StudentHomeScheduleSection({
                     variant={isNext ? 'elevated' : 'outlined'}
                     padding={12}
                     onPress={onOpenTimetable}
-                    accessibilityLabel={`Period ${slot.periodNumber}: ${slot.courseCode} at ${formatTime12h(slot.startTime)}`}
+                    accessibilityLabel={`Period ${slot.periodNumber}: ${slot.subject ?? slot.courseTitle} at ${formatTime12h(slot.startTime)}`}
                     style={styles.stripCard}
                   >
                     <VStack gap={4}>
@@ -148,7 +149,7 @@ export function StudentHomeScheduleSection({
                         size="sm"
                       />
                       <Text variant="title" numberOfLines={1}>
-                        {slot.courseCode}
+                        {slot.subject ?? slot.courseTitle}
                       </Text>
                       <Text variant="caption" tone="secondary" numberOfLines={1}>
                         {slot.room}

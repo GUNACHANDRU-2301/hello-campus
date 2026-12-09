@@ -4,7 +4,7 @@ import type {
   TimetableSlotItem,
   TimetableSlotType,
 } from '../../repositories/types';
-import { getConfigTimeRange, getTemporaryDefaultTimetableConfig } from './slotHelpers';
+import { getConfigTimeRange } from './slotHelpers';
 
 export const TIMETABLE_DEV_SAMPLE_MARKER = 'TIMETABLE_DEV_SAMPLE_MARKER';
 
@@ -18,7 +18,6 @@ export interface TimetablePayload {
 interface SampleSlotBlueprint {
   readonly periodNumber: number;
   readonly periodSpan?: number;
-  readonly courseCode: string;
   readonly subject: string;
   readonly room: string;
   readonly facultyInitials: readonly string[];
@@ -27,7 +26,6 @@ interface SampleSlotBlueprint {
 
 const bp = (
   periodNumber: number,
-  courseCode: string,
   subject: string,
   facultyInitials: readonly string[],
   slotType: TimetableSlotType,
@@ -36,7 +34,6 @@ const bp = (
 ): SampleSlotBlueprint => ({
   periodNumber,
   periodSpan,
-  courseCode,
   subject,
   room,
   facultyInitials,
@@ -44,52 +41,80 @@ const bp = (
 });
 
 /**
- * Strictly generic dev-only sample timetable data ("Subject A", "Faculty 1", etc.).
- * Guarded by `__DEV__` and labeled Sample data; excluded from release bundles.
- */
-function buildGenericSampleDay(day: number, periodsCount: number): readonly SampleSlotBlueprint[] {
-  const dayTemplates: Record<number, readonly SampleSlotBlueprint[]> = {
-    1: [
-      bp(1, 'SUB101', 'Subject A Lab', ['Faculty 1'], 'practical', 'Lab 1', 3),
-      bp(4, 'SUB102', 'Subject B', ['Faculty 2'], 'theory', 'Room 101', 2),
-      bp(6, 'LIB', 'Library Hour', ['Faculty 4'], 'library', 'Library'),
-    ],
-    2: [
-      bp(1, 'SUB103', 'Subject C', ['Faculty 3'], 'theory', 'Room 102', 2),
-      bp(3, 'SUB102', 'Subject B', ['Faculty 2'], 'theory', 'Room 102'),
-      bp(4, 'SUB104', 'Subject D Project', ['Faculty 1', 'Faculty 2'], 'project', 'Lab 2', 3),
-    ],
-    3: [
-      bp(1, 'SUB101', 'Subject A', ['Faculty 1'], 'theory', 'Room 103'),
-      bp(2, 'SUB102', 'Subject B', ['Faculty 2'], 'theory', 'Room 103'),
-      bp(3, 'FREE', 'Free Slot', [], 'free', '—'),
-      bp(4, 'SUB103', 'Subject C Lab', ['Faculty 3', 'Faculty 4'], 'practical', 'Lab 1', 3),
-    ],
-  };
-
-  return (dayTemplates[((day - 1) % 3) + 1] ?? []).filter(
-    (item) => item.periodNumber <= periodsCount
-  );
-}
-
-/**
- * Returns dev-only sample Timetable data ONLY when `__DEV__` is true.
+ * Exact II MCA 7-period dev-only sample fixture (guarded by `__DEV__`).
  * Excluded from release bundles via guarded require.
  */
+const II_MCA_CONFIG: TimetableConfig = {
+  dayOrderCycleLength: 6,
+  periods: [
+    { periodNumber: 1, startTime: '09:00', endTime: '09:50' },
+    { periodNumber: 2, startTime: '09:50', endTime: '10:40' },
+    { periodNumber: 3, startTime: '10:40', endTime: '11:30' },
+    { periodNumber: 4, startTime: '11:50', endTime: '12:40' },
+    { periodNumber: 5, startTime: '12:40', endTime: '13:30' },
+    { periodNumber: 6, startTime: '13:30', endTime: '14:20' },
+    { periodNumber: 7, startTime: '14:20', endTime: '15:15' },
+  ],
+  breaks: [
+    {
+      afterPeriod: 3,
+      label: 'Break',
+      durationLabel: '20 min',
+      startTime: '11:30',
+      endTime: '11:50',
+    },
+  ],
+};
+
+const II_MCA_DAY_TEMPLATES: Record<number, readonly SampleSlotBlueprint[]> = {
+  1: [
+    bp(1, 'Major Project', ['VL'], 'project', 'Project Lab', 3),
+    bp(4, 'Major Project', ['KS'], 'project', 'Project Lab', 3),
+  ],
+  2: [
+    bp(1, 'Major Project', ['VL'], 'project', 'Project Lab', 3),
+    bp(4, 'Major Project', ['VL'], 'project', 'Project Lab'),
+    bp(5, 'Major Project', ['PR'], 'project', 'Project Lab'),
+    bp(6, 'Major Project', ['VL'], 'project', 'Project Lab'),
+    bp(7, 'Library', [], 'library', 'Central Library'),
+  ],
+  3: [
+    bp(1, 'Major Project', ['JK'], 'project', 'Project Lab', 3),
+    bp(4, 'Major Project', ['PR'], 'project', 'Project Lab', 2),
+    bp(6, 'Major Project', ['KS'], 'project', 'Project Lab'),
+    bp(7, 'Major Project', ['PR'], 'project', 'Project Lab'),
+  ],
+  4: [
+    bp(1, 'Major Project', ['JK'], 'project', 'Project Lab', 3),
+    bp(4, 'Major Project', ['KS'], 'project', 'Project Lab', 3),
+  ],
+  5: [
+    bp(1, 'Major Project', ['VL'], 'project', 'Project Lab', 3),
+    bp(4, 'Major Project', ['JK'], 'project', 'Project Lab', 2),
+    bp(6, 'Major Project', ['KS'], 'project', 'Project Lab'),
+  ],
+  6: [
+    bp(1, 'Major Project', ['VL'], 'project', 'Project Lab', 3),
+    bp(4, 'Major Project', ['KS'], 'project', 'Project Lab'),
+    bp(5, 'VAP-II Python Practical', ['PR'], 'practical', 'Python Lab'),
+    bp(6, 'Major Project', ['KS'], 'project', 'Project Lab'),
+  ],
+};
+
+/** Returns dev-only II MCA sample Timetable data ONLY when `__DEV__` is true. */
 export function getDevTimetableSample(): TimetablePayload | null {
   if (!__DEV__) {
     return null;
   }
 
-  const config = getTemporaryDefaultTimetableConfig();
-  const cycle = config.dayOrderCycleLength;
-  const periods = config.periods.length;
+  const cycle = II_MCA_CONFIG.dayOrderCycleLength;
+  const periods = II_MCA_CONFIG.periods.length;
   const byDayOrder: Record<number, readonly TimetableSlotItem[]> = {};
 
   for (let day = 1; day <= cycle; day += 1) {
-    byDayOrder[day] = buildGenericSampleDay(day, periods).map((item) => {
+    byDayOrder[day] = (II_MCA_DAY_TEMPLATES[day] ?? []).map((item) => {
       const span = Math.min(item.periodSpan ?? 1, periods - item.periodNumber + 1);
-      const range = getConfigTimeRange(item.periodNumber, span, config);
+      const range = getConfigTimeRange(item.periodNumber, span, II_MCA_CONFIG);
       return {
         id: `${TIMETABLE_DEV_SAMPLE_MARKER}-d${day}-p${item.periodNumber}`,
         dayOrder: day,
@@ -97,7 +122,6 @@ export function getDevTimetableSample(): TimetablePayload | null {
         periodSpan: span,
         startTime: range.startTime,
         endTime: range.endTime,
-        courseCode: item.courseCode,
         courseTitle: item.subject,
         subject: item.subject,
         room: item.room,
@@ -111,7 +135,7 @@ export function getDevTimetableSample(): TimetablePayload | null {
   return {
     todayDayOrder: Math.min(2, cycle),
     currentPeriodNumber: Math.min(4, periods),
-    config,
+    config: II_MCA_CONFIG,
     byDayOrder,
   };
 }

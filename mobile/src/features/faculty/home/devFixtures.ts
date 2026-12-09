@@ -11,6 +11,7 @@ export const FACULTY_HOME_DEV_SAMPLE_MARKER = 'FACULTY_HOME_DEV_SAMPLE_MARKER';
 export interface FacultyHomePayload {
   readonly dayOrder: DayOrderIndex;
   readonly dateIso: string;
+  readonly periodsPerDay?: number;
   readonly classes: readonly TimetableSlotItem[];
   readonly pendingReviews: readonly FacultyPendingReviewItem[];
   readonly announcements: readonly AnnouncementItemModel[];

@@ -142,7 +142,6 @@ export function createTimetableMockFetch(seed?: {
           periodNumber: number;
           periodSpan: number;
           slotType: "PRACTICAL";
-          courseCode: string;
           courseTitle: string;
           room: string;
           batchOrSection: string | null;
@@ -162,7 +161,6 @@ export function createTimetableMockFetch(seed?: {
           periodNumber: s.periodNumber,
           periodSpan: s.periodSpan,
           slotType: s.slotType,
-          courseCode: s.courseCode,
           courseTitle: s.courseTitle,
           room: s.room,
           batchOrSection: s.batchOrSection ?? null,

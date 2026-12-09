@@ -191,7 +191,6 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
         periodNumber: s.periodNumber,
         periodSpan: s.periodSpan,
         slotType: s.slotType,
-        courseCode: s.courseCode,
         courseTitle: s.courseTitle,
         room: s.room,
         batchOrSection: s.batchOrSection,

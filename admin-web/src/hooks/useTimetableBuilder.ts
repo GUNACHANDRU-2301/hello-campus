@@ -135,10 +135,7 @@ export function useTimetableBuilder() {
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(["timetable", "config", selectedClassId], saved);
-      queryClient.setQueryData(
-        ["timetable", "config", selectedClassId],
-        saved,
-      );
+      queryClient.setQueryData(["timetable", "config", selectedClassId], saved);
       const msg = `TimetableConfig saved (${saved.dayOrderCycleLength} day orders × ${saved.periodsPerDay} periods).`;
       setSuccessMsg(msg);
       showToast({ tone: "success", title: "Config Saved", message: msg });
@@ -161,7 +158,6 @@ export function useTimetableBuilder() {
           periodNumber: s.periodNumber,
           periodSpan: s.periodSpan,
           slotType: s.slotType,
-          courseCode: s.courseCode,
           courseTitle: s.courseTitle,
           room: s.room,
           batchOrSection: s.batchOrSection,

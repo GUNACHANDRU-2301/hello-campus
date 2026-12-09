@@ -28,7 +28,7 @@ interface BackendSubmissionsResponse {
 }
 interface BackendMyTimetableResponse {
   readonly facultySlots?: readonly {
-    readonly courseCode: string;
+    readonly courseCode?: string;
     readonly courseTitle: string;
     readonly classCode: string;
     readonly slotType: string;
@@ -42,12 +42,14 @@ export async function fetchFacultyCourseOptions(): Promise<readonly SelectOption
     const unique = new Map<string, SelectOption<string>>();
     for (const slot of res.facultySlots ?? []) {
       if (slot.slotType.toUpperCase() === 'FREE') continue;
-      if (!unique.has(slot.courseCode)) {
-        unique.set(slot.courseCode, {
-          label: `${slot.courseCode} · ${slot.classCode} (${slot.courseTitle})`,
-          value: slot.courseCode,
-        });
-      }
+      const code = (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32);
+      if (!code || unique.has(code)) continue;
+      unique.set(code, {
+        label: slot.courseCode?.trim()
+          ? `${slot.courseCode} · ${slot.classCode} (${slot.courseTitle})`
+          : `${slot.courseTitle} · ${slot.classCode}`,
+        value: code,
+      });
     }
     return [...unique.values()];
   } catch {

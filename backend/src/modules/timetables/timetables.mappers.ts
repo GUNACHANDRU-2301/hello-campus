@@ -64,7 +64,6 @@ export function mapTimetableRow(row: DbTimetableRow): TimetableRecord {
       periodNumber: slot.periodNumber,
       periodSpan: slot.periodSpan,
       slotType: slot.slotType,
-      courseCode: slot.courseCode,
       courseTitle: slot.courseTitle,
       room: slot.room,
       batchOrSection: slot.batchOrSection,
@@ -93,7 +92,6 @@ export function mapFacultyDerivedSlot(row: {
   periodNumber: number;
   periodSpan: number;
   slotType: SlotTypeValue;
-  courseCode: string;
   courseTitle: string;
   room: string;
   batchOrSection: string | null;
@@ -123,7 +121,6 @@ export function mapFacultyDerivedSlot(row: {
     startTime: clock.startTime,
     endTime: clock.endTime,
     slotType: row.slotType,
-    courseCode: row.courseCode,
     courseTitle: row.courseTitle,
     room: row.room,
     batchOrSection: row.batchOrSection,

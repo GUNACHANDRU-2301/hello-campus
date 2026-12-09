@@ -116,6 +116,8 @@ export function TimetableBuilderPage() {
       {tt.canEditTimetable && showConfig ? (
         <TimetableConfigEditor
           initialConfig={tt.effectiveConfig}
+          classes={tt.classes}
+          currentClassId={tt.selectedClassId}
           saving={tt.saveConfigMutation.isPending}
           onSave={(cfg) =>
             tt.saveConfigMutation.mutate(cfg, {
@@ -143,6 +145,27 @@ export function TimetableBuilderPage() {
               editing: slot,
             });
           }
+        }}
+        onCopyDayRow={(sourceDayOrder, targetDayOrder) => {
+          const copied = tt.workingSlots
+            .filter((s) => s.dayOrder === sourceDayOrder)
+            .map((s) => ({
+              ...s,
+              id: undefined,
+              dayOrder: targetDayOrder,
+            }));
+          tt.setWorkingSlots((prev) =>
+            [
+              ...prev.filter((s) => s.dayOrder !== targetDayOrder),
+              ...copied,
+            ].sort(
+              (a, b) =>
+                a.dayOrder - b.dayOrder || a.periodNumber - b.periodNumber,
+            ),
+          );
+          tt.setDirty(true);
+          tt.setSuccessMsg(null);
+          tt.setServerError(null);
         }}
       />
 

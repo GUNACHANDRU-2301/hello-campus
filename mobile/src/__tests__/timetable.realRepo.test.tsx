@@ -95,7 +95,7 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
     const slots = await defaultTimetableRepository.getSlotsForDayOrder(2);
     expect(slots).toHaveLength(1);
     expect(slots[0]).toMatchObject({
-      courseCode: 'CS102L',
+      courseTitle: 'Systems Lab',
       periodSpan: 2,
       startTime: '09:00',
       endTime: '10:40',
@@ -222,6 +222,7 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
     await waitFor(() => {
       expect(tree.getByTestId('student-home-content')).toBeTruthy();
     });
-    expect(tree.getByText('Algorithms')).toBeTruthy();
+    expect(tree.getAllByText('Algorithms')).toHaveLength(2);
+    expect(tree.queryByText('CS101')).toBeNull();
   });
 });

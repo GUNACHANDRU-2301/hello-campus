@@ -24,6 +24,7 @@ export function TimetableGrid({
   readOnly = false,
   onAddSlot,
   onEditSlot,
+  onCopyDayRow,
 }: {
   readonly config: TimetableConfigDto;
   readonly slots: readonly TimetableSlotDto[];
@@ -31,6 +32,10 @@ export function TimetableGrid({
   readonly readOnly?: boolean;
   readonly onAddSlot: (dayOrder: number, periodNumber: number) => void;
   readonly onEditSlot: (slot: TimetableSlotDto) => void;
+  readonly onCopyDayRow?: (
+    sourceDayOrder: number,
+    targetDayOrder: number,
+  ) => void;
 }) {
   const days = Array.from(
     { length: config.dayOrderCycleLength },
@@ -135,18 +140,7 @@ export function TimetableGrid({
                           </button>
                         ) : null}
                       </div>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>
-                        {slot.courseCode}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--hc-text-secondary)",
-                          marginBottom: 4,
-                        }}
-                      >
-                        {slot.courseTitle}
-                      </div>
+                      <div className="hc-tt-title">{slot.courseTitle}</div>
                       <div style={{ fontSize: 11 }}>
                         Room {slot.room}
                         {slot.batchOrSection ? ` · ${slot.batchOrSection}` : ""}
@@ -209,7 +203,37 @@ export function TimetableGrid({
               }
               return (
                 <tr key={dayOrder}>
-                  <td className="hc-tt-day">Day {dayOrder}</td>
+                  <td className="hc-tt-day">
+                    <div>Day {dayOrder}</div>
+                    {!readOnly && onCopyDayRow && days.length > 1 ? (
+                      <select
+                        className="hc-select"
+                        aria-label={`Copy Day ${dayOrder} row`}
+                        data-testid={`copy-row-${dayOrder}`}
+                        value=""
+                        style={{
+                          marginTop: 4,
+                          fontSize: 11,
+                          padding: "2px 6px",
+                        }}
+                        onChange={(e) => {
+                          const target = Number.parseInt(e.target.value, 10);
+                          if (Number.isFinite(target) && target !== dayOrder) {
+                            onCopyDayRow(dayOrder, target);
+                          }
+                        }}
+                      >
+                        <option value="">Copy to…</option>
+                        {days
+                          .filter((d) => d !== dayOrder)
+                          .map((d) => (
+                            <option key={d} value={d}>
+                              Day {d}
+                            </option>
+                          ))}
+                      </select>
+                    ) : null}
+                  </td>
                   {cells}
                 </tr>
               );

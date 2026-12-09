@@ -105,12 +105,13 @@ export function computeStudentAttendanceSummary(
     totalConducted += 1;
     totalAttended += attended;
 
-    const current = grouped.get(row.courseCode);
+    const key = row.courseCode.trim() || row.courseTitle.trim();
+    const current = grouped.get(key);
     if (current) {
       current.attended += attended;
       current.total += 1;
     } else {
-      grouped.set(row.courseCode, {
+      grouped.set(key, {
         courseTitle: row.courseTitle,
         attended,
         total: 1,

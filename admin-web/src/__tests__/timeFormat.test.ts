@@ -4,8 +4,11 @@ import {
   computeDurationLabel,
   formatTime12h,
   formatTimeRange12h,
+  generateQuickFillSchedule,
+  II_MCA_PRESET_PARAMS,
   parseTime12hTo24h,
   to24hString,
+  validateTimetableTimings,
 } from "../api/timeFormat";
 
 describe("12-hour AM/PM time formatting and parsing", () => {
@@ -46,5 +49,53 @@ describe("12-hour AM/PM time formatting and parsing", () => {
     expect(computeDurationLabel("11:30", "12:10")).toBe("40 min");
     expect(computeDurationLabel("12:10", "11:30")).toBe("");
     expect(formatTimeRange12h("11:30", "12:10")).toBe("11:30 AM–12:10 PM");
+  });
+
+  it("generates II MCA 7-period quick-fill schedule with break shift and P7=55m override", () => {
+    const gen = generateQuickFillSchedule(II_MCA_PRESET_PARAMS);
+    expect(gen.periods).toHaveLength(7);
+    expect(gen.periods[0]).toEqual({
+      periodNumber: 1,
+      startTime: "09:00",
+      endTime: "09:50",
+    });
+    expect(gen.periods[2]).toEqual({
+      periodNumber: 3,
+      startTime: "10:40",
+      endTime: "11:30",
+    });
+    expect(gen.breaks).toEqual([
+      {
+        afterPeriod: 3,
+        label: "Break",
+        durationLabel: "20 min",
+        startTime: "11:30",
+        endTime: "11:50",
+      },
+    ]);
+    expect(gen.periods[3]).toEqual({
+      periodNumber: 4,
+      startTime: "11:50",
+      endTime: "12:40",
+    });
+    expect(gen.periods[6]).toEqual({
+      periodNumber: 7,
+      startTime: "14:20",
+      endTime: "15:15",
+    });
+  });
+
+  it("flags exact invalid period number and overlap errors", () => {
+    const issue = validateTimetableTimings(
+      [
+        { periodNumber: 1, startTime: "09:00", endTime: "09:50" },
+        { periodNumber: 2, startTime: "09:50", endTime: "10:40" },
+        { periodNumber: 3, startTime: "10:40", endTime: "11:30" },
+        { periodNumber: 4, startTime: "12:40", endTime: "11:50" },
+      ],
+      [],
+    );
+    expect(issue?.message).toBe("Period 4: start must be before end");
+    expect(issue?.invalidPeriods.has(4)).toBe(true);
   });
 });

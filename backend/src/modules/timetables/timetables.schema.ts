@@ -8,7 +8,15 @@ export const periodSchema = z
     startTime: z.string().regex(hhmmRegex, 'startTime must be HH:mm'),
     endTime: z.string().regex(hhmmRegex, 'endTime must be HH:mm'),
   })
-  .refine((p) => p.startTime < p.endTime, { message: 'startTime must precede endTime' });
+  .superRefine((p, ctx) => {
+    if (p.startTime >= p.endTime) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endTime'],
+        message: `Period ${p.periodNumber}: start must be before end`,
+      });
+    }
+  });
 
 export const breakSchema = z
   .object({
@@ -18,7 +26,16 @@ export const breakSchema = z
     startTime: z.string().regex(hhmmRegex, 'startTime must be HH:mm'),
     endTime: z.string().regex(hhmmRegex, 'endTime must be HH:mm'),
   })
-  .refine((b) => b.startTime < b.endTime, { message: 'break startTime must precede endTime' });
+  .superRefine((b, ctx) => {
+    if (b.startTime >= b.endTime) {
+      const label = b.label.trim() || `Break after P${b.afterPeriod}`;
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endTime'],
+        message: `${label} (after Period ${b.afterPeriod}): start must be before end`,
+      });
+    }
+  });
 
 export const upsertTimetableConfigSchema = z
   .object({
@@ -43,6 +60,18 @@ export const upsertTimetableConfigSchema = z
         message: 'periodNumber values must be unique',
       });
     }
+    const ordered = [...val.periods].sort((a, b) => a.periodNumber - b.periodNumber);
+    for (let i = 1; i < ordered.length; i += 1) {
+      const prev = ordered[i - 1]!;
+      const cur = ordered[i]!;
+      if (cur.startTime < prev.endTime && prev.startTime < cur.endTime) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['periods', i, 'startTime'],
+          message: `Period ${cur.periodNumber}: overlaps Period ${prev.periodNumber}`,
+        });
+      }
+    }
   });
 
 export const slotInputSchema = z.object({
@@ -50,7 +79,8 @@ export const slotInputSchema = z.object({
   periodNumber: z.number().int().min(1).max(12),
   periodSpan: z.number().int().min(1).max(6).default(1),
   slotType: z.enum(['THEORY', 'PRACTICAL', 'PROJECT', 'LIBRARY', 'FREE']).default('THEORY'),
-  courseCode: z.string().trim().min(1).max(32),
+  // Course Code removed from timetable UI; kept optional & ignored for backward-compatible clients.
+  courseCode: z.string().trim().max(32).optional(),
   courseTitle: z.string().trim().min(1).max(160),
   room: z.string().trim().min(1).max(64),
   batchOrSection: z.string().trim().max(32).nullable().optional(),
