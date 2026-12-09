@@ -30,7 +30,6 @@
     },
     "android": {
       "package": "com.hellocampus.mobile",
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#B8F500",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -39,12 +38,14 @@
       },
       "predictiveBackGestureEnabled": false
     },
-    "notification": {
-      "icon": "./assets/notification-icon.png",
-      "color": "#B8F500"
-    },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "028c8c19-a7ce-402b-a485-2c343794750d"
+      }
+    },
+    "owner": "chandru2301"
   }
 }
