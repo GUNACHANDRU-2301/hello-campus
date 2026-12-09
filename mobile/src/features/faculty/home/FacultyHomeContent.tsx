@@ -20,7 +20,7 @@ import {
 import { CAMPUS_RULES, getDayOrderLabels } from '../../../config/campusRules';
 import type { TimetableSlotItem } from '../../../repositories/types';
 import { useTheme } from '../../../theme';
-import { formatShortMonthDay } from '../../shared/dateFormat';
+import { formatShortMonthDay, formatTimeRange12h } from '../../shared/dateFormat';
 import type { FacultyHomePayload } from './devFixtures';
 
 export interface FacultyHomeContentProps {
@@ -94,7 +94,9 @@ export function FacultyHomeContent({
             </HStack>
 
             <Text variant="display" color={colors.brand.lime}>
-              {activeClass ? `${activeClass.startTime}–${activeClass.endTime}` : 'Roll Call'}
+              {activeClass
+                ? formatTimeRange12h(activeClass.startTime, activeClass.endTime, '–')
+                : 'Roll Call'}
             </Text>
 
             <VStack gap={4}>

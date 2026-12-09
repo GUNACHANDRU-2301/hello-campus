@@ -3,6 +3,7 @@ import React from 'react';
 import { Card, DayOrderPill, HStack, Tag, Text, VStack } from '../../components';
 import { getDayOrderLabels } from '../../config/campusRules';
 import type { TimetableConfig, TimetableSlotItem } from '../../repositories/types';
+import { formatTimeRange12h } from '../shared/dateFormat';
 import {
   formatPeriodRangeLabel,
   getClampedSlotSpan,
@@ -90,7 +91,7 @@ export function TimetableWeekView({
                           {summaryTitle}
                         </Text>
                         <Text variant="caption" tone={isCurrent ? 'accent' : 'secondary'}>
-                          {isCurrent ? 'Live' : `${startTime}–${endTime}`}
+                          {isCurrent ? 'Live' : formatTimeRange12h(startTime, endTime, '–')}
                         </Text>
                       </HStack>
                     );

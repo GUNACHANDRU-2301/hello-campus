@@ -5,6 +5,7 @@ import { EmptyState, HStack, Icon, Tag, Text, TimetableSlot, VStack } from '../.
 import type { TimetableBreakRule } from '../../config/campusRules';
 import type { TimetableConfig, TimetableSlotItem } from '../../repositories/types';
 import { useTheme } from '../../theme';
+import { computeBreakDurationLabel, formatTimeRange12h } from '../shared/dateFormat';
 import {
   findBreakAfterSlot,
   getClampedSlotSpan,
@@ -27,11 +28,14 @@ export interface TimetableDayViewProps {
 function BreakDividerCard({ rule }: { readonly rule: TimetableBreakRule }) {
   const { theme } = useTheme();
   const { colors, radii, spacing } = theme;
+  const durationText =
+    computeBreakDurationLabel(rule.startTime, rule.endTime) || rule.durationLabel;
+  const windowText = formatTimeRange12h(rule.startTime, rule.endTime, '–');
 
   return (
     <View
       testID={`timetable-break-after-${rule.afterPeriod}`}
-      accessibilityLabel={`${rule.label}, ${rule.durationLabel}`}
+      accessibilityLabel={`${rule.label}, ${durationText}`}
       style={[
         styles.breakCard,
         {
@@ -49,11 +53,7 @@ function BreakDividerCard({ rule }: { readonly rule: TimetableBreakRule }) {
           {rule.label}
         </Text>
       </HStack>
-      <Tag
-        label={`${rule.durationLabel} · ${rule.startTime}–${rule.endTime}`}
-        tone="neutral"
-        size="sm"
-      />
+      <Tag label={`${durationText} · ${windowText}`} tone="neutral" size="sm" />
     </View>
   );
 }

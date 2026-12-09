@@ -1,3 +1,4 @@
+import { formatDateTime12h } from "../api/timeFormat";
 import type { TimetableAuditDto } from "../api/types";
 import { StatusPill } from "./Feedback";
 
@@ -30,7 +31,7 @@ export function TimetableAuditPanel({
               {audits.map((a) => (
                 <tr key={a.id}>
                   <td style={{ whiteSpace: "nowrap", fontSize: 12 }}>
-                    {new Date(a.createdAt).toLocaleString()}
+                    {formatDateTime12h(a.createdAt)}
                   </td>
                   <td>
                     <StatusPill label={a.action} tone="info" />

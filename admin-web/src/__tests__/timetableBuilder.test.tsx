@@ -6,6 +6,7 @@ import {
   COLLEGE_ADMIN_USER,
   HOD_USER,
   renderPortal,
+  urlFromInput,
 } from "../test/portalFixtures";
 import { createTimetableMockFetch } from "../test/timetableMockFetch";
 
@@ -175,6 +176,60 @@ describe("Admin Web W2 Timetable Builder", () => {
       expect(screen.getByTestId("timetable-audit-panel")).toHaveTextContent(
         "Dr. CS HOD",
       ),
+    );
+    expect(screen.getByTestId("timetable-grid")).toHaveTextContent(
+      "9:00 AM–9:50 AM",
+    );
+    expect(screen.getByTestId("timetable-audit-panel")).toHaveTextContent(
+      /\d{1,2}:\d{2}\s+(AM|PM)/,
+    );
+  }, 15_000);
+
+  it("edits 12h TimePicker controls, syncs computed break duration & header window, and saves 24h HH:mm", async () => {
+    const fetchMock = createTimetableMockFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPortal(HOD_USER);
+
+    await user.click(screen.getByTestId("nav-timetables"));
+    await waitFor(() =>
+      expect(screen.getByTestId("toggle-config-btn")).toBeInTheDocument(),
+    );
+    await user.click(screen.getByTestId("toggle-config-btn"));
+
+    // Custom 12h picker displays break duration derived from start/end and rejects end <= start
+    expect(screen.getByTestId("break-0-duration")).toHaveValue("40 min");
+    await user.selectOptions(screen.getByTestId("break-0-end-hour"), "11");
+    await user.selectOptions(screen.getByTestId("break-0-end-minute"), "20");
+    await user.selectOptions(screen.getByTestId("break-0-end-period"), "AM");
+    expect(screen.getByTestId("break-0-duration")).toHaveValue("Invalid");
+    await user.click(screen.getByTestId("save-config-btn"));
+    expect(screen.getByTestId("config-validation-error")).toHaveTextContent(
+      "end time must be after start time",
+    );
+
+    // Fix break to 11:30 AM – 11:50 AM and confirm duration = 20 min, saved as 24h HH:mm
+    await user.selectOptions(screen.getByTestId("break-0-end-minute"), "50");
+    expect(screen.getByTestId("break-0-duration")).toHaveValue("20 min");
+    await user.click(screen.getByTestId("save-config-btn"));
+    await waitFor(() =>
+      expect(screen.getByTestId("timetable-grid")).toHaveTextContent(
+        "After P3: Lunch (11:30 AM–11:50 AM)",
+      ),
+    );
+    const putCall = fetchMock.mock.calls.find(
+      (c) =>
+        urlFromInput(c[0]).endsWith(
+          "/api/v1/timetables/classes/cls-csa/config",
+        ) && c[1]?.method === "PUT",
+    );
+    expect(
+      typeof putCall?.[1]?.body === "string" ? putCall[1].body : "",
+    ).toContain('"endTime":"11:50"');
+
+    await user.click(screen.getByTestId("add-slot-d1-p1"));
+    expect(screen.getByTestId("timetable-slot-modal")).toHaveTextContent(
+      "9:00 AM–9:50 AM",
     );
   }, 15_000);
 });

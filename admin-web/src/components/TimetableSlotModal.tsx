@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { formatTimeRange12h } from "../api/timeFormat";
 import type {
   ProvisionedUserDto,
   SlotTypeValue,
@@ -68,6 +69,15 @@ export function TimetableSlotModal({
     1,
     Math.min(maxSpan, Number.isFinite(parsedSpan) ? parsedSpan : 1),
   );
+  const endPeriodNumber = periodNumber + effectiveSpan - 1;
+  const startRule = config.periods.find((p) => p.periodNumber === periodNumber);
+  const endRule = config.periods.find(
+    (p) => p.periodNumber === endPeriodNumber,
+  );
+  const windowLabel =
+    startRule && endRule
+      ? formatTimeRange12h(startRule.startTime, endRule.endTime)
+      : "";
 
   function handleSlotTypeChange(next: SlotTypeValue) {
     setSlotType(next);
@@ -143,7 +153,7 @@ export function TimetableSlotModal({
   return (
     <Modal
       title={`${editingSlot ? "Edit Slot" : "Add Slot"} — Day ${dayOrder}, P${periodNumber}`}
-      subtitle={`Covering P${periodNumber}${effectiveSpan > 1 ? `-P${periodNumber + effectiveSpan - 1}` : ""} (max span ${maxSpan})`}
+      subtitle={`Covering P${periodNumber}${effectiveSpan > 1 ? `-P${endPeriodNumber}` : ""}${windowLabel ? ` · ${windowLabel}` : ""} (max span ${maxSpan})`}
       testId="timetable-slot-modal"
       onClose={onClose}
     >

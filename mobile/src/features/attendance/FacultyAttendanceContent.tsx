@@ -39,7 +39,7 @@ function formatEditDeadline(iso: string): string {
   if (Number.isNaN(date.getTime())) {
     return `${CAMPUS_RULES.attendanceEditWindowHours}h post-session window`;
   }
-  return `Editable until ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  return `Editable until ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`;
 }
 
 /** Faculty roll-call roster with session picker, bulk All Present, and submit feedback. */

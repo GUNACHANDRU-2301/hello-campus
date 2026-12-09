@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { TimetableSlotType } from '../../repositories/types';
+import { formatTimeRange12h } from '../../features/shared/dateFormat';
 import { useTheme } from '../../theme';
 import { Icon } from '../primitives/Icon';
 import { Tag, type TagTone } from '../primitives/Tag';
@@ -57,6 +58,7 @@ export function TimetableSlot({
   const facultyDisplay =
     facultyInitials && facultyInitials.length > 0 ? facultyInitials.join(' · ') : instructorOrBatch;
   const typeMeta = slotType ? SLOT_TYPE_META[slotType] : null;
+  const displayRange = formatTimeRange12h(startTime, endTime);
 
   return (
     <Card
@@ -64,7 +66,7 @@ export function TimetableSlot({
       variant={isFree ? 'muted' : isCurrent ? 'elevated' : 'outlined'}
       padding={16}
       onPress={onPress}
-      accessibilityLabel={`${periodLabel}, ${courseTitle}, ${startTime} to ${endTime}, ${room}`}
+      accessibilityLabel={`${periodLabel}, ${courseTitle}, ${displayRange}, ${room}`}
       style={{
         borderColor: isCurrent ? colors.accentText : colors.border,
         borderWidth: isCurrent ? 1.5 : 1,
@@ -90,7 +92,7 @@ export function TimetableSlot({
             <View style={[styles.metaLeft, { gap: spacing[8] }]}>
               <Tag label={periodLabel} tone={isCurrent ? 'lime' : 'neutral'} size="sm" />
               <Text variant="caption" tone="secondary">
-                {startTime} – {endTime}
+                {displayRange}
               </Text>
             </View>
             <View style={[styles.metaLeft, { gap: spacing[4] }]}>

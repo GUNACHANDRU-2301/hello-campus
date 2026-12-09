@@ -91,7 +91,7 @@ describe('Timetable spans, free slots, backend TimetableConfig, and empty-safe b
     expect(tree.getByText('Free Slot')).toBeTruthy();
     expect(tree.getByText('Free')).toBeTruthy();
     expect(tree.getByText('P4–P6')).toBeTruthy();
-    expect(tree.getByText('11:50 – 14:20')).toBeTruthy();
+    expect(tree.getByText('11:50 AM – 2:20 PM')).toBeTruthy();
     expect(tree.getByText('Subject D')).toBeTruthy();
     expect(tree.getByText('Project')).toBeTruthy();
     expect(tree.getByText('F1 · F2')).toBeTruthy();
@@ -166,12 +166,13 @@ describe('Timetable spans, free slots, backend TimetableConfig, and empty-safe b
 
     expect(tree.getByText('5-DAY CYCLE · 4 PERIODS')).toBeTruthy();
     expect(tree.queryByTestId('timetable-day-pill-6')).toBeNull();
-    expect(tree.getByText('08:30 – 10:00')).toBeTruthy();
-    expect(tree.getByText('10:15 – 11:00')).toBeTruthy();
+    expect(tree.getByText('8:30 AM – 10:00 AM')).toBeTruthy();
+    expect(tree.getByText('10:15 AM – 11:00 AM')).toBeTruthy();
     expect(tree.getByText('Short Break')).toBeTruthy();
+    expect(tree.getByText('15 min · 10:00 AM–10:15 AM')).toBeTruthy();
 
     await fireEvent.press(tree.getByLabelText('Week'));
-    expect(tree.getByText('08:30–10:00')).toBeTruthy();
+    expect(tree.getByText('8:30 AM–10:00 AM')).toBeTruthy();
 
     const emptyBreakTree = await render(
       <SafeAreaProvider initialMetrics={SAFE_METRICS}>
@@ -198,7 +199,7 @@ describe('Timetable spans, free slots, backend TimetableConfig, and empty-safe b
         </ThemeProvider>
       </SafeAreaProvider>
     );
-    expect(emptyBreakTree.getByText('09:15 – 10:00')).toBeTruthy();
+    expect(emptyBreakTree.getByText('9:15 AM – 10:00 AM')).toBeTruthy();
     expect(emptyBreakTree.queryByTestId('timetable-break-after-2')).toBeNull();
   });
 });

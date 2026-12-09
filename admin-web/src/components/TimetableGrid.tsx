@@ -1,5 +1,6 @@
 import type React from "react";
 
+import { formatTimeRange12h } from "../api/timeFormat";
 import type {
   SlotTypeValue,
   TimetableConfigDto,
@@ -71,7 +72,7 @@ export function TimetableGrid({
                         color: "var(--hc-text-secondary)",
                       }}
                     >
-                      {p.startTime}-{p.endTime}
+                      {formatTimeRange12h(p.startTime, p.endTime)}
                     </div>
                     {breaksAfter.map((b, idx) => (
                       <div
@@ -83,8 +84,8 @@ export function TimetableGrid({
                           fontWeight: 700,
                         }}
                       >
-                        After P{p.periodNumber}: {b.label} ({b.startTime}-
-                        {b.endTime})
+                        After P{p.periodNumber}: {b.label} (
+                        {formatTimeRange12h(b.startTime, b.endTime)})
                       </div>
                     ))}
                   </th>

@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 
+import {
+  computeDurationLabel,
+  validateTimetableTimings,
+} from "../api/timeFormat";
 import type {
   TimetableBreakDto,
   TimetableConfigDto,
   TimetablePeriodDto,
 } from "../api/types";
+import { Banner } from "./Feedback";
 import { TimetableBreaksEditor } from "./TimetableBreaksEditor";
+import { TimetablePeriodsGrid } from "./TimetablePeriodsGrid";
 
 function addMinutes(hhmm: string, mins: number): string {
   const [hStr, mStr] = hhmm.split(":");
@@ -14,6 +20,18 @@ function addMinutes(hhmm: string, mins: number): string {
   const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
   const mm = String(clamped % 60).padStart(2, "0");
   return `${hh}:${mm}`;
+}
+
+function normalizeBreaks(
+  list: readonly TimetableBreakDto[],
+): TimetableBreakDto[] {
+  return list.map((b) => ({
+    ...b,
+    durationLabel:
+      computeDurationLabel(b.startTime, b.endTime) ||
+      b.durationLabel ||
+      "Break",
+  }));
 }
 
 export function TimetableConfigEditor({
@@ -39,15 +57,17 @@ export function TimetableConfigEditor({
   const [periodsText, setPeriodsText] = useState(
     String(initialConfig.periods.length),
   );
-  const [breaks, setBreaks] = useState<TimetableBreakDto[]>([
-    ...initialConfig.breaks,
-  ]);
+  const [breaks, setBreaks] = useState<TimetableBreakDto[]>(() =>
+    normalizeBreaks(initialConfig.breaks),
+  );
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     setCycleText(String(initialConfig.dayOrderCycleLength));
     setPeriods([...initialConfig.periods]);
     setPeriodsText(String(initialConfig.periods.length));
-    setBreaks([...initialConfig.breaks]);
+    setBreaks(normalizeBreaks(initialConfig.breaks));
+    setValidationError(null);
   }, [initialConfig]);
 
   function handlePeriodCountChange(raw: string) {
@@ -77,15 +97,25 @@ export function TimetableConfigEditor({
       data-testid="timetable-config-form"
       onSubmit={(e) => {
         e.preventDefault();
+        const orderedPeriods = periods.map((p, idx) => ({
+          ...p,
+          periodNumber: idx + 1,
+        }));
+        const timingErr = validateTimetableTimings(orderedPeriods, breaks);
+        if (timingErr) {
+          setValidationError(timingErr);
+          return;
+        }
+        setValidationError(null);
         const parsedCycle = Number.parseInt(cycleText, 10);
         const dayOrderCycleLength = Number.isFinite(parsedCycle)
           ? Math.max(1, Math.min(10, parsedCycle))
           : 6;
         onSave({
           dayOrderCycleLength,
-          periodsPerDay: periods.length,
-          periods: periods.map((p, idx) => ({ ...p, periodNumber: idx + 1 })),
-          breaks,
+          periodsPerDay: orderedPeriods.length,
+          periods: orderedPeriods,
+          breaks: normalizeBreaks(breaks),
         });
       }}
       style={{ display: "flex", flexDirection: "column", gap: 16 }}
@@ -117,6 +147,15 @@ export function TimetableConfigEditor({
           {saving ? "Saving..." : "Save Configuration"}
         </button>
       </div>
+
+      {validationError ? (
+        <Banner
+          tone="danger"
+          title="Invalid Timings"
+          message={validationError}
+          testId="config-validation-error"
+        />
+      ) : null}
 
       <div className="hc-grid-2">
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -152,77 +191,23 @@ export function TimetableConfigEditor({
         </label>
       </div>
 
-      <div>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-          Period Timings (24h HH:mm)
-        </div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-            gap: 10,
-          }}
-        >
-          {periods.map((p, idx) => (
-            <div
-              key={p.periodNumber}
-              style={{
-                padding: 10,
-                borderRadius: 10,
-                border: "1px solid var(--hc-border)",
-                background: "var(--hc-surface-muted)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 700 }}>
-                Period {p.periodNumber}
-              </div>
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <input
-                  type="time"
-                  className="hc-input"
-                  aria-label={`Period ${p.periodNumber} start time`}
-                  data-testid={`period-${p.periodNumber}-start`}
-                  value={p.startTime}
-                  onChange={(e) =>
-                    setPeriods((prev) =>
-                      prev.map((item, i) =>
-                        i === idx
-                          ? { ...item, startTime: e.target.value }
-                          : item,
-                      ),
-                    )
-                  }
-                  required
-                />
-                <span>-</span>
-                <input
-                  type="time"
-                  className="hc-input"
-                  aria-label={`Period ${p.periodNumber} end time`}
-                  data-testid={`period-${p.periodNumber}-end`}
-                  value={p.endTime}
-                  onChange={(e) =>
-                    setPeriods((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, endTime: e.target.value } : item,
-                      ),
-                    )
-                  }
-                  required
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <TimetablePeriodsGrid
+        periods={periods}
+        onChangePeriod={(idx, patch) => {
+          setValidationError(null);
+          setPeriods((prev) =>
+            prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+          );
+        }}
+      />
 
       <TimetableBreaksEditor
         periods={periods}
         breaks={breaks}
-        onChange={setBreaks}
+        onChange={(nextBreaks) => {
+          setValidationError(null);
+          setBreaks(nextBreaks);
+        }}
       />
     </form>
   );

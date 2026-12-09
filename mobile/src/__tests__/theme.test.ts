@@ -1,4 +1,9 @@
 import { CAMPUS_RULES, getDayOrderLabels } from '../config/campusRules';
+import {
+  computeBreakDurationLabel,
+  formatTime12h,
+  formatTimeRange12h,
+} from '../features/shared/dateFormat';
 import { auditThemeContrast, BRAND_COLORS, LIME_SCALE, radii, spacing, typography } from '../theme';
 
 describe('Hello Campus Theme Tokens & WCAG Contrast', () => {
@@ -88,5 +93,15 @@ describe('Hello Campus Theme Tokens & WCAG Contrast', () => {
     ]);
     expect(CAMPUS_RULES.attendanceEditWindowHours).toBeGreaterThan(0);
     expect(CAMPUS_RULES.adminMobilePolicy).toBe('web_portal_only');
+  });
+
+  it('formats 24-hour times and break durations cleanly in 12-hour AM/PM for display', () => {
+    expect(formatTime12h('00:00')).toBe('12:00 AM');
+    expect(formatTime12h('12:00')).toBe('12:00 PM');
+    expect(formatTime12h('12:30')).toBe('12:30 PM');
+    expect(formatTime12h('13:05')).toBe('1:05 PM');
+    expect(formatTime12h('23:59')).toBe('11:59 PM');
+    expect(formatTimeRange12h('11:30', '12:10', '–')).toBe('11:30 AM–12:10 PM');
+    expect(computeBreakDurationLabel('11:30', '12:10')).toBe('40 min');
   });
 });

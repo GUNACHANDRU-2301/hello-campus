@@ -14,6 +14,7 @@ import {
 import { CAMPUS_RULES, getDayOrderLabels } from '../../../config/campusRules';
 import type { DayOrderIndex, TimetableSlotItem } from '../../../repositories/types';
 import { useTheme } from '../../../theme';
+import { formatTime12h, formatTimeRange12h } from '../../shared/dateFormat';
 
 export interface StudentHomeScheduleSectionProps {
   readonly dayOrder: DayOrderIndex;
@@ -79,7 +80,7 @@ export function StudentHomeScheduleSection({
               variant="darkAccent"
               padding={20}
               onPress={onOpenTimetable}
-              accessibilityLabel={`Next class Period ${nextClass.periodNumber}, ${nextClass.subject ?? nextClass.courseTitle}, ${nextClass.startTime} to ${nextClass.endTime}, ${nextClass.room}`}
+              accessibilityLabel={`Next class Period ${nextClass.periodNumber}, ${nextClass.subject ?? nextClass.courseTitle}, ${formatTimeRange12h(nextClass.startTime, nextClass.endTime)}, ${nextClass.room}`}
             >
               <VStack gap={12}>
                 <HStack justify="space-between" wrap="wrap" gap={8}>
@@ -95,7 +96,7 @@ export function StudentHomeScheduleSection({
                 </HStack>
 
                 <Text variant="display" color={colors.brand.lime}>
-                  {nextClass.startTime}–{nextClass.endTime}
+                  {formatTimeRange12h(nextClass.startTime, nextClass.endTime, '–')}
                 </Text>
 
                 <VStack gap={4}>
@@ -137,12 +138,12 @@ export function StudentHomeScheduleSection({
                     variant={isNext ? 'elevated' : 'outlined'}
                     padding={12}
                     onPress={onOpenTimetable}
-                    accessibilityLabel={`Period ${slot.periodNumber}: ${slot.courseCode} at ${slot.startTime}`}
+                    accessibilityLabel={`Period ${slot.periodNumber}: ${slot.courseCode} at ${formatTime12h(slot.startTime)}`}
                     style={styles.stripCard}
                   >
                     <VStack gap={4}>
                       <Tag
-                        label={`P${slot.periodNumber} · ${slot.startTime}`}
+                        label={`P${slot.periodNumber} · ${formatTime12h(slot.startTime)}`}
                         tone={isNext ? 'lime' : 'neutral'}
                         size="sm"
                       />
