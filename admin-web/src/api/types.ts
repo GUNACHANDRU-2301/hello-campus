@@ -218,6 +218,10 @@ export interface CalendarDayDto {
   readonly holidayReason: string | null;
 }
 
+export interface UpsertCalendarDayResponseDto {
+  readonly calendarDay: CalendarDayDto;
+}
+
 export type {
   BulkAccountType,
   BulkImportCommitDto,

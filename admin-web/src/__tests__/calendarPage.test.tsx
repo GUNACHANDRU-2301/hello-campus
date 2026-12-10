@@ -30,7 +30,7 @@ describe("Admin Web W2 Academic Day-Order Calendar", () => {
         holidayReason: null,
       },
     ];
-    let rejectNext = false;
+    let errorMode: "none" | "403" | "400" = "none";
 
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = urlFromInput(input);
@@ -57,14 +57,24 @@ describe("Admin Web W2 Academic Day-Order Calendar", () => {
         );
       }
       if (url.startsWith("/api/v1/calendar") && method === "GET")
-        return Promise.resolve(jsonRes(200, { days: storedDays }));
+        return Promise.resolve(jsonRes(200, { days: [...storedDays] }));
       if (url.endsWith("/api/v1/calendar") && method === "PUT") {
-        if (rejectNext) {
+        if (errorMode === "403") {
           return Promise.resolve(
             jsonRes(403, {
               error: {
                 code: "FORBIDDEN",
                 message: "Access is restricted to your own department",
+              },
+            }),
+          );
+        }
+        if (errorMode === "400") {
+          return Promise.resolve(
+            jsonRes(400, {
+              error: {
+                code: "VALIDATION_ERROR",
+                message: "dayOrder is required when isHoliday is false",
               },
             }),
           );
@@ -85,8 +95,15 @@ describe("Admin Web W2 Academic Day-Order Calendar", () => {
           isHoliday: body.isHoliday,
           holidayReason: body.holidayReason,
         };
-        storedDays.push(created);
-        return Promise.resolve(jsonRes(200, { day: created }));
+        const existingIdx = storedDays.findIndex(
+          (d) => d.date === created.date && d.scopeKey === created.scopeKey,
+        );
+        if (existingIdx >= 0) {
+          storedDays[existingIdx] = created;
+        } else {
+          storedDays.push(created);
+        }
+        return Promise.resolve(jsonRes(200, { calendarDay: created }));
       }
       return Promise.resolve(
         jsonRes(200, { classes: [], users: [], roles: [] }),
@@ -107,7 +124,28 @@ describe("Admin Web W2 Academic Day-Order Calendar", () => {
     ).map((o) => o.text);
     expect(scopeOptions).toEqual(["CS — Computer Science"]);
 
+    // 1. Save a Day Order using the real { calendarDay } backend response
     await user.click(screen.getByTestId(`cal-cell-${sampleDate}`));
+    await user.clear(screen.getByTestId("cal-day-order-input"));
+    await user.type(screen.getByTestId("cal-day-order-input"), "3");
+    await user.click(screen.getByTestId("cal-save-btn"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("cal-success-banner")).toHaveTextContent(
+        "Saved Day Order 3",
+      ),
+    );
+    expect(screen.getByTestId("toast-success")).toHaveTextContent(
+      "Saved Day Order 3",
+    );
+    expect(screen.queryByTestId("cal-error-banner")).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId(`cal-cell-${sampleDate}`)).toHaveTextContent(
+        "Day 3",
+      ),
+    );
+
+    // 2. Save a Holiday on the same date and verify grid updates immediately
     await user.click(screen.getByTestId("cal-holiday-checkbox"));
     await user.type(screen.getByTestId("cal-holiday-reason"), "Annual Day");
     await user.click(screen.getByTestId("cal-save-btn"));
@@ -123,7 +161,10 @@ describe("Admin Web W2 Academic Day-Order Calendar", () => {
       ),
     );
 
-    rejectNext = true;
+    // 3. Real 403 and 400 errors display server messages without fake success
+    const toastCountBeforeError =
+      screen.queryAllByTestId("toast-success").length;
+    errorMode = "403";
     await user.click(screen.getByTestId("cal-save-btn"));
     await waitFor(() =>
       expect(screen.getByTestId("cal-error-banner")).toHaveTextContent(
@@ -131,5 +172,20 @@ describe("Admin Web W2 Academic Day-Order Calendar", () => {
       ),
     );
     expect(screen.queryByTestId("cal-success-banner")).toBeNull();
+    expect(screen.queryAllByTestId("toast-success")).toHaveLength(
+      toastCountBeforeError,
+    );
+
+    errorMode = "400";
+    await user.click(screen.getByTestId("cal-save-btn"));
+    await waitFor(() =>
+      expect(screen.getByTestId("cal-error-banner")).toHaveTextContent(
+        "dayOrder is required when isHoliday is false",
+      ),
+    );
+    expect(screen.queryByTestId("cal-success-banner")).toBeNull();
+    expect(screen.queryAllByTestId("toast-success")).toHaveLength(
+      toastCountBeforeError,
+    );
   });
 });

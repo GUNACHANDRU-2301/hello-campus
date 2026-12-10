@@ -110,7 +110,23 @@ export function CalendarPage() {
         : `Saved Day Order ${saved.dayOrder ?? "-"} for ${saved.date}.`;
       setSuccessMsg(msg);
       showToast({ tone: "success", title: "Calendar Updated", message: msg });
-      void queryClient.invalidateQueries({ queryKey: ["calendar", from, to] });
+      if (saved.date >= from && saved.date <= to) {
+        queryClient.setQueryData<readonly CalendarDayDto[]>(
+          ["calendar", from, to, scopeDeptId],
+          (prev) => {
+            const list = prev ?? [];
+            const idx = list.findIndex(
+              (item) =>
+                item.date === saved.date && item.scopeKey === saved.scopeKey,
+            );
+            if (idx >= 0) {
+              return list.map((item, i) => (i === idx ? saved : item));
+            }
+            return [...list, saved];
+          },
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: ["calendar"] });
     },
     onError: (err) => {
       setErrorMsg(

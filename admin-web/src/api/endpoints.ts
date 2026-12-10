@@ -16,6 +16,7 @@ import type {
   TimetableRecordDto,
   TimetableSlotInputPayload,
   TimetableVersionSummaryDto,
+  UpsertCalendarDayResponseDto,
 } from "./types";
 import { usersLifecycleApi } from "./usersEndpoints";
 
@@ -235,8 +236,17 @@ export const adminApi = {
     readonly isHoliday: boolean;
     readonly holidayReason?: string | null;
   }): Promise<CalendarDayDto> =>
-    webApiRequest<{ day: CalendarDayDto }>("/api/v1/calendar", {
+    webApiRequest<UpsertCalendarDayResponseDto>("/api/v1/calendar", {
       method: "PUT",
       body: input,
-    }).then((r) => r.day),
+    }).then((r) => {
+      if (
+        !r ||
+        !r.calendarDay ||
+        typeof r.calendarDay.isHoliday !== "boolean"
+      ) {
+        throw new Error("Unexpected calendar update response from server.");
+      }
+      return r.calendarDay;
+    }),
 };
