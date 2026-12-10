@@ -61,7 +61,6 @@
 
 ## 4. `[CONFIRM: ...]` Decisions Before Submitting Play Store Form
 
-- `[CONFIRM: Legal Operator Entity Name]` *(Institution confirmed: RVS College of Arts and Science)*
 - `[CONFIRM: Confirm Neon PostgreSQL Singapore region and Render backend hosting region]`
 - `[CONFIRM: Retention duration for academic records (attendance, graded submissions, audit logs) after graduation or account deletion]`
 - `[CONFIRM: Deletion request completion SLA / expected timeline (e.g., 15–30 days)]`
