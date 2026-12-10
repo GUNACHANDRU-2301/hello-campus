@@ -3,6 +3,7 @@
 > Reference draft grounded strictly in inspected source code (`backend/prisma/schema.prisma`, `backend/src/modules/*`, `mobile/package.json`, `mobile/src/*`, `docs/SECURITY_REVIEW.md`). Not legal advice.
 
 ## Required Play Console URLs
+- **Institution:** RVS College of Arts and Science
 - **Privacy Policy URL:** `https://hello-campus-admin-web.vercel.app/privacy.html`
 - **Account / Data Deletion Request URL:** `https://hello-campus-admin-web.vercel.app/delete-account.html`
 - **Contact Email:** `info@rvsgroup.com`
@@ -60,7 +61,7 @@
 
 ## 4. `[CONFIRM: ...]` Decisions Before Submitting Play Store Form
 
-- `[CONFIRM: Official College / Institution Name]` & `[CONFIRM: Legal Operator Entity Name]`
+- `[CONFIRM: Legal Operator Entity Name]` *(Institution confirmed: RVS College of Arts and Science)*
 - `[CONFIRM: Confirm Neon PostgreSQL Singapore region and Render backend hosting region]`
 - `[CONFIRM: Retention duration for academic records (attendance, graded submissions, audit logs) after graduation or account deletion]`
 - `[CONFIRM: Deletion request completion SLA / expected timeline (e.g., 15–30 days)]`
