@@ -3,6 +3,7 @@ import React, { useState } from "react";
 
 import { useAuth } from "../auth/AuthContext";
 import { Banner } from "../components/Feedback";
+import { ADMIN_LEGAL_URLS } from "../config/legalUrls";
 import { BrandLogo } from "../components/Logo";
 import { useTheme } from "../theme/ThemeProvider";
 
@@ -149,6 +150,41 @@ export function LoginPage() {
             {loading ? "Signing In..." : "Sign In"}
           </button>
         </form>
+
+        <div
+          style={{
+            marginTop: 18,
+            paddingTop: 14,
+            borderTop: "1px solid var(--hc-border)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            fontSize: 12,
+            color: "var(--hc-text-secondary)",
+          }}
+        >
+          <span>Hello Campus</span>
+          <span style={{ display: "flex", gap: 12 }}>
+            <a
+              href={ADMIN_LEGAL_URLS.privacyPolicy}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="login-privacy-link"
+              style={{ color: "var(--hc-accent-text)", fontWeight: 600 }}
+            >
+              Privacy Policy
+            </a>
+            <a
+              href={ADMIN_LEGAL_URLS.deleteAccount}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="login-delete-account-link"
+              style={{ color: "var(--hc-text-secondary)" }}
+            >
+              Delete Account
+            </a>
+          </span>
+        </div>
       </div>
     </div>
   );

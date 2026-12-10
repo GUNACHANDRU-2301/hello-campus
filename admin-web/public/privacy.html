@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — HELLO CAMPUS</title>
+    <meta
+      name="description"
+      content="Privacy Policy for HELLO CAMPUS (com.hellocampus.mobile), a single-college campus management application."
+    />
+    <style>
+      :root {
+        --bg: #f8f8f5;
+        --surface: #ffffff;
+        --surface-muted: #efefe9;
+        --border: #dddcd4;
+        --text: #171717;
+        --muted: #5e5e5a;
+        --accent: #b8f500;
+        --accent-bg: #e7f9b8;
+        --accent-ink: #223100;
+        --warn-bg: #fef3d6;
+        --warn-ink: #7a4900;
+        --warn-border: #f3d283;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171717;
+          --surface: #1f1f1c;
+          --surface-muted: #262622;
+          --border: #34342e;
+          --text: #f8f8f5;
+          --muted: #b0b0a8;
+          --accent: #b8f500;
+          --accent-bg: #223100;
+          --accent-ink: #b8f500;
+          --warn-bg: #32240b;
+          --warn-ink: #fcd34d;
+          --warn-border: #5e4313;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: var(--accent-ink);
+        text-underline-offset: 3px;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+        background: var(--surface-muted);
+        padding: 2px 5px;
+        border-radius: 5px;
+      }
+
+      .topbar {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 14px 20px;
+      }
+
+      .topbar-inner,
+      .container,
+      .footer-inner {
+        max-width: 920px;
+        margin: 0 auto;
+      }
+
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .mark {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: #171717;
+        border: 1px solid rgba(184, 245, 0, 0.45);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: var(--accent-bg);
+        color: var(--accent-ink);
+        border: 1px solid var(--accent);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .container {
+        padding: 24px 20px 56px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .hero,
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px;
+      }
+
+      .hero {
+        border-left: 5px solid var(--accent);
+      }
+
+      h1 {
+        margin: 8px 0;
+        font-size: clamp(24px, 3vw, 30px);
+        line-height: 1.25;
+      }
+
+      h2 {
+        margin: 0 0 10px;
+        font-size: 18px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background: #171717;
+        color: #b8f500;
+        font-size: 12px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      p {
+        margin: 0 0 10px;
+        font-size: 14px;
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 14px;
+      }
+
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .confirm {
+        background: var(--warn-bg);
+        color: var(--warn-ink);
+        border: 1px solid var(--warn-border);
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 0.92em;
+        font-weight: 600;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        margin-top: 8px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .footer {
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        padding: 16px 20px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .footer-inner {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="mark" aria-hidden="true">
+            <svg width="20" height="28" viewBox="58 32 822 1223" fill="none">
+              <path
+                fill="#B8F500"
+                fill-rule="evenodd"
+                d="M 187.500 32.612 C 180.434 33.648, 164.563 37.239, 157.326 39.440 C 145.244 43.114, 131.551 50.046, 119.795 58.442 C 103.863 69.820, 91.385 82.726, 80.988 98.580 C 75.505 106.940, 72.913 112.162, 67.376 126 C 63.018 136.891, 60.360 148.105, 59.047 161.137 C 58.339 168.165, 58.014 309.716, 58.036 601 C 58.072 1082.079, 57.452 1042.774, 65.513 1074.819 C 67.909 1084.344, 70.341 1092.706, 70.917 1093.400 C 71.494 1094.095, 73.579 1098.677, 75.551 1103.582 C 85.776 1129.014, 103.669 1157.961, 119.614 1174.864 C 137.804 1194.146, 160.781 1213.659, 174.500 1221.476 C 188.073 1229.209, 214.083 1241.442, 222.500 1244.051 C 246.313 1251.430, 261.849 1254.008, 286.986 1254.748 C 311.861 1255.481, 330.772 1253.727, 349.500 1248.950 C 374.110 1242.673, 374.910 1242.410, 390.500 1235.501 C 409.321 1227.159, 421.745 1221.054, 429.682 1216.245 C 433.082 1214.185, 439.604 1210.250, 444.176 1207.500 C 448.747 1204.750, 456.072 1199.620, 460.454 1196.101 C 469.920 1188.497, 477.768 1184, 481.571 1184 C 483.090 1184, 487.520 1185.972, 491.416 1188.382 C 505.179 1196.895, 530.001 1207.728, 551 1214.386 C 558.975 1216.914, 567.525 1219.400, 570 1219.910 C 572.475 1220.420, 578.100 1221.551, 582.500 1222.423 C 586.900 1223.295, 592.525 1224.505, 595 1225.113 C 597.475 1225.720, 611.273 1226.456, 625.662 1226.747 C 646.469 1227.169, 655.065 1226.924, 667.662 1225.552 C 683.811 1223.793, 688.578 1222.752, 711.559 1215.960 C 743.796 1206.434, 781.826 1184.566, 804.001 1162.805 C 817.705 1149.358, 827.486 1138.552, 830.819 1133.178 C 832.294 1130.800, 835.300 1126.068, 837.500 1122.660 C 845.074 1110.931, 849.936 1102.482, 851.119 1098.995 C 851.772 1097.073, 853.104 1094.352, 854.079 1092.949 C 857.959 1087.368, 866.362 1065.640, 870.495 1050.500 C 875.212 1033.223, 877.350 1018.223, 878.763 992.500 C 879.216 984.250, 879.567 814.600, 879.543 615.500 C 879.502 267.375, 879.429 253.155, 877.651 244.500 C 876.634 239.550, 874.272 231.572, 872.401 226.772 C 870.531 221.971, 869 217.743, 869 217.377 C 869 217.011, 866.916 212.164, 864.368 206.607 C 859.125 195.168, 853.863 186.937, 846.828 179.169 C 844.173 176.238, 842 173.527, 842 173.146 C 842 172.196, 823.765 156.289, 816.963 151.307 C 813.918 149.077, 808.068 145.576, 803.963 143.529 C 799.858 141.481, 794.016 138.526, 790.980 136.962 C 786.002 134.397, 775.260 131.433, 761.500 128.829 C 753.239 127.265, 725.662 126.700, 715.591 127.888 C 701.785 129.516, 683.896 135.179, 675.231 140.664 C 672.332 142.499, 669.578 144, 669.109 144 C 667.385 144, 653.265 153.858, 645.363 160.579 C 640.481 164.731, 633.480 172.315, 627.863 179.535 C 615.254 195.743, 614.311 197.136, 612.032 202.920 C 610.946 205.675, 608.719 210.307, 607.083 213.214 C 605.447 216.122, 603.651 220.300, 603.092 222.500 C 602.533 224.700, 600.952 230.491, 599.580 235.369 C 598.207 240.246, 596.558 248.346, 595.916 253.369 C 595.194 259.008, 594.450 290.612, 593.969 336 C 593.541 376.425, 592.747 411.975, 592.204 415 C 589.458 430.309, 586.731 438.733, 580.505 451.140 C 576.942 458.239, 572.141 466.625, 569.836 469.774 C 564.664 476.840, 548.965 492.352, 540.674 498.589 C 537.278 501.143, 528.650 506.041, 521.500 509.472 C 508.170 515.870, 498.219 518.766, 481.500 521.111 C 471.078 522.573, 446.475 521.603, 438.500 519.416 C 435.200 518.511, 430.700 517.401, 428.500 516.949 C 426.300 516.498, 419.256 513.629, 412.847 510.574 C 403.342 506.044, 398.924 503.128, 388.888 494.760 C 375.555 483.644, 363.204 470.158, 359.799 463 C 358.621 460.525, 356.452 456.700, 354.977 454.500 C 353.503 452.300, 350.668 445.325, 348.678 439 C 341.410 415.902, 341.734 422.462, 340.988 283.500 C 340.501 192.727, 339.987 156.720, 339.111 152 C 334.472 127.007, 322.009 100.092, 306.007 80.508 C 297.285 69.834, 279.997 55.958, 268 50.001 C 265.525 48.772, 262.825 47.236, 262 46.586 C 258.534 43.858, 238.361 37.175, 225.971 34.649 C 218.495 33.126, 193.151 31.783, 187.500 32.612 M 462 664.673 C 450.809 666.309, 433.516 669.471, 429 670.708 C 425.975 671.537, 418.100 674.858, 411.500 678.088 C 399.764 683.833, 396.023 686.559, 379.688 701.267 C 376.491 704.145, 372.931 708.075, 371.776 710 C 370.621 711.925, 367.480 716.074, 364.796 719.219 C 361.835 722.690, 357.609 729.767, 354.049 737.219 C 349.677 746.371, 347.380 752.883, 345.031 762.778 C 342.235 774.560, 341.780 778.617, 340.994 798.778 C 339.845 828.252, 340.631 976.996, 342.015 992 C 344.276 1016.509, 352.746 1046.156, 362.029 1062.049 C 364.213 1065.789, 366 1069.265, 366 1069.774 C 366 1070.283, 367.267 1072.455, 368.815 1074.600 C 370.363 1076.745, 373.336 1081.425, 375.422 1085 C 377.508 1088.575, 381.079 1093.555, 383.358 1096.066 C 385.636 1098.578, 390.866 1104.801, 394.980 1109.896 C 403.448 1120.383, 425.777 1142.558, 431.625 1146.289 C 433.756 1147.648, 436.625 1149.991, 438 1151.495 C 439.375 1152.999, 443.650 1156.415, 447.500 1159.085 C 451.350 1161.756, 457.425 1165.980, 461 1168.472 C 464.575 1170.964, 469.075 1173.516, 471 1174.144 C 472.925 1174.771, 475.388 1175.896, 476.473 1176.642 C 477.557 1177.389, 479.223 1178, 480.175 1178 C 481.126 1178, 484.738 1176.003, 488.202 1173.561 C 493.586 1169.767, 500.623 1162.960, 526.500 1136.515 C 531.308 1131.602, 536.831 1124.859, 543.274 1116.037 C 545.899 1112.441, 549.948 1107.083, 552.270 1104.128 C 556.978 1098.140, 559.403 1094.319, 564.091 1085.501 C 565.845 1082.202, 567.991 1078.417, 568.861 1077.090 C 572.413 1071.668, 584.605 1043.366, 587.465 1033.902 C 588.362 1030.931, 590.632 1020.086, 592.509 1009.802 L 595.921 991.103 596.082 885.286 L 596.243 779.469 593.075 767.132 C 591.332 760.347, 588.858 752.029, 587.576 748.648 C 584.355 740.146, 577.739 726.847, 574.736 722.838 C 573.361 721.002, 571.474 717.995, 570.543 716.155 C 568.519 712.155, 553.297 696.828, 543.202 688.625 C 533.609 680.830, 517.451 672.762, 506.260 670.178 C 488.139 665.994, 469.133 663.630, 462 664.673"
+              />
+            </svg>
+          </span>
+          <div>
+            <strong>HELLO CAMPUS</strong>
+            <div class="muted">Single-College Campus Management App</div>
+          </div>
+        </div>
+        <div class="nav-links">
+          <span class="badge">Last updated: December 10, 2026</span>
+          <a href="/delete-account.html">Account Deletion</a>
+          <a href="/">Admin Portal</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1>HELLO CAMPUS Privacy Policy</h1>
+        <p class="muted">
+          Android package: <code>com.hellocampus.mobile</code> &bull; This
+          document describes implemented data handling only and does not
+          constitute legal advice.
+        </p>
+      </section>
+
+      <section class="card" id="who-we-are">
+        <h2><span class="num">01</span>Who We Are &amp; Scope</h2>
+        <p>
+          <strong>HELLO CAMPUS</strong> is a single-college campus management
+          application operated for
+          <span class="confirm">[CONFIRM: Official College / Institution Name]</span>
+          by <span class="confirm">[CONFIRM: Legal Operator Entity Name]</span>.
+          Contact email:
+          <a href="mailto:info@rvsgroup.com">info@rvsgroup.com</a>.
+        </p>
+        <p>
+          Accounts cannot be self-registered in the mobile app; all student,
+          faculty, HOD, and administrator accounts are created and managed by
+          authorized institution administrators.
+        </p>
+      </section>
+
+      <section class="card" id="data-collected">
+        <h2><span class="num">02</span>Data We Collect &amp; How It Is Stored</h2>
+        <ul>
+          <li>
+            <strong>Identity &amp; Account Records:</strong> Full name, email
+            address, Student Register / Roll Number or Faculty Staff ID, faculty
+            initials &amp; optional designation, department/class assignment,
+            role scope, and account status (active/deactivated, mandatory password
+            rotation flag, failed login attempt counter, lockout timestamp,
+            last login timestamp). <em>Note: No mobile phone number column exists in the current database schema.</em>
+          </li>
+          <li>
+            <strong>Student Date of Birth:</strong> Collected when an
+            administrator creates a student account to derive the initial
+            onboarding password (<code>DDMMYYYY</code>, stored hashed in
+            <code>users.password_hash</code>) and to prevent reusing the date of
+            birth on password change. In the current PostgreSQL schema
+            (<code>students.date_of_birth</code>), the date of birth column is
+            stored in the database record, never returned in API profile or user
+            listing responses, and redacted from server logs.
+          </li>
+          <li>
+            <strong>Academic Records:</strong> Published timetables, Day-Order
+            calendar dates, attendance sessions and student status records
+            (Present, Absent, Late, On Duty), assignments, student submissions
+            (submission timestamps, late flags, optional score labels/feedback),
+            private 1:1 student-faculty assignment comments, learning materials,
+            announcements, read receipts (<code>AnnouncementRead</code>), and
+            in-app notifications &amp; preference flags.
+          </li>
+          <li>
+            <strong>Uploaded Files &amp; Media:</strong> Uploaded assignment
+            briefs, student submissions, learning materials, and announcement
+            poster images store original filename, magic-byte-verified MIME type,
+            extension, byte size, SHA-256 checksum, uploader user ID, and
+            private storage key.
+          </li>
+          <li>
+            <strong>Authentication &amp; Security Audit Logs:</strong> Argon2id
+            password hashes (never plaintext passwords), SHA-256 hashed refresh
+            tokens with expiry/revocation state and optional non-hardware client
+            label (<code>deviceLabel</code>), <code>X-Request-Id</code> HTTP
+            telemetry (IP address, route, status, user-agent; credentials,
+            passwords, tokens, and dates of birth redacted), and immutable
+            authentication, attendance, timetable, content, and announcement audit
+            logs.
+          </li>
+          <li>
+            <strong>What We Do NOT Collect (Verified in Mobile Code &amp; <code>package.json</code>):</strong>
+            No GPS/location, no contacts, no live camera capture, no microphone
+            audio, no SMS/call logs, no advertising IDs, and no third-party ads,
+            analytics, or crash-reporting SDKs. Gallery image picker
+            (<code>expo-image-picker</code>) is opened only when faculty/staff
+            attach announcement posters, and system document picker
+            (<code>expo-document-picker</code>) opens only when users attach
+            submissions or materials.
+          </li>
+        </ul>
+      </section>
+
+      <section class="card" id="purpose-access">
+        <h2><span class="num">03</span>Purpose, Visibility &amp; Data Sharing</h2>
+        <p>
+          Data is used solely to run institutional campus academics and account
+          security. <strong>We never sell personal data and run no advertising.</strong>
+        </p>
+        <ul>
+          <li>
+            <strong>Students:</strong> View only their own class published
+            timetable, own attendance summary, own class assignments/materials,
+            own private 1:1 comment threads, own notifications, and authorized
+            audience announcements.
+          </li>
+          <li>
+            <strong>Faculty:</strong> View timetables, rosters, submissions, and
+            messages scoped to classes and subjects they teach on published
+            timetables or content they authored.
+          </li>
+          <li>
+            <strong>Department HOD &amp; Admins:</strong> HODs are scoped to
+            their own department; College/Super Admins administer departments,
+            classes, users, and college-wide notices (timetable edits remain
+            restricted to the department HOD).
+          </li>
+        </ul>
+      </section>
+
+      <section class="card" id="processors">
+        <h2><span class="num">04</span>Service Providers &amp; Push Notifications</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Provider</th>
+                <th>Role</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Render</strong></td>
+                <td>Backend API hosting</td>
+                <td>Hosts Node.js/Express API over HTTPS.</td>
+              </tr>
+              <tr>
+                <td><strong>Neon PostgreSQL</strong></td>
+                <td>Database hosting (Singapore)</td>
+                <td>
+                  Stores structured campus, auth, and audit records over TLS
+                  <span class="confirm">[CONFIRM: Neon Singapore region]</span>.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Vercel</strong></td>
+                <td>Web &amp; legal page hosting</td>
+                <td>Serves admin web portal and static legal pages.</td>
+              </tr>
+              <tr>
+                <td><strong>Cloudflare R2</strong> (optional)</td>
+                <td>Private object storage</td>
+                <td>Stores uploaded files privately when enabled (no public URLs).</td>
+              </tr>
+              <tr>
+                <td><strong>Expo EAS</strong></td>
+                <td>Mobile build service only</td>
+                <td>Used only to build Android binaries; not a runtime user data processor.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top: 10px">
+          <strong>Push Notifications (Firebase Cloud Messaging):</strong> Firebase
+          push delivery is <strong>not wired or active today</strong>. Although
+          placeholder database tables (<code>fcm_device_tokens</code>,
+          <code>push_delivery_outbox</code>) exist in the schema, no Firebase
+          SDK or push token registration endpoint is active in the current app;
+          notifications work strictly in-app.
+        </p>
+      </section>
+
+      <section class="card" id="security">
+        <h2><span class="num">05</span>Security Safeguards</h2>
+        <ul>
+          <li>HTTPS enforced in production mobile builds and API CORS policy.</li>
+          <li>Argon2id password hashing and mandatory initial password change.</li>
+          <li>Role-based permission checks and department/class scope enforcement.</li>
+          <li>
+            Mobile tokens stored using Android Keystore-backed
+            <code>expo-secure-store</code>; server refresh tokens stored only as
+            SHA-256 hashes.
+          </li>
+          <li>5-attempt login lockout protection, rate limiting, Helmet headers, magic-byte file verification, and security audit logs.</li>
+        </ul>
+        <p class="muted">
+          No electronic transmission or storage system can provide an absolute
+          security guarantee.
+        </p>
+      </section>
+
+      <section class="card" id="retention-rights">
+        <h2><span class="num">06</span>Retention, Minors &amp; Your Rights</h2>
+        <ul>
+          <li>
+            <strong>Retention &amp; Account Deletion:</strong> Account and
+            academic records are retained while enrolled/employed or as required
+            for academic records
+            <span class="confirm">[CONFIRM: Institutional academic record retention period]</span>.
+            See our <a href="/delete-account.html">Account Deletion page</a>
+            for step-by-step deletion requests.
+          </li>
+          <li>
+            <strong>Students Who Are Minors:</strong> In some colleges students
+            may be under the age of majority; accounts cannot be self-created
+            and are provisioned by the college under institutional supervision
+            <span class="confirm">[CONFIRM: College minor-student notice / consent policy]</span>.
+          </li>
+          <li>
+            <strong>Access, Correction &amp; Deletion Requests:</strong> Email
+            <a href="mailto:info@rvsgroup.com">info@rvsgroup.com</a> from your
+            registered email address or contact your College Admin / HOD
+            <span class="confirm">[CONFIRM: Target request response SLA, e.g. 15 days]</span>.
+          </li>
+          <li>
+            <strong>Grievance Contact &amp; Policy Updates:</strong> Grievance
+            contact:
+            <span class="confirm">[CONFIRM: Grievance officer name/designation &amp; response timeline]</span>.
+            Updates to this policy will be posted on this page with an updated
+            Last updated date.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>HELLO CAMPUS &bull; <a href="/delete-account.html">Account Deletion</a></span>
+        <span>Last updated: December 10, 2026</span>
+      </div>
+    </footer>
+  </body>
+</html>

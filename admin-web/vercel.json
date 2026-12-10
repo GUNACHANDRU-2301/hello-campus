@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!privacy\\.html$|delete-account\\.html$).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

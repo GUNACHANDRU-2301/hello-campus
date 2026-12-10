@@ -3,6 +3,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import React from 'react';
+import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '../components';
@@ -156,6 +157,13 @@ describe('Phase D Screen 10: ProfileSettingsScreen Profile & Preferences', () =>
       await fireEvent.press(tree.getByTestId('settings-clear-cache-row'));
       await waitFor(() => expect(tree.getByTestId('cache-cleared-banner')).toBeTruthy());
       expect(AsyncStorage.removeItem).toHaveBeenCalledWith('hello_campus.cached_profile');
+
+      // Privacy Policy link opens HTTPS URL from MOBILE_LEGAL_URLS
+      const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await fireEvent.press(tree.getByTestId('settings-privacy-policy-row'));
+      expect(openUrlSpy).toHaveBeenCalledWith(
+        'https://hello-campus-admin-web.vercel.app/privacy.html'
+      );
     }
   );
 

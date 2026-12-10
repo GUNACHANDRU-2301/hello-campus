@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import React, { useState } from "react";
 
+import { ADMIN_LEGAL_URLS } from "../config/legalUrls";
 import type { AuthUserDto } from "../api/types";
 import { formatRoleLabel, getPrimaryWebRole } from "../auth/roleUtils";
 import { useTheme } from "../theme/ThemeProvider";
@@ -187,6 +188,36 @@ export function AdminShellLayout({
           </div>
         </header>
         <main className="hc-content">{children}</main>
+        <footer
+          style={{
+            padding: "12px 24px",
+            borderTop: "1px solid var(--hc-border)",
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 16,
+            fontSize: 12,
+            color: "var(--hc-text-secondary)",
+          }}
+        >
+          <a
+            href={ADMIN_LEGAL_URLS.privacyPolicy}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="admin-privacy-link"
+            style={{ color: "var(--hc-accent-text)", fontWeight: 600 }}
+          >
+            Privacy Policy
+          </a>
+          <a
+            href={ADMIN_LEGAL_URLS.deleteAccount}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="admin-delete-account-link"
+            style={{ color: "var(--hc-text-secondary)" }}
+          >
+            Account Deletion
+          </a>
+        </footer>
       </div>
     </div>
   );

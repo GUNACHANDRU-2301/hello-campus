@@ -1,4 +1,5 @@
 import React from 'react';
+import { Linking } from 'react-native';
 
 import {
   Banner,
@@ -13,8 +14,10 @@ import {
   Text,
   VStack,
 } from '../../components';
+import { MOBILE_LEGAL_URLS } from '../../config/legalUrls';
 import type { NotificationPreferences } from '../../repositories/types';
 import { type ThemeMode, useTheme } from '../../theme';
+import { parseSafeHttpsUrl } from '../../utils/urlValidator';
 
 const appConfig = require('../../../app.json') as {
   readonly expo?: { readonly name?: string; readonly version?: string };
@@ -155,6 +158,20 @@ export function SettingsPreferencesSection({
                   v{appVersion}
                 </Text>
               }
+            />
+            <Divider />
+            <ListItem
+              testID="settings-privacy-policy-row"
+              leadingIcon="file-text"
+              title="Privacy Policy"
+              subtitle="Data practices & account deletion request details"
+              showChevron
+              onPress={() => {
+                const parsed = parseSafeHttpsUrl(MOBILE_LEGAL_URLS.privacyPolicy);
+                if (parsed) {
+                  void Linking.openURL(parsed.href);
+                }
+              }}
             />
             {__DEV__ && onOpenDesignSystem ? (
               <>
