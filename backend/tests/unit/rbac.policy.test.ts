@@ -79,12 +79,14 @@ describe('RBAC helpers, seed permissions & service boundaries', () => {
       }),
       create: jest.fn(),
       update: jest.fn(),
+      remove: jest.fn(),
     };
     const deptsRepo = {
       list: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
       create: jest.fn().mockResolvedValue({ id: 'd2', code: 'EC', name: 'ECE', isActive: true }),
       update: jest.fn().mockResolvedValue({ id: 'd1', code: 'CS', name: 'CSE', isActive: true }),
+      remove: jest.fn().mockResolvedValue({ deletedId: 'd1', code: 'CS', name: 'CSE' }),
     };
 
     const classesSvc = createClassesService(classesRepo);
@@ -110,6 +112,8 @@ describe('RBAC helpers, seed permissions & service boundaries', () => {
     await expect(deptsSvc.update(hod, 'dept-1', { isActive: false })).rejects.toBeInstanceOf(
       ForbiddenError
     );
+    await expect(classesSvc.remove(hod, 'c1')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deptsSvc.remove(hod, 'dept-1')).rejects.toBeInstanceOf(ForbiddenError);
 
     await classesSvc.list(hod, {});
     expect(classesRepo.list).toHaveBeenCalledWith({ departmentIds: ['dept-1'] });

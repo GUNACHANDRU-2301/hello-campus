@@ -1,8 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { adminApi } from "../api/endpoints";
-import type { ClassSectionDto } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { isCampusWideAdmin } from "../auth/roleUtils";
 import { CLASS_COLUMNS } from "../components/classColumns";
@@ -10,27 +9,16 @@ import { ClassFormDrawer } from "../components/ClassFormDrawer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable } from "../components/DataTable";
 import { Banner } from "../components/Feedback";
-import { useToast } from "../components/ToastProvider";
+import { useClassActions } from "../hooks/useClassActions";
 
 export function ClassesPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
-  const queryClient = useQueryClient();
   const canWrite =
     isCampusWideAdmin(user) &&
     Boolean(user?.permissions.includes("classes:write"));
 
   const [filterDeptId, setFilterDeptId] = useState("");
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [confirmToggle, setConfirmToggle] = useState<ClassSectionDto | null>(
-    null,
-  );
-  const [departmentId, setDepartmentId] = useState("");
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [academicBatch, setAcademicBatch] = useState("2026-2028");
-  const [semesterText, setSemesterText] = useState("1");
-  const [formError, setFormError] = useState<string | null>(null);
+  const act = useClassActions();
 
   const departmentsQuery = useQuery({
     queryKey: ["admin", "departments"],
@@ -46,74 +34,36 @@ export function ClassesPage() {
     [departmentsQuery.data],
   );
   const selectedDeptId =
-    departmentId || (departments.length === 1 ? departments[0]!.id : "");
-
-  const createMutation = useMutation({
-    mutationFn: adminApi.createClass,
-    onSuccess: (created) => {
-      setDrawerOpen(false);
-      setCode("");
-      setName("");
-      setFormError(null);
-      showToast({
-        tone: "success",
-        title: "Class created",
-        message: `${created.code} (${created.name}) was saved in ${created.departmentCode}.`,
-      });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
-    },
-    onError: (err) =>
-      setFormError(err instanceof Error ? err.message : "Request failed."),
-  });
-
-  const toggleMutation = useMutation({
-    mutationFn: (vars: { readonly id: string; readonly isActive: boolean }) =>
-      adminApi.updateClass(vars.id, { isActive: vars.isActive }),
-    onSuccess: (updated) => {
-      setConfirmToggle(null);
-      showToast({
-        tone: "success",
-        title: "Class updated",
-        message: `${updated.code} is now ${updated.isActive ? "Active" : "Inactive"}.`,
-      });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
-    },
-    onError: (err) => {
-      setConfirmToggle(null);
-      showToast({
-        tone: "danger",
-        title: "Could not update class",
-        message: err instanceof Error ? err.message : "Request failed.",
-      });
-    },
-  });
+    act.departmentId || (departments.length === 1 ? departments[0]!.id : "");
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    setFormError(null);
-    const cleanCode = code.trim().toUpperCase();
-    const semNum = Number.parseInt(semesterText, 10);
+    act.setFormError(null);
+    const cleanCode = act.code.trim().toUpperCase();
+    const semNum = Number.parseInt(act.semesterText, 10);
     if (!selectedDeptId || !/^[A-Z0-9-]{2,48}$/.test(cleanCode)) {
-      setFormError(
+      act.setFormError(
         "Choose a department and enter a 2-48 char uppercase class code.",
       );
       return;
     }
     if (
-      name.trim().length < 2 ||
-      academicBatch.trim().length < 2 ||
+      act.name.trim().length < 2 ||
+      act.academicBatch.trim().length < 2 ||
       !Number.isFinite(semNum) ||
       semNum < 1 ||
       semNum > 12
     ) {
-      setFormError("Provide a valid class name, batch, and semester (1-12).");
+      act.setFormError(
+        "Provide a valid class name, batch, and semester (1-12).",
+      );
       return;
     }
-    createMutation.mutate({
+    act.createMutation.mutate({
       departmentId: selectedDeptId,
       code: cleanCode,
-      name: name.trim(),
-      academicBatch: academicBatch.trim(),
+      name: act.name.trim(),
+      academicBatch: act.academicBatch.trim(),
       semester: semNum,
     });
   };
@@ -135,8 +85,8 @@ export function ClassesPage() {
             className="hc-btn hc-btn-primary"
             data-testid="class-open-create-btn"
             onClick={() => {
-              setFormError(null);
-              setDrawerOpen(true);
+              act.setFormError(null);
+              act.setDrawerOpen(true);
             }}
           >
             + Add Class
@@ -198,7 +148,15 @@ export function ClassesPage() {
                   {
                     label: cls.isActive ? "Deactivate" : "Activate",
                     danger: cls.isActive,
-                    onClick: () => setConfirmToggle(cls),
+                    onClick: () => act.setConfirmToggle(cls),
+                  },
+                  {
+                    label: "Delete",
+                    danger: true,
+                    onClick: () => {
+                      act.setDeleteError(null);
+                      act.setConfirmDeleteClass(cls);
+                    },
                   },
                 ]
               : undefined
@@ -206,41 +164,59 @@ export function ClassesPage() {
         />
       )}
 
-      {drawerOpen && canWrite ? (
+      {act.drawerOpen && canWrite ? (
         <ClassFormDrawer
           departments={departments}
           selectedDeptId={selectedDeptId}
-          setDepartmentId={setDepartmentId}
-          code={code}
-          setCode={setCode}
-          name={name}
-          setName={setName}
-          academicBatch={academicBatch}
-          setAcademicBatch={setAcademicBatch}
-          semesterText={semesterText}
-          setSemesterText={setSemesterText}
-          formError={formError}
-          isPending={createMutation.isPending}
+          setDepartmentId={act.setDepartmentId}
+          code={act.code}
+          setCode={act.setCode}
+          name={act.name}
+          setName={act.setName}
+          academicBatch={act.academicBatch}
+          setAcademicBatch={act.setAcademicBatch}
+          semesterText={act.semesterText}
+          setSemesterText={act.setSemesterText}
+          formError={act.formError}
+          isPending={act.createMutation.isPending}
           onSubmit={handleCreate}
-          onClose={() => setDrawerOpen(false)}
+          onClose={() => act.setDrawerOpen(false)}
         />
       ) : null}
 
-      {confirmToggle ? (
+      {act.confirmToggle ? (
         <ConfirmDialog
           title={
-            confirmToggle.isActive ? "Deactivate Class?" : "Activate Class?"
+            act.confirmToggle.isActive ? "Deactivate Class?" : "Activate Class?"
           }
-          message={`Are you sure you want to ${confirmToggle.isActive ? "deactivate" : "activate"} ${confirmToggle.code} (${confirmToggle.name})?`}
-          confirmLabel={confirmToggle.isActive ? "Deactivate" : "Activate"}
-          destructive={confirmToggle.isActive}
-          isPending={toggleMutation.isPending}
-          onCancel={() => setConfirmToggle(null)}
+          message={`Are you sure you want to ${act.confirmToggle.isActive ? "deactivate" : "activate"} ${act.confirmToggle.code} (${act.confirmToggle.name})?`}
+          confirmLabel={act.confirmToggle.isActive ? "Deactivate" : "Activate"}
+          destructive={act.confirmToggle.isActive}
+          isPending={act.toggleMutation.isPending}
+          onCancel={() => act.setConfirmToggle(null)}
           onConfirm={() =>
-            toggleMutation.mutate({
-              id: confirmToggle.id,
-              isActive: !confirmToggle.isActive,
+            act.toggleMutation.mutate({
+              id: act.confirmToggle!.id,
+              isActive: !act.confirmToggle!.isActive,
             })
+          }
+        />
+      ) : null}
+
+      {act.confirmDeleteClass ? (
+        <ConfirmDialog
+          title="Delete Class?"
+          message={`Permanently delete ${act.confirmDeleteClass.name} (${act.confirmDeleteClass.code})? Only unreferenced classes can be deleted; if anything references it, deactivate it instead.`}
+          confirmLabel="Delete"
+          destructive
+          isPending={act.deleteMutation.isPending}
+          error={act.deleteError}
+          onCancel={() => {
+            act.setDeleteError(null);
+            act.setConfirmDeleteClass(null);
+          }}
+          onConfirm={() =>
+            act.deleteMutation.mutate(act.confirmDeleteClass!.id)
           }
         />
       ) : null}

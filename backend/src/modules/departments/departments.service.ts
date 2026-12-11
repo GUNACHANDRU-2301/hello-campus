@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from '../../errors/AppError';
+import type { DeletedEntityResult } from '../../lib/safeDeleteGuard';
 import {
   assertDepartmentScope,
   getHodDepartmentIds,
@@ -17,6 +18,7 @@ export interface DepartmentsService {
     id: string,
     input: UpdateDepartmentInput
   ): Promise<DepartmentRecord>;
+  remove(actor: AuthenticatedUser, id: string, requestId?: string): Promise<DeletedEntityResult>;
 }
 
 /** Coordinates department reads (HOD-scoped) and admin writes. */
@@ -45,6 +47,13 @@ export function createDepartmentsService(repo: DepartmentsRepository): Departmen
         throw new ForbiddenError('Only Super Admin and College Admin may update departments');
       }
       return repo.update(id, input);
+    },
+
+    async remove(actor, id, requestId) {
+      if (!isCampusAdmin(actor)) {
+        throw new ForbiddenError('Only Super Admin and College Admin may delete departments');
+      }
+      return repo.remove({ actorUserId: actor.id, id, requestId });
     },
   };
 }

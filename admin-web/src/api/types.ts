@@ -34,6 +34,12 @@ export interface DepartmentDto {
   readonly isActive: boolean;
 }
 
+export interface DeletedEntityDto {
+  readonly deletedId: string;
+  readonly code: string;
+  readonly name: string;
+}
+
 export interface ClassSectionDto {
   readonly id: string;
   readonly departmentId: string;

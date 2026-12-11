@@ -4,6 +4,7 @@ import type {
   CalendarDayDto,
   ClassSectionDto,
   CreateUserPayload,
+  DeletedEntityDto,
   DepartmentDto,
   LoginResponseDto,
   ProvisionedUserDto,
@@ -70,6 +71,11 @@ export const adminApi = {
       body: input,
     }).then((r) => r.department),
 
+  deleteDepartment: (id: string): Promise<DeletedEntityDto> =>
+    webApiRequest<DeletedEntityDto>(`/api/v1/departments/${id}`, {
+      method: "DELETE",
+    }),
+
   listClasses: (departmentId?: string): Promise<readonly ClassSectionDto[]> => {
     const qs = departmentId
       ? `?departmentId=${encodeURIComponent(departmentId)}`
@@ -104,6 +110,11 @@ export const adminApi = {
       method: "PATCH",
       body: input,
     }).then((r) => r.class),
+
+  deleteClass: (id: string): Promise<DeletedEntityDto> =>
+    webApiRequest<DeletedEntityDto>(`/api/v1/classes/${id}`, {
+      method: "DELETE",
+    }),
 
   listUsers: (
     departmentId?: string,

@@ -92,6 +92,10 @@ describe('Step W2.1 Role Boundaries API (Classes & Departments)', () => {
         const cur = depts.find((d) => d.id === id)!;
         return Promise.resolve({ ...cur, ...input });
       },
+      remove: ({ id }) => {
+        const cur = depts.find((d) => d.id === id)!;
+        return Promise.resolve({ deletedId: cur.id, code: cur.code, name: cur.name });
+      },
     },
     classesRepo: {
       list: (filter) =>
@@ -115,6 +119,10 @@ describe('Step W2.1 Role Boundaries API (Classes & Departments)', () => {
       update: (id, input) => {
         const cur = classes.find((c) => c.id === id)!;
         return Promise.resolve({ ...cur, ...input });
+      },
+      remove: ({ id }) => {
+        const cur = classes.find((c) => c.id === id)!;
+        return Promise.resolve({ deletedId: cur.id, code: cur.code, name: cur.name });
       },
     },
     usersRepo: unused,
@@ -156,6 +164,14 @@ describe('Step W2.1 Role Boundaries API (Classes & Departments)', () => {
       .set('Authorization', `Bearer ${hodTok}`)
       .send({ isActive: false })
       .expect(403);
+    await request(app)
+      .delete(`/api/v1/classes/${clsA}`)
+      .set('Authorization', `Bearer ${hodTok}`)
+      .expect(403);
+    await request(app)
+      .delete(`/api/v1/departments/${deptA}`)
+      .set('Authorization', `Bearer ${hodTok}`)
+      .expect(403);
   });
 
   it('scopes HOD class list strictly to own department and allows College/Super Admin writes', async () => {
@@ -185,6 +201,14 @@ describe('Step W2.1 Role Boundaries API (Classes & Departments)', () => {
       .patch(`/api/v1/departments/${deptA}`)
       .set('Authorization', `Bearer ${saTok}`)
       .send({ name: 'CSE Updated' })
+      .expect(200);
+    await request(app)
+      .delete(`/api/v1/classes/${clsA}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .expect(200);
+    await request(app)
+      .delete(`/api/v1/departments/${deptA}`)
+      .set('Authorization', `Bearer ${saTok}`)
       .expect(200);
   });
 });

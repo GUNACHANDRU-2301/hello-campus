@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 import { ConflictError, NotFoundError } from '../../errors/AppError';
+import { type DeletedEntityResult, throwIfReferenced } from '../../lib/safeDeleteGuard';
 import type { CreateClassInput, UpdateClassInput } from './classes.schema';
 
 export interface ClassSectionRecord {
@@ -21,6 +22,11 @@ export interface ClassesRepository {
   findById(id: string): Promise<ClassSectionRecord | null>;
   create(input: CreateClassInput): Promise<ClassSectionRecord>;
   update(id: string, input: UpdateClassInput): Promise<ClassSectionRecord>;
+  remove(params: {
+    readonly actorUserId: string;
+    readonly id: string;
+    readonly requestId?: string;
+  }): Promise<DeletedEntityResult>;
 }
 
 const classSelect = {
@@ -113,6 +119,90 @@ export function createClassesRepository(prisma: PrismaClient): ClassesRepository
         select: classSelect,
       });
       return mapRow(updated);
+    },
+
+    async remove(params) {
+      return prisma.$transaction(async (tx) => {
+        const existing = await tx.classSection.findUnique({
+          where: { id: params.id },
+          select: classSelect,
+        });
+        if (!existing) throw new NotFoundError('Class not found');
+
+        const [
+          students,
+          timetableConfigCount,
+          timetables,
+          slots,
+          facultyLinks,
+          attendance,
+          assignments,
+          materials,
+          announcements,
+          timetableAudits,
+        ] = await Promise.all([
+          tx.studentProfile.count({ where: { classId: existing.id } }),
+          tx.timetableConfig.count({ where: { classId: existing.id } }),
+          tx.timetable.findMany({ where: { classId: existing.id }, select: { id: true } }),
+          tx.timetableSlot.count({ where: { timetable: { classId: existing.id } } }),
+          tx.timetableSlotFaculty.count({
+            where: { slot: { timetable: { classId: existing.id } } },
+          }),
+          tx.attendanceSession.findMany({ where: { classId: existing.id }, select: { id: true } }),
+          tx.assignment.findMany({ where: { classId: existing.id }, select: { id: true } }),
+          tx.learningMaterial.count({ where: { classId: existing.id } }),
+          tx.announcement.findMany({
+            where: { targetClassId: existing.id },
+            select: { id: true },
+          }),
+          tx.timetableAuditLog.count({ where: { classId: existing.id } }),
+        ]);
+
+        const notifTargetIds = [
+          existing.id,
+          ...timetables.map((t) => t.id),
+          ...attendance.map((a) => a.id),
+          ...assignments.map((a) => a.id),
+          ...announcements.map((a) => a.id),
+        ];
+        const notifications = await tx.notification.count({
+          where: { targetId: { in: notifTargetIds } },
+        });
+
+        throwIfReferenced('class', existing.code, existing.name, [
+          { label: 'student', count: students },
+          { label: 'timetable', count: timetables.length },
+          { label: 'timetable config', count: timetableConfigCount },
+          { label: 'slot', count: slots },
+          { label: 'faculty link', count: facultyLinks },
+          { label: 'attendance session', count: attendance.length },
+          { label: 'assignment', count: assignments.length },
+          { label: 'material', count: materials },
+          { label: 'announcement', count: announcements.length },
+          { label: 'notification', count: notifications },
+          ...(timetables.length === 0 && timetableConfigCount === 0
+            ? [{ label: 'timetable audit log', count: timetableAudits }]
+            : []),
+        ]);
+
+        await tx.classSection.delete({ where: { id: existing.id } });
+        await tx.authAuditLog.create({
+          data: {
+            actorUserId: params.actorUserId,
+            action: 'CLASS_DELETED',
+            targetType: 'ClassSection',
+            targetId: existing.id,
+            requestId: params.requestId ?? null,
+            metadata: {
+              departmentId: existing.departmentId,
+              departmentCode: existing.department.code,
+              code: existing.code,
+              name: existing.name,
+            },
+          },
+        });
+        return { deletedId: existing.id, code: existing.code, name: existing.name };
+      });
     },
   };
 }

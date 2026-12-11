@@ -41,6 +41,12 @@ export function createClassesRoutes(
     validateRequest({ params: classIdParamsSchema, body: updateClassSchema }),
     controller.update
   );
+  router.delete(
+    '/:id',
+    requirePermissions('classes:write'),
+    validateRequest({ params: classIdParamsSchema }),
+    controller.remove
+  );
 
   return router;
 }

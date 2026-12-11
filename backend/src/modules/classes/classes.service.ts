@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from '../../errors/AppError';
+import type { DeletedEntityResult } from '../../lib/safeDeleteGuard';
 import {
   assertDepartmentScope,
   getHodDepartmentIds,
@@ -17,6 +18,7 @@ export interface ClassesService {
     id: string,
     input: UpdateClassInput
   ): Promise<ClassSectionRecord>;
+  remove(actor: AuthenticatedUser, id: string, requestId?: string): Promise<DeletedEntityResult>;
 }
 
 /** Coordinates department-scoped class CRUD (HOD strictly within own department). */
@@ -58,6 +60,18 @@ export function createClassesService(repo: ClassesRepository): ClassesService {
       if (!existing) throw new NotFoundError('Class not found');
       assertDepartmentScope(actor, existing.departmentId);
       return repo.update(id, input);
+    },
+
+    async remove(actor, id, requestId) {
+      if (!isCampusAdmin(actor)) {
+        throw new ForbiddenError(
+          'Only Super Admin and College Admin may create, update, deactivate, or delete classes'
+        );
+      }
+      const existing = await repo.findById(id);
+      if (!existing) throw new NotFoundError('Class not found');
+      assertDepartmentScope(actor, existing.departmentId);
+      return repo.remove({ actorUserId: actor.id, id, requestId });
     },
   };
 }

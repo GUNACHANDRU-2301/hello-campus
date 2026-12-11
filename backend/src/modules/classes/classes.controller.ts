@@ -49,5 +49,15 @@ export function createClassesController(service: ClassesService) {
         next(err);
       }
     },
+
+    remove: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!req.authUser) throw new UnauthorizedError();
+        const result = await service.remove(req.authUser, String(req.params.id), req.requestId);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
   };
 }

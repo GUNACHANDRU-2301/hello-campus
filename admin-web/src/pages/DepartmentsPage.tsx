@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { adminApi } from "../api/endpoints";
 import type { DepartmentDto } from "../api/types";
@@ -9,100 +8,40 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type DataTableColumn } from "../components/DataTable";
 import { DepartmentDrawer } from "../components/DepartmentDrawer";
 import { Banner, StatusPill } from "../components/Feedback";
-import { useToast } from "../components/ToastProvider";
+import { useDepartmentActions } from "../hooks/useDepartmentActions";
 
 export function DepartmentsPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
-  const queryClient = useQueryClient();
   const canWrite =
     isCampusWideAdmin(user) &&
     Boolean(user?.permissions.includes("departments:write"));
-
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editingDept, setEditingDept] = useState<DepartmentDto | null>(null);
-  const [confirmToggleDept, setConfirmToggleDept] =
-    useState<DepartmentDto | null>(null);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
+  const act = useDepartmentActions();
 
   const listQuery = useQuery({
     queryKey: ["admin", "departments"],
     queryFn: adminApi.listDepartments,
   });
 
-  const createMutation = useMutation({
-    mutationFn: (input: { readonly code: string; readonly name: string }) =>
-      adminApi.createDepartment(input),
-    onSuccess: (created) => {
-      setDrawerOpen(false);
-      setCode("");
-      setName("");
-      setFormError(null);
-      showToast({
-        tone: "success",
-        title: "Department created",
-        message: `${created.code} (${created.name}) was saved by the server.`,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["admin", "departments"],
-      });
-    },
-    onError: (err) =>
-      setFormError(err instanceof Error ? err.message : "Request failed."),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: (vars: {
-      readonly id: string;
-      readonly name?: string;
-      readonly isActive?: boolean;
-    }) =>
-      adminApi.updateDepartment(vars.id, {
-        ...(vars.name !== undefined ? { name: vars.name } : {}),
-        ...(vars.isActive !== undefined ? { isActive: vars.isActive } : {}),
-      }),
-    onSuccess: (updated) => {
-      setDrawerOpen(false);
-      setEditingDept(null);
-      setConfirmToggleDept(null);
-      setFormError(null);
-      showToast({
-        tone: "success",
-        title: "Department updated",
-        message: `${updated.code} is now ${updated.isActive ? "Active" : "Inactive"}.`,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["admin", "departments"],
-      });
-    },
-    onError: (err) => {
-      setConfirmToggleDept(null);
-      setFormError(err instanceof Error ? err.message : "Request failed.");
-    },
-  });
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setFormError(null);
-    const cleanName = name.trim();
+    act.setFormError(null);
+    const cleanName = act.name.trim();
     if (cleanName.length < 2) {
-      setFormError("Department name must be at least 2 characters.");
+      act.setFormError("Department name must be at least 2 characters.");
       return;
     }
-    if (editingDept) {
-      updateMutation.mutate({ id: editingDept.id, name: cleanName });
+    if (act.editingDept) {
+      act.updateMutation.mutate({ id: act.editingDept.id, name: cleanName });
       return;
     }
-    const cleanCode = code.trim().toUpperCase();
+    const cleanCode = act.code.trim().toUpperCase();
     if (!/^[A-Z0-9-]{2,24}$/.test(cleanCode)) {
-      setFormError(
+      act.setFormError(
         "Department code must be 2-24 uppercase letters, numbers, or hyphens.",
       );
       return;
     }
-    createMutation.mutate({ code: cleanCode, name: cleanName });
+    act.createMutation.mutate({ code: cleanCode, name: cleanName });
   };
 
   const columns: readonly DataTableColumn<DepartmentDto>[] = [
@@ -148,11 +87,11 @@ export function DepartmentsPage() {
             className="hc-btn hc-btn-primary"
             data-testid="dept-open-create-btn"
             onClick={() => {
-              setEditingDept(null);
-              setCode("");
-              setName("");
-              setFormError(null);
-              setDrawerOpen(true);
+              act.setEditingDept(null);
+              act.setCode("");
+              act.setName("");
+              act.setFormError(null);
+              act.setDrawerOpen(true);
             }}
           >
             + Add Department
@@ -192,17 +131,25 @@ export function DepartmentsPage() {
                   {
                     label: "Rename",
                     onClick: () => {
-                      setEditingDept(dept);
-                      setCode(dept.code);
-                      setName(dept.name);
-                      setFormError(null);
-                      setDrawerOpen(true);
+                      act.setEditingDept(dept);
+                      act.setCode(dept.code);
+                      act.setName(dept.name);
+                      act.setFormError(null);
+                      act.setDrawerOpen(true);
                     },
                   },
                   {
                     label: dept.isActive ? "Deactivate" : "Activate",
                     danger: dept.isActive,
-                    onClick: () => setConfirmToggleDept(dept),
+                    onClick: () => act.setConfirmToggleDept(dept),
+                  },
+                  {
+                    label: "Delete",
+                    danger: true,
+                    onClick: () => {
+                      act.setDeleteError(null);
+                      act.setConfirmDeleteDept(dept);
+                    },
                   },
                 ]
               : undefined
@@ -210,38 +157,58 @@ export function DepartmentsPage() {
         />
       )}
 
-      {drawerOpen && canWrite ? (
+      {act.drawerOpen && canWrite ? (
         <DepartmentDrawer
-          editingDept={editingDept}
-          code={code}
-          setCode={setCode}
-          name={name}
-          setName={setName}
-          formError={formError}
-          isPending={createMutation.isPending || updateMutation.isPending}
+          editingDept={act.editingDept}
+          code={act.code}
+          setCode={act.setCode}
+          name={act.name}
+          setName={act.setName}
+          formError={act.formError}
+          isPending={
+            act.createMutation.isPending || act.updateMutation.isPending
+          }
           onSubmit={handleSubmit}
-          onClose={() => setDrawerOpen(false)}
+          onClose={() => act.setDrawerOpen(false)}
         />
       ) : null}
 
-      {confirmToggleDept ? (
+      {act.confirmToggleDept ? (
         <ConfirmDialog
           title={
-            confirmToggleDept.isActive
+            act.confirmToggleDept.isActive
               ? "Deactivate Department?"
               : "Activate Department?"
           }
-          message={`Are you sure you want to ${confirmToggleDept.isActive ? "deactivate" : "activate"} ${confirmToggleDept.code} (${confirmToggleDept.name})?`}
-          confirmLabel={confirmToggleDept.isActive ? "Deactivate" : "Activate"}
-          destructive={confirmToggleDept.isActive}
-          isPending={updateMutation.isPending}
-          onCancel={() => setConfirmToggleDept(null)}
+          message={`Are you sure you want to ${act.confirmToggleDept.isActive ? "deactivate" : "activate"} ${act.confirmToggleDept.code} (${act.confirmToggleDept.name})?`}
+          confirmLabel={
+            act.confirmToggleDept.isActive ? "Deactivate" : "Activate"
+          }
+          destructive={act.confirmToggleDept.isActive}
+          isPending={act.updateMutation.isPending}
+          onCancel={() => act.setConfirmToggleDept(null)}
           onConfirm={() =>
-            updateMutation.mutate({
-              id: confirmToggleDept.id,
-              isActive: !confirmToggleDept.isActive,
+            act.updateMutation.mutate({
+              id: act.confirmToggleDept!.id,
+              isActive: !act.confirmToggleDept!.isActive,
             })
           }
+        />
+      ) : null}
+
+      {act.confirmDeleteDept ? (
+        <ConfirmDialog
+          title="Delete Department?"
+          message={`Permanently delete ${act.confirmDeleteDept.name} (${act.confirmDeleteDept.code})? Only unreferenced departments can be deleted; if anything references it, deactivate it instead.`}
+          confirmLabel="Delete"
+          destructive
+          isPending={act.deleteMutation.isPending}
+          error={act.deleteError}
+          onCancel={() => {
+            act.setDeleteError(null);
+            act.setConfirmDeleteDept(null);
+          }}
+          onConfirm={() => act.deleteMutation.mutate(act.confirmDeleteDept!.id)}
         />
       ) : null}
     </div>

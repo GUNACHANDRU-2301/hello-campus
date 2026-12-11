@@ -49,10 +49,12 @@ Every authenticated route requires a valid Bearer JWT verified against DB `isAct
 | `GET /api/v1/departments/:id` | JWT | `departments:read` | `assertDepartmentScope` (Campus Admin all; HOD own dept only) | Global |
 | `POST /api/v1/departments` | JWT | `departments:write` | `isCampusAdmin` only (`DEPARTMENT_ADMIN` -> `403`) | Global |
 | `PATCH /api/v1/departments/:id` | JWT | `departments:write` | `isCampusAdmin` only (`DEPARTMENT_ADMIN` -> `403`) | Global |
+| `DELETE /api/v1/departments/:id` | JWT | `departments:write` | `isCampusAdmin` only (`403` HOD); blocks with `409` if referenced; writes `AuthAuditLog` | Global |
 | `GET /api/v1/classes` | JWT | `classes:read` | Campus Admin all; HOD own dept only (`403` for other `departmentId`) | Global |
 | `GET /api/v1/classes/:id` | JWT | `classes:read` | `assertDepartmentScope` via `cls.departmentId` | Global |
 | `POST /api/v1/classes` | JWT | `classes:write` | `isCampusAdmin` only (`DEPARTMENT_ADMIN` -> `403`) | Global |
 | `PATCH /api/v1/classes/:id` | JWT | `classes:write` | `isCampusAdmin` only (`DEPARTMENT_ADMIN` -> `403`) | Global |
+| `DELETE /api/v1/classes/:id` | JWT | `classes:write` | `isCampusAdmin` only (`403` HOD); blocks with `409` if referenced; writes `AuthAuditLog` | Global |
 
 ### Users, CSV Import & Lifecycle Actions (`/api/v1/users`)
 

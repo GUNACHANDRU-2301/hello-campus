@@ -1,3 +1,4 @@
+import { Banner } from "./Feedback";
 import { Modal } from "./Modal";
 
 export function ConfirmDialog({
@@ -6,6 +7,7 @@ export function ConfirmDialog({
   confirmLabel = "Confirm",
   destructive = false,
   isPending = false,
+  error = null,
   onConfirm,
   onCancel,
 }: {
@@ -14,6 +16,7 @@ export function ConfirmDialog({
   readonly confirmLabel?: string;
   readonly destructive?: boolean;
   readonly isPending?: boolean;
+  readonly error?: string | null;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -22,6 +25,14 @@ export function ConfirmDialog({
       <p style={{ margin: 0, fontSize: 14, color: "var(--hc-text-secondary)" }}>
         {message}
       </p>
+      {error ? (
+        <Banner
+          tone="danger"
+          title="Cannot complete action"
+          message={error}
+          testId="confirm-dialog-error"
+        />
+      ) : null}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <button
           type="button"

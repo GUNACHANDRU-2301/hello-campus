@@ -35,6 +35,12 @@ export function createDepartmentsRoutes(
     validateRequest({ params: idParamsSchema, body: updateDepartmentSchema }),
     controller.update
   );
+  router.delete(
+    '/:id',
+    requirePermissions('departments:write'),
+    validateRequest({ params: idParamsSchema }),
+    controller.remove
+  );
 
   return router;
 }
