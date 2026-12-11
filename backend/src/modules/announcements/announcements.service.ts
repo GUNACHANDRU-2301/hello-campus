@@ -5,6 +5,7 @@ import {
   validateAnnouncementImagesBatch,
 } from '../files/imageValidator';
 import type { StorageProvider } from '../files/storage.interface';
+import type { PushOutboxService } from '../notifications/pushOutbox.service';
 import {
   assertCanModifyAnnouncement,
   buildCreateAuditSummary,
@@ -53,7 +54,8 @@ export interface AnnouncementsService {
 /** Coordinates announcement CRUD, read visibility, edited indicator, and soft deletion. */
 export function createAnnouncementsService(
   repo: AnnouncementsRepository,
-  storage: StorageProvider
+  storage: StorageProvider,
+  pushOutbox?: Pick<PushOutboxService, 'triggerFlush'>
 ): AnnouncementsService {
   return {
     async listAnnouncements(actor, query) {
@@ -135,6 +137,7 @@ export function createAnnouncementsService(
             summary: buildCreateAuditSummary(body),
           },
         });
+        pushOutbox?.triggerFlush();
         return mapAnnouncementToDto(created);
       } catch (err) {
         await Promise.all(savedHandles.map((img) => storage.delete(img.storageKey)));

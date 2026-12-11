@@ -49,5 +49,27 @@ export async function insertNotificationsInTx(
 
   if (data.length === 0) return 0;
   const res = await tx.notification.createMany({ data, skipDuplicates: true });
+
+  const outboxClient = (
+    tx as unknown as {
+      readonly pushDeliveryOutbox?: {
+        createMany(args: { data: unknown; skipDuplicates: boolean }): Promise<unknown>;
+      };
+    }
+  ).pushDeliveryOutbox;
+  if (outboxClient) {
+    await outboxClient.createMany({
+      data: data.map((item) => ({
+        userId: item.userId,
+        dedupeKey: item.dedupeKey,
+        title: item.title,
+        body: item.body,
+        targetKind: item.targetKind,
+        targetId: item.targetId,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
   return res.count;
 }

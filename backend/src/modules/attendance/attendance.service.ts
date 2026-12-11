@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from '../../errors/App
 import { hasAnyPermission } from '../../middleware/rbacMiddleware';
 import { assertDepartmentScope } from '../../middleware/scopeHelpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
+import type { PushOutboxService } from '../notifications/pushOutbox.service';
 import {
   assertValidClassAttendanceRecords,
   computeEditWindowDeadline,
@@ -51,7 +52,10 @@ export interface AttendanceService {
 }
 
 /** Coordinates student summaries, faculty slot roll-call, 24h edit lock, and HOD overrides. */
-export function createAttendanceService(repo: AttendanceRepository): AttendanceService {
+export function createAttendanceService(
+  repo: AttendanceRepository,
+  pushOutbox?: Pick<PushOutboxService, 'triggerFlush'>
+): AttendanceService {
   async function assertPublishedTeachingSlot(slotId: string): Promise<SlotWithContextRecord> {
     const slot = await repo.findSlotWithContext(slotId);
     if (!slot) throw new NotFoundError('Timetable slot not found');
@@ -218,6 +222,7 @@ export function createAttendanceService(repo: AttendanceRepository): AttendanceS
           status: toDbAttendanceStatus(rec.status),
         })),
       });
+      pushOutbox?.triggerFlush();
 
       return {
         sessionId: saved.sessionId,

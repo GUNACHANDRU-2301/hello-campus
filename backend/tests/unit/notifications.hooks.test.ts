@@ -12,9 +12,11 @@ import { mapNotificationToDto } from '../../src/modules/notifications/notificati
 
 function makeMockTx() {
   const createMany = jest.fn().mockResolvedValue({ count: 1 });
+  const outboxCreateMany = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
     notificationPreference: { findMany: jest.fn().mockResolvedValue([]) },
     notification: { createMany },
+    pushDeliveryOutbox: { createMany: outboxCreateMany },
     studentProfile: { findMany: jest.fn().mockResolvedValue([{ id: 's-1', userId: 'u-stu1' }]) },
     timetableSlotFaculty: {
       findMany: jest.fn().mockResolvedValue([{ faculty: { userId: 'u-fac2' } }]),
@@ -72,6 +74,17 @@ describe('Notifications batching hooks & mapper unit tests', () => {
           targetKind: 'ANNOUNCEMENT',
           targetId: 'a-1',
           isUnread: true,
+        }),
+      ],
+    });
+    expect(mocks.pushDeliveryOutbox.createMany).toHaveBeenCalledWith({
+      skipDuplicates: true,
+      data: [
+        expect.objectContaining({
+          userId: 'u-keep',
+          dedupeKey: 'k1',
+          targetKind: 'ANNOUNCEMENT',
+          targetId: 'a-1',
         }),
       ],
     });

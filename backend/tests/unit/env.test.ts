@@ -86,4 +86,50 @@ describe('parseEnv', () => {
       })
     ).toThrow(/R2_ENDPOINT must be a valid https:\/\//);
   });
+
+  it('parses FCM environment variables with newline normalization and base64 JSON safely', () => {
+    expect(parseEnv(BASE_ENV).fcm).toEqual({ enabled: false });
+    expect(parseEnv({ ...BASE_ENV, FCM_ENABLED: 'true' }).fcm).toEqual({ enabled: true });
+
+    const withKey = parseEnv({
+      ...PROD_BASE_ENV,
+      FCM_ENABLED: 'true',
+      FIREBASE_PROJECT_ID: 'demo-project',
+      FIREBASE_CLIENT_EMAIL: 'fcm@demo-project.iam.gserviceaccount.com',
+      FIREBASE_PRIVATE_KEY: 'line1\\nline2',
+    });
+    expect(withKey.fcm).toEqual({
+      enabled: true,
+      projectId: 'demo-project',
+      clientEmail: 'fcm@demo-project.iam.gserviceaccount.com',
+      privateKey: 'line1\nline2',
+    });
+
+    const encoded = Buffer.from(
+      JSON.stringify({
+        project_id: 'b64-proj',
+        client_email: 'b64@proj.iam.gserviceaccount.com',
+        private_key: 'b64-line1\\nb64-line2',
+      })
+    ).toString('base64');
+    const withB64 = parseEnv({
+      ...PROD_BASE_ENV,
+      FCM_ENABLED: 'true',
+      FIREBASE_SERVICE_ACCOUNT_JSON_BASE64: encoded,
+    });
+    expect(withB64.fcm).toEqual({
+      enabled: true,
+      projectId: 'b64-proj',
+      clientEmail: 'b64@proj.iam.gserviceaccount.com',
+      privateKey: 'b64-line1\nb64-line2',
+    });
+
+    expect(() =>
+      parseEnv({
+        ...PROD_BASE_ENV,
+        FCM_ENABLED: 'true',
+        FIREBASE_SERVICE_ACCOUNT_JSON_BASE64: 'not-valid-base64-json',
+      })
+    ).toThrow(/FIREBASE_SERVICE_ACCOUNT_JSON_BASE64/);
+  });
 });

@@ -46,6 +46,11 @@ import { createNotificationsController } from './modules/notifications/notificat
 import type { NotificationsRepository } from './modules/notifications/notifications.repository';
 import { createNotificationsRoutes } from './modules/notifications/notifications.routes';
 import { createNotificationsService } from './modules/notifications/notifications.service';
+import { createPushDevicesController } from './modules/notifications/pushDevices.controller';
+import type { PushDevicesRepository } from './modules/notifications/pushDevices.repository';
+import { createPushDevicesService } from './modules/notifications/pushDevices.service';
+import type { PushOutboxService } from './modules/notifications/pushOutbox.service';
+import type { Logger } from 'pino';
 import { createRolesController } from './modules/roles/roles.controller';
 import type { RolesRepository } from './modules/roles/roles.repository';
 import { createRolesRoutes } from './modules/roles/roles.routes';
@@ -62,6 +67,7 @@ import { createUsersService } from './modules/users/users.service';
 
 export interface DomainRouteRepos {
   readonly env: AppEnv;
+  readonly logger?: Logger;
   readonly storage: StorageProvider;
   readonly requireAuth: RequestHandler;
   readonly authLimiter: RequestHandler;
@@ -80,6 +86,8 @@ export interface DomainRouteRepos {
   readonly announcementsRepo: AnnouncementsRepository;
   readonly materialsRepo: MaterialsRepository;
   readonly notificationsRepo: NotificationsRepository;
+  readonly pushDevicesRepo?: PushDevicesRepository;
+  readonly pushOutboxService?: PushOutboxService;
 }
 
 /** Mounts all versioned domain API routers onto Express. */
@@ -119,14 +127,14 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
   app.use(
     '/api/v1/timetables',
     createTimetablesRoutes(
-      createTimetablesController(createTimetablesService(r.timetablesRepo)),
+      createTimetablesController(createTimetablesService(r.timetablesRepo, r.pushOutboxService)),
       auth
     )
   );
   app.use(
     '/api/v1/attendance',
     createAttendanceRoutes(
-      createAttendanceController(createAttendanceService(r.attendanceRepo)),
+      createAttendanceController(createAttendanceService(r.attendanceRepo, r.pushOutboxService)),
       auth
     )
   );
@@ -138,7 +146,12 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
     '/api/v1/assignments',
     createAssignmentsRoutes(
       createAssignmentsController(
-        createAssignmentsService(r.assignmentsRepo, r.storage, r.env.maxUploadBytes)
+        createAssignmentsService(
+          r.assignmentsRepo,
+          r.storage,
+          r.env.maxUploadBytes,
+          r.pushOutboxService
+        )
       ),
       { requireAuth: r.requireAuth, maxUploadBytes: r.env.maxUploadBytes }
     )
@@ -155,7 +168,9 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
   app.use(
     '/api/v1/announcements',
     createAnnouncementsRoutes(
-      createAnnouncementsController(createAnnouncementsService(r.announcementsRepo, r.storage)),
+      createAnnouncementsController(
+        createAnnouncementsService(r.announcementsRepo, r.storage, r.pushOutboxService)
+      ),
       auth
     )
   );
@@ -163,7 +178,16 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
     '/api/v1/notifications',
     createNotificationsRoutes(
       createNotificationsController(createNotificationsService(r.notificationsRepo)),
-      auth
+      {
+        requireAuth: r.requireAuth,
+        ...(r.pushDevicesRepo
+          ? {
+              pushDevicesController: createPushDevicesController(
+                createPushDevicesService(r.pushDevicesRepo, r.logger)
+              ),
+            }
+          : {}),
+      }
     )
   );
 }

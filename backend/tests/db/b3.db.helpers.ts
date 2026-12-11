@@ -238,6 +238,9 @@ export async function cleanupB3Records(
       .catch(() => {});
   }
   if (userIds.length > 0) {
+    await prisma.pushDeliveryOutbox
+      .deleteMany({ where: { userId: { in: userIds } } })
+      .catch(() => {});
     await prisma.user.deleteMany({ where: { id: { in: userIds } } }).catch(() => {});
   }
   await disconnectPrisma().catch(() => {});

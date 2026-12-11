@@ -3,6 +3,7 @@ import { getHodDepartmentIds, isCampusAdmin } from '../../middleware/scopeHelper
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { sniffAndValidateFile } from '../files/fileSniffer';
 import type { StorageProvider } from '../files/storage.interface';
+import type { PushOutboxService } from '../notifications/pushOutbox.service';
 import {
   assertFacultyOwnsAssignmentScope,
   listPrivateAssignmentComments,
@@ -52,7 +53,8 @@ export interface AssignmentsService {
 export function createAssignmentsService(
   repo: AssignmentsRepository,
   storage: StorageProvider,
-  maxUploadBytes: number
+  maxUploadBytes: number,
+  pushOutbox?: Pick<PushOutboxService, 'triggerFlush'>
 ): AssignmentsService {
   async function saveValidatedFile(raw: {
     readonly buffer: Buffer;
@@ -123,7 +125,7 @@ export function createAssignmentsService(
       const target = targets[0]!;
       const savedFile = file ? await saveValidatedFile(file) : null;
       try {
-        return await repo.createAssignmentInTx({
+        const created = await repo.createAssignmentInTx({
           classId: target.classId,
           facultyId: target.facultyId,
           actorUserId: actor.id,
@@ -136,6 +138,8 @@ export function createAssignmentsService(
           allowLateSubmission: body.allowLateSubmission,
           file: savedFile,
         });
+        pushOutbox?.triggerFlush();
+        return created;
       } catch (err) {
         if (savedFile) await storage.delete(savedFile.storageKey);
         throw err;

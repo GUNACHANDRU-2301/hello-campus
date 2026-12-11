@@ -10,6 +10,7 @@ import {
   isCampusAdmin,
 } from '../../middleware/scopeHelpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
+import type { PushOutboxService } from '../notifications/pushOutbox.service';
 import { detectFacultyConflicts, validateDraftSlotsAgainstConfig } from './conflictDetector';
 import type { TimetablesRepository } from './timetables.repository';
 import type { SaveDraftInput, UpsertTimetableConfigInput } from './timetables.schema';
@@ -65,7 +66,10 @@ export interface TimetablesService {
 }
 
 /** Coordinates HOD manual draft/publish, span conflict checks, and published-only student/faculty views. */
-export function createTimetablesService(repo: TimetablesRepository): TimetablesService {
+export function createTimetablesService(
+  repo: TimetablesRepository,
+  pushOutbox?: Pick<PushOutboxService, 'triggerFlush'>
+): TimetablesService {
   function assertHodWriteScope(actor: AuthenticatedUser, departmentId: string): void {
     if (!actor.roles.includes('DEPARTMENT_ADMIN')) {
       throw new ForbiddenError('Only the department HOD can edit or publish timetables');
@@ -206,7 +210,9 @@ export function createTimetablesService(repo: TimetablesRepository): TimetablesS
         detectFacultyConflicts(candidateSlots, otherPublished);
       }
 
-      return repo.publishTimetable(timetableId, actor.id);
+      const published = await repo.publishTimetable(timetableId, actor.id);
+      pushOutbox?.triggerFlush();
+      return published;
     },
 
     async listAuditLogs(actor, classId) {

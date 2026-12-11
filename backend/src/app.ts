@@ -45,9 +45,22 @@ import {
   createMaterialsRepository,
 } from './modules/materials/materials.repository';
 import {
+  createFcmMessagingClient,
+  type FcmMessagingClient,
+} from './modules/notifications/fcmClient';
+import {
   createNotificationsRepository,
   type NotificationsRepository,
 } from './modules/notifications/notifications.repository';
+import {
+  createPushDevicesRepository,
+  type PushDevicesRepository,
+} from './modules/notifications/pushDevices.repository';
+import { createPushOutboxRepository } from './modules/notifications/pushOutbox.repository';
+import {
+  createPushOutboxService,
+  type PushOutboxService,
+} from './modules/notifications/pushOutbox.service';
 import { createRolesRepository, type RolesRepository } from './modules/roles/roles.repository';
 import {
   createTimetablesRepository,
@@ -77,6 +90,9 @@ export interface AppDependencies {
   readonly announcementsRepo?: AnnouncementsRepository;
   readonly materialsRepo?: MaterialsRepository;
   readonly notificationsRepo?: NotificationsRepository;
+  readonly pushDevicesRepo?: PushDevicesRepository;
+  readonly fcmClient?: FcmMessagingClient;
+  readonly pushOutboxService?: PushOutboxService;
   readonly storageProvider?: StorageProvider;
 }
 
@@ -114,8 +130,16 @@ export function createApp(deps: AppDependencies): Express {
   const { globalLimiter, authLimiter } = createRateLimiters(env);
   app.use(globalLimiter);
 
+  const fcmClient = deps.fcmClient ?? createFcmMessagingClient(env, logger);
+  const pushOutboxService =
+    deps.pushOutboxService ??
+    (prisma
+      ? createPushOutboxService(createPushOutboxRepository(prisma), fcmClient, logger)
+      : undefined);
+
   mountDomainRoutes(app, {
     env,
+    logger,
     storage,
     requireAuth: createAuthMiddleware(authRepo, env),
     authLimiter,
@@ -134,6 +158,9 @@ export function createApp(deps: AppDependencies): Express {
     announcementsRepo: deps.announcementsRepo ?? createAnnouncementsRepository(prisma!),
     materialsRepo: deps.materialsRepo ?? createMaterialsRepository(prisma!),
     notificationsRepo: deps.notificationsRepo ?? createNotificationsRepository(prisma!),
+    pushDevicesRepo:
+      deps.pushDevicesRepo ?? (prisma ? createPushDevicesRepository(prisma) : undefined),
+    pushOutboxService,
   });
 
   app.use(notFoundMiddleware);

@@ -26,6 +26,22 @@ const REDACT_PATHS = [
   '*.accessToken',
   'tokenHash',
   '*.tokenHash',
+  'fcmToken',
+  '*.fcmToken',
+  'deviceToken',
+  '*.deviceToken',
+  'previousToken',
+  '*.previousToken',
+  'token',
+  '*.token',
+  'privateKey',
+  '*.privateKey',
+  'private_key',
+  '*.private_key',
+  'firebasePrivateKey',
+  '*.firebasePrivateKey',
+  'FIREBASE_PRIVATE_KEY',
+  'FIREBASE_SERVICE_ACCOUNT_JSON_BASE64',
 ];
 
 /** Creates structured Pino logger with sensitive secret & credential redaction enabled. */

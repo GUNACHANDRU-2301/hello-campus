@@ -3,6 +3,8 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
+import { type FcmEnvConfig, parseFcmEnv } from './fcmEnv';
+
 export type NodeEnv = 'development' | 'test' | 'production';
 export type StorageProviderKind = 'local' | 'r2';
 
@@ -158,6 +160,7 @@ export interface AppEnv {
     readonly secretAccessKey: string;
     readonly region: string;
   };
+  readonly fcm?: FcmEnvConfig;
 }
 
 /** Parses and validates environment variables; throws descriptive Zod error on boot if invalid. */
@@ -169,6 +172,7 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
       .join('; ');
     throw new Error(`Invalid environment configuration: ${details}`);
   }
+  const fcm = parseFcmEnv(source);
   const d = parsed.data;
   const corsOrigins = d.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
@@ -204,6 +208,7 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
           },
         }
       : {}),
+    fcm,
   };
 }
 
