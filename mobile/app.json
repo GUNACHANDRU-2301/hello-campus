@@ -23,13 +23,24 @@
       ],
       "expo-image",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#B8F500",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": false
     },
     "android": {
       "package": "com.hellocampus.mobile",
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#B8F500",
         "foregroundImage": "./assets/android-icon-foreground.png",

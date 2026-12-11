@@ -3,15 +3,17 @@ import {
   DefaultTheme,
   NavigationContainer,
   type Theme as NavTheme,
+  useNavigationContainerRef,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { AdminWebPortalScreen } from '../screens/admin/AdminWebPortalScreen';
 import { ForcePasswordChangeScreen } from '../screens/auth/ForcePasswordChangeScreen';
 import { AnnouncementsScreen } from '../screens/shared/AnnouncementsScreen';
 import { MaterialsScreen } from '../screens/shared/MaterialsScreen';
 import { ProfileSettingsScreen } from '../screens/shared/ProfileSettingsScreen';
+import { useNotificationTapNavigation } from '../services/usePushNotificationsLifecycle';
 import { useSessionStore } from '../store/sessionStore';
 import { useTheme } from '../theme';
 import { AuthStack } from './AuthStack';
@@ -63,6 +65,10 @@ function RoleStack({ tabs }: { readonly tabs: React.ComponentType }) {
 export function RootNavigator() {
   const { theme, isDark } = useTheme();
   const session = useSessionStore((s) => s.session);
+  const navigationRef = useNavigationContainerRef<AppStackParamList>();
+  const [isNavReady, setIsNavReady] = useState(false);
+
+  useNotificationTapNavigation({ navigationRef, isNavReady, session });
 
   const navTheme = useMemo<NavTheme>(() => {
     const base = isDark ? DarkTheme : DefaultTheme;
@@ -83,7 +89,11 @@ export function RootNavigator() {
   const role = session?.user.role;
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => setIsNavReady(true)}
+      theme={navTheme}
+    >
       {!session ? (
         <AuthStack />
       ) : session.user.mustRotatePassword ? (

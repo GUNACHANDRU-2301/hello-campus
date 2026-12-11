@@ -7,6 +7,8 @@ import {
 } from '../api/authMapper';
 import { clearTokens, getAccessToken, getRefreshToken, saveTokenPair } from '../api/tokenStorage';
 import { getApiBaseUrl } from '../config/apiConfig';
+import { unregisterPushDeviceForUser } from '../services/pushNotifications';
+import { useSessionStore } from '../store/sessionStore';
 import type { AuthRepository, AuthSession, ChangePasswordInput } from './types';
 
 export { BackendNotConnectedError };
@@ -27,6 +29,8 @@ export const defaultAuthRepository: AuthRepository = {
   },
 
   async logout(): Promise<void> {
+    const currentUserId = useSessionStore.getState().session?.user.id;
+    await unregisterPushDeviceForUser(currentUserId);
     const refreshToken = await getRefreshToken();
     try {
       if (getApiBaseUrl()) {

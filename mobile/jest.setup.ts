@@ -91,6 +91,64 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
+jest.mock('expo-device', () => ({
+  isDevice: true,
+  modelName: 'Test Android Device',
+  deviceName: 'Test Device',
+}));
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  AppOwnership: { Expo: 'expo' },
+  ExecutionEnvironment: {
+    Bare: 'bare',
+    Standalone: 'standalone',
+    StoreClient: 'storeClient',
+  },
+  default: {
+    appOwnership: null,
+    executionEnvironment: 'standalone',
+    expoConfig: {
+      name: 'Hello Campus',
+      slug: 'hello-campus',
+      extra: { eas: { projectId: '028c8c19-a7ce-402b-a485-2c343794750d' } },
+    },
+  },
+}));
+
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: {
+    UNKNOWN: 0,
+    UNSPECIFIED: 1,
+    NONE: 2,
+    MIN: 3,
+    LOW: 4,
+    DEFAULT: 5,
+    HIGH: 6,
+    MAX: 7,
+  },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  requestPermissionsAsync: jest.fn(async () => ({
+    status: 'granted',
+    granted: true,
+    canAskAgain: true,
+  })),
+  getDevicePushTokenAsync: jest.fn(async () => ({
+    type: 'android',
+    data: 'mock-fcm-device-token-12345',
+  })),
+  addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  getLastNotificationResponseAsync: jest.fn(async () => null),
+}));
+
 jest.mock('react-native-reanimated', () => {
   const { View, Text, Image, ScrollView } = jest.requireActual('react-native');
   return {

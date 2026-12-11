@@ -1,8 +1,8 @@
 import { realAnnouncementRepository } from './announcementApiRepository';
 import { realAssignmentRepository } from './assignmentApiRepository';
 import { realAttendanceRepository } from './attendanceApiRepository';
-import { BackendNotConnectedError } from './authRepository';
 import { realMaterialRepository } from './materialApiRepository';
+import { realProfileRepository } from './profileApiRepository';
 import { realFacultyRepository, realTimetableRepository } from './timetableApiRepository';
 import type {
   AnnouncementRepository,
@@ -10,9 +10,7 @@ import type {
   AttendanceRepository,
   FacultyRepository,
   MaterialRepository,
-  NotificationPreferences,
   ProfileRepository,
-  ReadOnlyProfileDetails,
   TimetableRepository,
 } from './types';
 
@@ -42,19 +40,7 @@ export const defaultStudentHomeRepositories: StudentHomeRepositories = {
 
 export const defaultFacultyRepository: FacultyRepository = realFacultyRepository;
 
-export const defaultProfileRepository: ProfileRepository = {
-  async getProfile(): Promise<ReadOnlyProfileDetails> {
-    throw new BackendNotConnectedError();
-  },
-  async getNotificationPreferences(): Promise<NotificationPreferences> {
-    throw new BackendNotConnectedError();
-  },
-  async updateNotificationPreferences(
-    _prefs: NotificationPreferences
-  ): Promise<NotificationPreferences> {
-    throw new BackendNotConnectedError();
-  },
-};
+export const defaultProfileRepository: ProfileRepository = realProfileRepository;
 
 export interface FacultyHomeRepositories {
   readonly faculty: FacultyRepository;

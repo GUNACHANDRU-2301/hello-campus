@@ -36,6 +36,10 @@ yarn-error.*
 .env.*
 !.env.example
 
+# Firebase client configs (provide via EAS Secret File env vars, never commit)
+google-services.json
+GoogleService-Info.plist
+
 # typescript
 *.tsbuildinfo
 
