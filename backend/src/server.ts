@@ -2,6 +2,10 @@ import { createApp } from './app';
 import { loadEnvFiles, parseEnv } from './config/env';
 import { createLogger } from './lib/logger';
 import { disconnectPrisma, getPrismaClient } from './lib/prisma';
+import { createFcmMessagingClient } from './modules/notifications/fcmClient';
+import { createPushOutboxRepository } from './modules/notifications/pushOutbox.repository';
+import { createPushOutboxService } from './modules/notifications/pushOutbox.service';
+import { createGracefulShutdownHandler, createPushOutboxWorker } from './modules/notifications/pushOutbox.worker';
 
 function startServer(): void {
   loadEnvFiles();
@@ -9,21 +13,32 @@ function startServer(): void {
   const logger = createLogger(env);
   const prisma = getPrismaClient(env.databaseUrl);
 
-  const app = createApp({ env, logger });
+  const fcmClient = createFcmMessagingClient(env, logger);
+  const pushOutboxService = createPushOutboxService(
+    createPushOutboxRepository(prisma),
+    fcmClient,
+    logger
+  );
+  const outboxWorker = fcmClient.isEnabled()
+    ? createPushOutboxWorker(pushOutboxService, { logger })
+    : null;
+
+  const app = createApp({ env, logger, fcmClient, pushOutboxService });
   const listenHost = env.host ?? '0.0.0.0';
   const server = app.listen(env.port, listenHost, () => {
     logger.info(
       { host: listenHost, port: env.port, environment: env.nodeEnv },
       'Hello Campus backend listening'
     );
+    outboxWorker?.start();
   });
 
-  const shutdown = (signal: string) => {
-    logger.info({ signal }, 'Shutting down Hello Campus backend');
-    server.close(() => {
-      void disconnectPrisma().finally(() => process.exit(0));
-    });
-  };
+  const shutdown = createGracefulShutdownHandler({
+    server,
+    outboxWorker,
+    disconnectPrisma,
+    logger,
+  });
 
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));

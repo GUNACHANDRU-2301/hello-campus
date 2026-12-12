@@ -137,6 +137,13 @@ export function createApp(deps: AppDependencies): Express {
       ? createPushOutboxService(createPushOutboxRepository(prisma), fcmClient, logger)
       : undefined);
 
+  if (pushOutboxService) {
+    app.use('/api/v1', (_req, _res, next) => {
+      pushOutboxService.triggerWakeFlush();
+      next();
+    });
+  }
+
   mountDomainRoutes(app, {
     env,
     logger,

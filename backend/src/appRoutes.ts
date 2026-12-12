@@ -93,7 +93,17 @@ export interface DomainRouteRepos {
 /** Mounts all versioned domain API routers onto Express. */
 export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
   const auth = { requireAuth: r.requireAuth };
-  app.use(createHealthRoutes(createHealthController(createHealthService(r.healthRepo, r.env))));
+  app.use(
+    createHealthRoutes(
+      createHealthController(
+        createHealthService(
+          r.healthRepo,
+          r.env,
+          r.pushOutboxService ? () => r.pushOutboxService?.triggerWakeFlush() : undefined
+        )
+      )
+    )
+  );
   app.use(
     '/api/v1/auth',
     createAuthRoutes(createAuthController(createAuthService(r.authRepo, r.env)), {

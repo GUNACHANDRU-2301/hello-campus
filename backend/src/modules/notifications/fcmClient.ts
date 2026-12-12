@@ -39,6 +39,13 @@ export interface FcmMessagingClient {
   sendMulticast(input: FcmMulticastInput): Promise<FcmMulticastResult>;
 }
 
+const TOKEN_LIKE_PATTERN = /[A-Za-z0-9_-]{24,}:[A-Za-z0-9_-]{20,}|[A-Za-z0-9:_-]{80,}/g;
+
+/** Strips any accidental token-like strings from FCM error text before persistence. */
+export function sanitizeFcmErrorMessage(raw: string): string {
+  return raw.replace(TOKEN_LIKE_PATTERN, '[REDACTED_TOKEN]').slice(0, 300);
+}
+
 function getOrCreateFirebaseApp(
   projectId: string,
   clientEmail: string,
@@ -140,7 +147,7 @@ export function createFcmMessagingClient(
             if (item.success || !item.error) return;
             const code = item.error.code;
             if (!firstErrorMessage) {
-              firstErrorMessage = `${code}: ${item.error.message}`.slice(0, 300);
+              firstErrorMessage = sanitizeFcmErrorMessage(`${code}: ${item.error.message}`);
             }
             if (PERMANENT_INVALID_TOKEN_CODES.has(code)) {
               const badToken = chunk[idx];
@@ -153,9 +160,8 @@ export function createFcmMessagingClient(
           failureCount += chunk.length;
           hasTransientFailure = true;
           if (!firstErrorMessage) {
-            firstErrorMessage = (err instanceof Error ? err.message : 'FCM batch error').slice(
-              0,
-              300
+            firstErrorMessage = sanitizeFcmErrorMessage(
+              err instanceof Error ? err.message : 'FCM batch error'
             );
           }
         }

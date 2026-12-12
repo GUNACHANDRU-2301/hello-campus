@@ -64,6 +64,7 @@ enum NotificationTargetKind {
 
 enum PushDeliveryStatus {
   PENDING
+  PROCESSING
   SENT
   FAILED
   SKIPPED_NO_CREDENTIALS
@@ -728,6 +729,8 @@ model PushDeliveryOutbox {
   status        PushDeliveryStatus     @default(PENDING)
   attempts      Int                    @default(0)
   nextAttemptAt DateTime               @default(now()) @map("next_attempt_at")
+  lockedAt      DateTime?              @map("locked_at")
+  lockedBy      String?                @map("locked_by") @db.VarChar(64)
   lastError     String?                @map("last_error") @db.VarChar(300)
   processedAt   DateTime?              @map("processed_at")
   createdAt     DateTime               @default(now()) @map("created_at")
@@ -735,5 +738,6 @@ model PushDeliveryOutbox {
 
   @@unique([userId, dedupeKey])
   @@index([status, nextAttemptAt])
+  @@index([status, lockedAt])
   @@map("push_delivery_outbox")
 }

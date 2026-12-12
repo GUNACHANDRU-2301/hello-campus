@@ -10,7 +10,8 @@ export interface HealthService {
 /** Provides liveness (event loop) and readiness (PostgreSQL ping) diagnostics. */
 export function createHealthService(
   repo: HealthRepository,
-  env: Pick<AppEnv, 'nodeEnv'>
+  env: Pick<AppEnv, 'nodeEnv'>,
+  onDatabaseReady?: () => void
 ): HealthService {
   return {
     getLiveness(): HealthResponseDto {
@@ -24,6 +25,9 @@ export function createHealthService(
     },
     async getReadiness() {
       const dbUp = await repo.pingDatabase();
+      if (dbUp) {
+        onDatabaseReady?.();
+      }
       return {
         statusCode: dbUp ? 200 : 503,
         body: {
