@@ -87,7 +87,7 @@ export function buildSubstitutionsAuthzFixture() {
   return {
     deptA, deptB, clsA, slotAId, slotBusyId,
     hodAUser, hodBUser, facOrigUser, facSubUser, facIdleUser, stuUser,
-    facOrigProfId, facSubProfId, facBusyProfId, stuProfileId,
+    facOrigProfId, facSubProfId, facBusyProfId, facIdleProfId, stuProfileId,
     authRepo, slotA, slotBusy, attSlotA, candidates, profByUser, ttConfig, baseTimetable,
   };
 }

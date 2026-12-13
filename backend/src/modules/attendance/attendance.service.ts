@@ -186,7 +186,6 @@ export function createAttendanceService(
 
       const validStudentIds = new Set(classStudents.map((s) => s.studentId));
       assertValidClassAttendanceRecords(input.records, validStudentIds);
-
       const now = new Date();
       const { action, withinWindow } = resolveAttendanceSubmitAction({
         existingSession: existing,
@@ -200,6 +199,7 @@ export function createAttendanceService(
 
       const effectiveCode = slot.courseCode.trim() || slot.courseTitle.trim().slice(0, 32);
       const saved = await repo.saveSessionInTransaction({
+        actor,
         existingSessionId: existing?.id ?? null,
         slotId: slot.id,
         classId: slot.classId,
@@ -234,7 +234,7 @@ export function createAttendanceService(
         sessionId: saved.sessionId,
         slotId: slot.id,
         date: dateStr,
-        action,
+        action: saved.action ?? action,
         recordCount: saved.recordCount,
         submittedAtIso: saved.submittedAtIso,
         editableUntilIso: saved.editableUntilIso,

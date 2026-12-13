@@ -8,6 +8,7 @@ import {
 } from './attendance.substitutions';
 import type {
   ActiveSlotSubstitutionRecord,
+  AttendanceAuditAction,
   AttendanceAuditLogDto,
   LowAttendanceCandidate,
   SaveAttendanceTxInput,
@@ -80,6 +81,7 @@ export interface AttendanceRepository {
   } | null>;
   saveSessionInTransaction(input: SaveAttendanceTxInput): Promise<{
     readonly sessionId: string;
+    readonly action?: AttendanceAuditAction;
     readonly submittedAtIso: string;
     readonly editableUntilIso: string;
     readonly recordCount: number;

@@ -1,27 +1,33 @@
-import { type PrismaClient, SubstitutionStatus, TimetableStatus } from '@prisma/client';
+import { type Prisma, type PrismaClient, SubstitutionStatus, TimetableStatus } from '@prisma/client';
 
 import { ForbiddenError, ValidationError } from '../../errors/AppError';
 import { hasAnyPermission } from '../../middleware/rbacMiddleware';
 import { assertDepartmentScope } from '../../middleware/scopeHelpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
-import { mapAttendanceSlotRow } from './attendance.mutations';
+import { mapAttendanceSlotRow } from './attendance.mappers';
 import type { AttendanceRepository } from './attendance.repository';
 import type { ActiveSlotSubstitutionRecord, SlotWithContextRecord } from './attendance.types';
 
-export async function resolveSubstitutionAwareSlotAccess(
-  repo: AttendanceRepository,
-  actor: AuthenticatedUser,
-  slot: SlotWithContextRecord,
-  sessionDate: Date,
-  intent: 'read' | 'write'
-) {
+export interface EvaluatedSlotAccess {
+  readonly isAssignedFaculty: boolean;
+  readonly facultyId: string;
+  readonly canCorrect: boolean;
+  readonly substitute: boolean;
+  readonly substituted: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
+}
+
+/** Pure authorization evaluation shared by pre-transaction reads and locked write transactions. */
+export function evaluateSubstitutionSlotAccess(params: {
+  readonly actor: AuthenticatedUser;
+  readonly slot: SlotWithContextRecord;
+  readonly faculty: { readonly id: string } | null;
+  readonly activeSub: ActiveSlotSubstitutionRecord | null;
+  readonly intent: 'read' | 'write';
+}): EvaluatedSlotAccess {
+  const { actor, slot, faculty, activeSub, intent } = params;
   const canCorrect = hasAnyPermission(actor.permissions, ['attendance:correct']);
-  const [faculty, activeSub] = await Promise.all([
-    repo.findFacultyProfileByUserId(actor.id),
-    repo.findActiveSubstitutionForSlotOnDate
-      ? repo.findActiveSubstitutionForSlotOnDate(slot.id, sessionDate)
-      : Promise.resolve(null),
-  ]);
 
   if (activeSub) {
     if (faculty && activeSub.substituteFacultyId === faculty.id) {
@@ -96,6 +102,22 @@ export async function resolveSubstitutionAwareSlotAccess(
   throw new ForbiddenError('Faculty may only mark attendance for their own timetable slots');
 }
 
+export async function resolveSubstitutionAwareSlotAccess(
+  repo: AttendanceRepository,
+  actor: AuthenticatedUser,
+  slot: SlotWithContextRecord,
+  sessionDate: Date,
+  intent: 'read' | 'write'
+): Promise<EvaluatedSlotAccess> {
+  const [faculty, activeSub] = await Promise.all([
+    repo.findFacultyProfileByUserId(actor.id),
+    repo.findActiveSubstitutionForSlotOnDate
+      ? repo.findActiveSubstitutionForSlotOnDate(slot.id, sessionDate)
+      : Promise.resolve(null),
+  ]);
+  return evaluateSubstitutionSlotAccess({ actor, slot, faculty, activeSub, intent });
+}
+
 export async function listActiveSubstitutionsForFacultyOnDate(
   prisma: PrismaClient,
   facultyId: string,
@@ -160,11 +182,11 @@ export async function listSubstitutePublishedSlotsForFacultyOnDate(
 }
 
 export async function findActiveSubstitutionForSlotOnDate(
-  prisma: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   slotId: string,
   sessionDate: Date
 ): Promise<ActiveSlotSubstitutionRecord | null> {
-  const row = await prisma.facultySubstitution.findFirst({
+  const row = await db.facultySubstitution.findFirst({
     where: {
       timetableSlotId: slotId,
       date: sessionDate,

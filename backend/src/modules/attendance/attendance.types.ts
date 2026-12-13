@@ -1,5 +1,7 @@
 import type { AttendanceStatus } from '@prisma/client';
 
+import type { AuthenticatedUser } from '../auth/auth.types';
+
 export type ApiAttendanceStatus = 'present' | 'absent' | 'late' | 'onDuty';
 
 export type AttendanceAuditAction =
@@ -135,6 +137,7 @@ export interface SlotWithContextRecord {
 }
 
 export interface SaveAttendanceTxInput {
+  readonly actor?: AuthenticatedUser;
   readonly existingSessionId: string | null;
   readonly slotId: string;
   readonly classId: string;

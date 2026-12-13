@@ -13,6 +13,42 @@ import type {
   SlotWithContextRecord,
 } from './attendance.types';
 
+/** Maps a Prisma `TimetableSlot` query row into `SlotWithContextRecord`. */
+export function mapAttendanceSlotRow(row: {
+  id: string;
+  timetableId: string;
+  dayOrder: number;
+  periodNumber: number;
+  periodSpan: number;
+  slotType: 'THEORY' | 'PRACTICAL' | 'PROJECT' | 'LIBRARY' | 'FREE';
+  courseCode: string;
+  courseTitle: string;
+  room: string;
+  timetable: {
+    status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    classId: string;
+    classSection: { code: string; departmentId: string };
+  };
+  facultyLinks: readonly { facultyId: string }[];
+}): SlotWithContextRecord {
+  return {
+    id: row.id,
+    timetableId: row.timetableId,
+    timetableStatus: row.timetable.status,
+    classId: row.timetable.classId,
+    classCode: row.timetable.classSection.code,
+    departmentId: row.timetable.classSection.departmentId,
+    dayOrder: row.dayOrder,
+    periodNumber: row.periodNumber,
+    periodSpan: row.periodSpan,
+    slotType: row.slotType,
+    courseCode: row.courseCode,
+    courseTitle: row.courseTitle,
+    room: row.room,
+    facultyIds: row.facultyLinks.map((link) => link.facultyId),
+  };
+}
+
 /** Maps a faculty's today matching timetable slots + existing sessions into response DTOs. */
 export function buildTodaySessionsList(params: {
   readonly slots: readonly SlotWithContextRecord[];

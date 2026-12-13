@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '../auth/auth.types';
 import type { SlotTypeValue, TimetableStatusValue } from '../timetables/timetables.types';
 
 export type SubstitutionStatusValue = 'ACTIVE' | 'CANCELLED';
@@ -62,6 +63,7 @@ export interface FacultyConflictWindow {
 }
 
 export interface CreateSubstitutionTxInput {
+  readonly actor: AuthenticatedUser;
   readonly timetableSlotId: string;
   readonly dateStr: string;
   readonly sessionDate: Date;
@@ -73,4 +75,20 @@ export interface CreateSubstitutionTxInput {
   readonly substituteFacultyId: string;
   readonly reason: string | null;
   readonly actorUserId: string;
+}
+
+export interface CancelSubstitutionTxInput {
+  readonly actor: AuthenticatedUser;
+  readonly substitutionId: string;
+  readonly timetableSlotId: string;
+  readonly sessionDate: Date;
+  readonly originalFacultyId: string;
+  readonly substituteFacultyId: string;
+  readonly classId: string;
+  readonly classCode: string;
+  readonly dateStr: string;
+  readonly periodLabel: string;
+  readonly courseTitle: string;
+  readonly actorUserId: string;
+  readonly cancelledAt: Date;
 }

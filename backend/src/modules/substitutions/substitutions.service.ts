@@ -66,9 +66,18 @@ export function createSubstitutionsService(
       assertCanManageClassSubstitution(actor, slot.departmentId);
 
       const sessionDate = toUtcDate(body.date);
-      const [calendarDay, substituteFaculty, existingStatus, conflictWindows] = await Promise.all([
+      const [
+        calendarDay,
+        substituteFaculty,
+        hasExistingAttendanceSession,
+        existingStatus,
+        conflictWindows,
+      ] = await Promise.all([
         repo.resolveCalendarDayForDate(sessionDate, slot.departmentId),
         repo.findSubstituteCandidate(body.substituteFacultyId),
+        repo.hasAttendanceSessionForSlotOnDate
+          ? repo.hasAttendanceSessionForSlotOnDate(slot.id, sessionDate)
+          : Promise.resolve(false),
         repo.findSlotSubstitutionStatus(slot.id, sessionDate),
         repo.findFacultyConflictWindowsOnDate(body.substituteFacultyId, slot.dayOrder, sessionDate),
       ]);
@@ -78,11 +87,13 @@ export function createSubstitutionsService(
         dateStr: body.date,
         calendarDay,
         substituteFaculty,
+        hasExistingAttendanceSession,
         existingStatusForSlotDate: existingStatus,
         conflictWindows,
       });
 
       const created = await repo.createInTransaction({
+        actor,
         timetableSlotId: slot.id,
         dateStr: body.date,
         sessionDate,
@@ -108,8 +119,26 @@ export function createSubstitutionsService(
         throw new ConflictError('Substitution has already been cancelled');
       }
 
+      const sessionDate = toUtcDate(existing.date);
+      if (repo.hasAttendanceSessionForSlotOnDate) {
+        const hasAttendance = await repo.hasAttendanceSessionForSlotOnDate(
+          existing.timetableSlotId,
+          sessionDate
+        );
+        if (hasAttendance) {
+          throw new ConflictError(
+            `Attendance has already been recorded for this class on ${existing.date}; substitution cannot be cancelled. Use attendance correction instead.`
+          );
+        }
+      }
+
       const cancelled = await repo.cancelInTransaction({
+        actor,
         substitutionId: existing.id,
+        timetableSlotId: existing.timetableSlotId,
+        sessionDate,
+        originalFacultyId: existing.originalFacultyId,
+        substituteFacultyId: existing.substituteFacultyId,
         classId: existing.classId,
         classCode: existing.classCode,
         dateStr: existing.date,

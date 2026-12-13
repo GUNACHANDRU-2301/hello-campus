@@ -35,11 +35,18 @@ export function validateSubstitutionRequest(params: {
   readonly dateStr: string;
   readonly calendarDay: { readonly dayOrder: number | null; readonly isHoliday: boolean } | null;
   readonly substituteFaculty: SubstituteFacultyCandidate | null;
+  readonly hasExistingAttendanceSession?: boolean;
   readonly existingStatusForSlotDate: 'ACTIVE' | 'CANCELLED' | null;
   readonly conflictWindows: readonly FacultyConflictWindow[];
 }): { readonly originalFacultyId: string } {
-  const { slot, calendarDay, substituteFaculty, existingStatusForSlotDate, conflictWindows } =
-    params;
+  const {
+    slot,
+    calendarDay,
+    substituteFaculty,
+    hasExistingAttendanceSession,
+    existingStatusForSlotDate,
+    conflictWindows,
+  } = params;
 
   if (!slot) throw new NotFoundError('Timetable slot not found');
   if (slot.timetableStatus !== 'PUBLISHED') {
@@ -69,6 +76,12 @@ export function validateSubstitutionRequest(params: {
     slot.facultyIds.includes(substituteFaculty.id)
   ) {
     throw new ValidationError('Substitute faculty cannot be the same as the original faculty');
+  }
+
+  if (hasExistingAttendanceSession) {
+    throw new ConflictError(
+      `Attendance has already been recorded for this class on ${params.dateStr}; substitution cannot be assigned. Use attendance correction instead.`
+    );
   }
 
   if (existingStatusForSlotDate === 'ACTIVE') {

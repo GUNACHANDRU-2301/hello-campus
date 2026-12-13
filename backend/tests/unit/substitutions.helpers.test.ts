@@ -1,4 +1,11 @@
-import { ConflictError, NotFoundError, ValidationError } from '../../src/errors/AppError';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../src/errors/AppError';
+import { evaluateSubstitutionSlotAccess } from '../../src/modules/attendance/attendance.substitutions';
+import type { AuthenticatedUser } from '../../src/modules/auth/auth.types';
 import { validateSubstitutionRequest } from '../../src/modules/substitutions/substitutions.helpers';
 import type {
   FacultyConflictWindow,
@@ -187,5 +194,116 @@ describe('Substitutions Validation & Timetable Overlay Unit Tests', () => {
     });
     expect(facOverlay[0]?.substitute).toBe(true);
     expect(facOverlay[0]?.originalFacultyName).toBe('Dr. K Rao');
+  });
+
+  it('rejects substitution if attendance session exists and allows reactivation after cancellation', () => {
+    expect(() =>
+      validateSubstitutionRequest({
+        slot: BASE_SLOT,
+        dateStr: '2026-12-14',
+        calendarDay: { dayOrder: 2, isHoliday: false },
+        substituteFaculty: ACTIVE_SUB_CANDIDATE,
+        hasExistingAttendanceSession: true,
+        existingStatusForSlotDate: null,
+        conflictWindows: [],
+      })
+    ).toThrow(ConflictError);
+
+    expect(() =>
+      validateSubstitutionRequest({
+        slot: BASE_SLOT,
+        dateStr: '2026-12-14',
+        calendarDay: { dayOrder: 2, isHoliday: false },
+        substituteFaculty: ACTIVE_SUB_CANDIDATE,
+        hasExistingAttendanceSession: true,
+        existingStatusForSlotDate: 'CANCELLED',
+        conflictWindows: [],
+      })
+    ).toThrow(ConflictError);
+
+    expect(
+      validateSubstitutionRequest({
+        slot: BASE_SLOT,
+        dateStr: '2026-12-14',
+        calendarDay: { dayOrder: 2, isHoliday: false },
+        substituteFaculty: ACTIVE_SUB_CANDIDATE,
+        hasExistingAttendanceSession: false,
+        existingStatusForSlotDate: 'CANCELLED',
+        conflictWindows: [],
+      })
+    ).toEqual({ originalFacultyId: 'fac-orig' });
+  });
+
+  it('evaluates attendance slot ownership consistently for original, substitute, idle faculty, and HOD', () => {
+    const slot = { ...BASE_SLOT, courseCode: 'DBMS' };
+    const activeSub = {
+      id: 'sub-1',
+      timetableSlotId: slot.id,
+      originalFacultyId: 'fac-orig',
+      originalFacultyName: 'Dr. K Rao',
+      substituteFacultyId: 'fac-sub',
+      substituteFacultyName: 'Dr. Meera Sen',
+    };
+    const mkUser = (id: string, permissions: string[], deptId?: string): AuthenticatedUser => ({
+      id,
+      email: `${id}@campus.edu`,
+      fullName: id,
+      isActive: true,
+      tokenVersion: 0,
+      mustRotatePassword: false,
+      roles: deptId ? ['DEPARTMENT_ADMIN'] : ['FACULTY'],
+      permissions,
+      assignments: deptId
+        ? [
+            {
+              roleCode: 'DEPARTMENT_ADMIN',
+              displayName: 'HOD',
+              scopeType: 'DEPARTMENT',
+              scopeId: deptId,
+              isWebOnly: true,
+            },
+          ]
+        : [],
+    });
+
+    expect(() =>
+      evaluateSubstitutionSlotAccess({
+        actor: mkUser('u-orig', ['attendance:mark']),
+        slot,
+        faculty: { id: 'fac-orig' },
+        activeSub,
+        intent: 'write',
+      })
+    ).toThrow(ForbiddenError);
+
+    expect(
+      evaluateSubstitutionSlotAccess({
+        actor: mkUser('u-orig', ['attendance:mark']),
+        slot,
+        faculty: { id: 'fac-orig' },
+        activeSub,
+        intent: 'read',
+      })
+    ).toMatchObject({ isAssignedFaculty: false, substituted: true, substitute: false });
+
+    expect(
+      evaluateSubstitutionSlotAccess({
+        actor: mkUser('u-sub', ['attendance:mark']),
+        slot,
+        faculty: { id: 'fac-sub' },
+        activeSub,
+        intent: 'write',
+      })
+    ).toMatchObject({ isAssignedFaculty: true, substitute: true, substituted: false });
+
+    expect(() =>
+      evaluateSubstitutionSlotAccess({
+        actor: mkUser('u-hod-other', ['attendance:correct'], 'dept-other'),
+        slot,
+        faculty: null,
+        activeSub,
+        intent: 'write',
+      })
+    ).toThrow(ForbiddenError);
   });
 });

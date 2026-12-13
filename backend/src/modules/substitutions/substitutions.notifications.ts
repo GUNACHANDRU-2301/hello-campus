@@ -1,6 +1,40 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Prisma } from '@prisma/client';
 
 import { insertNotificationsInTx } from '../notifications/notifications.batchInsert';
+
+export async function recordSubstitutionAuditAndNotifyTx(
+  tx: Prisma.TransactionClient,
+  input: {
+    readonly substitutionId: string;
+    readonly action: 'CREATED' | 'CANCELLED';
+    readonly auditAction: 'SUBSTITUTION_CREATED' | 'SUBSTITUTION_CANCELLED';
+    readonly summary: string;
+    readonly metadata: Prisma.InputJsonValue;
+    readonly classId: string;
+    readonly classCode: string;
+    readonly dateStr: string;
+    readonly periodLabel: string;
+    readonly courseTitle: string;
+    readonly originalFacultyUserId: string;
+    readonly substituteFacultyUserId: string;
+    readonly substituteFacultyName: string;
+    readonly actorUserId: string;
+  }
+): Promise<number> {
+  await tx.substitutionAuditLog.create({
+    data: {
+      substitutionId: input.substitutionId,
+      classId: input.classId,
+      actorUserId: input.actorUserId,
+      action: input.auditAction,
+      summary: input.summary,
+      metadata: input.metadata,
+    },
+  });
+  return notifySubstitutionChangedTx(tx, input);
+}
 
 /** Batch-notifies substitute, original faculty, and class students on substitution create/cancel. */
 export async function notifySubstitutionChangedTx(
@@ -36,7 +70,7 @@ export async function notifySubstitutionChangedTx(
     input.action === 'CREATED'
       ? `${input.substituteFacultyName} will cover ${input.courseTitle} on ${input.dateStr}.`
       : `Substitution for ${input.courseTitle} on ${input.dateStr} was cancelled.`;
-  const keyPrefix = `sub:${input.substitutionId}:${input.action.toLowerCase()}:${Date.now()}`;
+  const keyPrefix = `sub:${input.substitutionId}:${input.action.toLowerCase()}:${Date.now()}-${randomUUID().slice(0, 8)}`;
 
   return insertNotificationsInTx(
     tx,

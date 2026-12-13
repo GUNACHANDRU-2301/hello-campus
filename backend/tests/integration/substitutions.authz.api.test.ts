@@ -27,6 +27,7 @@ describe('Substitutions API, Cross-Dept HOD Scope, Attendance & Timetable Integr
       findSlotWithContext: (id) => Promise.resolve(id === f.slotAId ? f.slotA : id === f.slotBusyId ? f.slotBusy : null),
       findSubstituteCandidate: (fid) => Promise.resolve(f.candidates.get(fid) ?? null),
       resolveCalendarDayForDate: () => Promise.resolve({ dayOrder: 1, isHoliday: false }),
+      hasAttendanceSessionForSlotOnDate: (sid) => Promise.resolve(submittedSessions.has(sid)),
       findSlotSubstitutionStatus: (sid, d) =>
         Promise.resolve(records.find((r) => r.timetableSlotId === sid && r.date === d.toISOString().slice(0, 10))?.status ?? null),
       findFacultyConflictWindowsOnDate: (fid, dayOrder) =>
@@ -153,7 +154,22 @@ describe('Substitutions API, Cross-Dept HOD Scope, Attendance & Timetable Integr
       .send({ timetableSlotId: f.slotAId, date: todayStr, substituteFacultyId: f.facSubProfId, reason: 'Workshop' })
       .expect(201);
     const subId = (createRes.body as { substitution: SubstitutionRecord }).substitution.id;
+    // Duplicate active substitution -> 409; HOD B cannot cancel (403)
+    await request(app)
+      .post('/api/v1/substitutions')
+      .set('Authorization', tokHodA)
+      .send({ timetableSlotId: f.slotAId, date: todayStr, substituteFacultyId: f.facIdleProfId })
+      .expect(409);
     await request(app).delete(`/api/v1/substitutions/${subId}`).set('Authorization', tokHodB).expect(403);
+
+    // Valid cancelled substitution reactivation before attendance -> 200 cancel, then 201 reactivate
+    await request(app).delete(`/api/v1/substitutions/${subId}`).set('Authorization', tokHodA).expect(200);
+    const reactivatedRes = await request(app)
+      .post('/api/v1/substitutions')
+      .set('Authorization', tokHodA)
+      .send({ timetableSlotId: f.slotAId, date: todayStr, substituteFacultyId: f.facSubProfId, reason: 'Workshop resumed' })
+      .expect(201);
+    const activeSubId = (reactivatedRes.body as { substitution: SubstitutionRecord }).substitution.id;
 
     // Substitute sees substitute=true in today-sessions and roster, and can mark; Original sees substituted=true & gets 403 on submit; Non-substitute gets 403
     const subToday = await request(app).get(`/api/v1/attendance/today-sessions?date=${todayStr}`).set('Authorization', tokSub).expect(200);
@@ -169,6 +185,14 @@ describe('Substitutions API, Cross-Dept HOD Scope, Attendance & Timetable Integr
     await request(app).post(`/api/v1/attendance/slots/${f.slotAId}/submit`).set('Authorization', tokOrig).send(payload).expect(403);
     await request(app).post(`/api/v1/attendance/slots/${f.slotAId}/submit`).set('Authorization', tokIdle).send(payload).expect(403);
     await request(app).post(`/api/v1/attendance/slots/${f.slotAId}/submit`).set('Authorization', tokSub).send(payload).expect(200);
+
+    // After attendance exists: both cancellation and substitution creation/reassignment fail with 409
+    await request(app).delete(`/api/v1/substitutions/${activeSubId}`).set('Authorization', tokHodA).expect(409);
+    await request(app)
+      .post('/api/v1/substitutions')
+      .set('Authorization', tokHodA)
+      .send({ timetableSlotId: f.slotAId, date: todayStr, substituteFacultyId: f.facIdleProfId })
+      .expect(409);
 
     // Student timetables/me returns substitute for todayStr without altering base
     const stuTt = await request(app).get(`/api/v1/timetables/me?date=${todayStr}`).set('Authorization', tokStu).expect(200);

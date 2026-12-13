@@ -143,6 +143,17 @@ describe('Faculty Substitutions Neon PostgreSQL DB Tests', () => {
     expect(outboxCount).toBeGreaterThanOrEqual(2);
     expect(baseLinks.some((l) => l.facultyId === fac3User.faculty!.id)).toBe(false);
 
+    // Clean cancel before attendance -> CANCELLED + cancel audit, then reactivate before marking attendance
+    const cancelRes = await request(app).delete(`/api/v1/substitutions/${subId}`).set('Authorization', `Bearer ${hodTok}`).expect(200);
+    expect((cancelRes.body as { substitution: { status: string } }).substitution.status).toBe('CANCELLED');
+    expect(await prisma.substitutionAuditLog.count({ where: { substitutionId: subId, action: 'SUBSTITUTION_CANCELLED' } })).toBe(1);
+
+    await request(app)
+      .post('/api/v1/substitutions')
+      .set('Authorization', `Bearer ${hodTok}`)
+      .send({ timetableSlotId: slot1Id, date: todayStr, substituteFacultyId: fac3User.faculty!.id, reason: 'Medical leave' })
+      .expect(201);
+
     // timetables/me shows substitute for student; attendance blocks original fac1 and allows fac3
     const stuTt = await request(app).get(`/api/v1/timetables/me?date=${todayStr}`).set('Authorization', `Bearer ${stu1Tok}`).expect(200);
     const sSlot = (stuTt.body as { timetable: { slots: { id: string; substitute?: boolean }[] } }).timetable.slots.find((s) => s.id === slot1Id);
@@ -152,9 +163,7 @@ describe('Faculty Substitutions Neon PostgreSQL DB Tests', () => {
     await request(app).post(`/api/v1/attendance/slots/${slot1Id}/submit`).set('Authorization', `Bearer ${fac1Tok}`).send(attBody).expect(403);
     await request(app).post(`/api/v1/attendance/slots/${slot1Id}/submit`).set('Authorization', `Bearer ${fac3Tok}`).send(attBody).expect(200);
 
-    // Cancel substitution -> CANCELLED + cancel audit
-    const cancelRes = await request(app).delete(`/api/v1/substitutions/${subId}`).set('Authorization', `Bearer ${hodTok}`).expect(200);
-    expect((cancelRes.body as { substitution: { status: string } }).substitution.status).toBe('CANCELLED');
-    expect(await prisma.substitutionAuditLog.count({ where: { substitutionId: subId, action: 'SUBSTITUTION_CANCELLED' } })).toBe(1);
+    // Once attendance exists, cancellation must be rejected with 409
+    await request(app).delete(`/api/v1/substitutions/${subId}`).set('Authorization', `Bearer ${hodTok}`).expect(409);
   }, 180_000);
 });
