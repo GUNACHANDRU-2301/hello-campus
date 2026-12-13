@@ -27,6 +27,7 @@ export async function notifyAnnouncementPublishedTx(
     readonly body: string;
     readonly audience: AnnouncementAudience;
     readonly targetClassId: string | null;
+    readonly targetClassIds?: readonly string[];
     readonly targetDepartmentId: string | null;
     readonly authorUserId: string;
     readonly publishedAt: Date;
@@ -35,14 +36,17 @@ export async function notifyAnnouncementPublishedTx(
   if (ann.publishedAt.getTime() > Date.now() + 60_000) return 0;
 
   const recipients = new Set<string>();
-  if (ann.audience === 'CLASS' && ann.targetClassId) {
+  const classIds = [
+    ...new Set([...(ann.targetClassId ? [ann.targetClassId] : []), ...(ann.targetClassIds ?? [])]),
+  ];
+  if (ann.audience === 'CLASS' && classIds.length > 0) {
     const [students, facLinks] = await Promise.all([
       tx.studentProfile.findMany({
-        where: { classId: ann.targetClassId },
+        where: { classId: { in: classIds } },
         select: { userId: true },
       }),
       tx.timetableSlotFaculty.findMany({
-        where: { slot: { timetable: { classId: ann.targetClassId, status: 'PUBLISHED' } } },
+        where: { slot: { timetable: { classId: { in: classIds }, status: 'PUBLISHED' } } },
         select: { faculty: { select: { userId: true } } },
       }),
     ]);

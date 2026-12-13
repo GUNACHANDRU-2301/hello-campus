@@ -2,7 +2,11 @@ import { ForbiddenError, NotFoundError } from '../../errors/AppError';
 import { assertDepartmentScope, isCampusAdmin } from '../../middleware/scopeHelpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { sanitizeFilename } from './fileSniffer';
-import type { FilesRepository, StoredFileAccessRecord } from './files.repository';
+import type {
+  AnnouncementFileAccessContext,
+  FilesRepository,
+  StoredFileAccessRecord,
+} from './files.repository';
 import type { StorageProvider } from './storage.interface';
 
 export interface AuthorizedFileDownload {
@@ -65,49 +69,78 @@ export function createFilesService(repo: FilesRepository, storage: StorageProvid
     throw new ForbiddenError('Access denied for requested submission file');
   }
 
-  async function assertAnnouncementImageAccess(
+  async function assertAnnouncementFileAccess(
     actor: AuthenticatedUser,
-    img: NonNullable<StoredFileAccessRecord['announcementImage']>
+    ann: AnnouncementFileAccessContext,
+    kindLabel: 'image' | 'attachment'
   ): Promise<void> {
-    if (img.deletedAt !== null) {
-      throw new NotFoundError('Announcement image is no longer available');
+    if (ann.deletedAt !== null) {
+      throw new NotFoundError(`Announcement ${kindLabel} is no longer available`);
     }
     if (!actor.permissions.includes('announcement:read')) {
-      throw new ForbiddenError('Insufficient permissions to view announcement images');
+      throw new ForbiddenError(`Insufficient permissions to view announcement ${kindLabel}s`);
     }
     if (isCampusAdmin(actor)) return;
-    if (img.publishedAt.getTime() > Date.now() && img.authorUserId !== actor.id) {
-      throw new NotFoundError('Announcement image is not yet published');
+    if (ann.publishedAt.getTime() > Date.now() && ann.authorUserId !== actor.id) {
+      throw new NotFoundError(`Announcement ${kindLabel} is not yet published`);
     }
-    if (img.audience === 'ALL') return;
+    if (ann.audience === 'ALL') return;
+
+    const classIds = [
+      ...new Set([...(ann.targetClassId ? [ann.targetClassId] : []), ...(ann.targetClassIds ?? [])]),
+    ];
+    const classDeptIds = [
+      ...new Set([
+        ...(ann.targetClassDepartmentId ? [ann.targetClassDepartmentId] : []),
+        ...(ann.targetClassDepartmentIds ?? []),
+      ]),
+    ];
 
     if (actor.roles.includes('DEPARTMENT_ADMIN')) {
-      const deptId =
-        img.audience === 'DEPARTMENT' ? img.targetDepartmentId : img.targetClassDepartmentId;
-      if (!deptId) throw new ForbiddenError('Access denied for announcement image');
-      assertDepartmentScope(actor, deptId);
-      return;
+      if (ann.audience === 'DEPARTMENT') {
+        if (!ann.targetDepartmentId) {
+          throw new ForbiddenError(`Access denied for announcement ${kindLabel}`);
+        }
+        assertDepartmentScope(actor, ann.targetDepartmentId);
+        return;
+      }
+      if (classDeptIds.length === 0) {
+        throw new ForbiddenError(`Access denied for announcement ${kindLabel}`);
+      }
+      const hodDepts = actor.assignments
+        .filter((a) => a.roleCode === 'DEPARTMENT_ADMIN' && a.scopeType === 'DEPARTMENT')
+        .map((a) => a.scopeId);
+      if (classDeptIds.some((d) => hodDepts.includes(d))) return;
+      throw new ForbiddenError(`HOD cannot access ${kindLabel}s outside own department`);
     }
     if (actor.roles.includes('STUDENT')) {
       const student = await repo.findStudentContext(actor.id);
       if (!student) throw new ForbiddenError('Student profile not found');
-      if (img.audience === 'DEPARTMENT' && student.departmentId === img.targetDepartmentId) return;
-      if (img.audience === 'CLASS' && student.classId === img.targetClassId) return;
-      throw new ForbiddenError('Students cannot access images outside their announcement audience');
+      if (ann.audience === 'DEPARTMENT' && student.departmentId === ann.targetDepartmentId) return;
+      if (ann.audience === 'CLASS' && classIds.includes(student.classId)) return;
+      throw new ForbiddenError(
+        `Students cannot access ${kindLabel}s outside their announcement audience`
+      );
     }
     if (actor.roles.includes('FACULTY')) {
-      if (img.authorUserId === actor.id) return;
-      if (img.audience === 'DEPARTMENT' && img.targetDepartmentId) {
+      if (ann.authorUserId === actor.id) return;
+      if (ann.audience === 'DEPARTMENT' && ann.targetDepartmentId) {
         const deptIds = await repo.findFacultyDepartmentIds(actor.id);
-        if (deptIds.includes(img.targetDepartmentId)) return;
+        if (deptIds.includes(ann.targetDepartmentId)) return;
       }
-      if (img.audience === 'CLASS' && img.targetClassId) {
+      if (ann.audience === 'CLASS' && classIds.length > 0) {
         const facultyId = await repo.findFacultyProfileId(actor.id);
-        if (facultyId && (await repo.facultyTeachesClass(facultyId, img.targetClassId))) return;
+        if (facultyId) {
+          for (const cid of classIds) {
+            if (await repo.facultyTeachesClass(facultyId, cid)) return;
+          }
+        }
       }
-      throw new ForbiddenError('Faculty cannot access images outside their teaching audience');
+      throw new ForbiddenError(
+        `Faculty cannot access ${kindLabel}s outside their teaching audience`
+      );
     }
-    throw new ForbiddenError('Access denied for announcement image');
+    throw new ForbiddenError(`Access denied for announcement ${kindLabel}`);
   }
 
   return {
@@ -122,7 +155,9 @@ export function createFilesService(repo: FilesRepository, storage: StorageProvid
       } else if (file.assignmentBrief) {
         await assertClassSharedFileAccess(actor, file.assignmentBrief);
       } else if (file.announcementImage) {
-        await assertAnnouncementImageAccess(actor, file.announcementImage);
+        await assertAnnouncementFileAccess(actor, file.announcementImage, 'image');
+      } else if (file.announcementAttachment) {
+        await assertAnnouncementFileAccess(actor, file.announcementAttachment, 'attachment');
       } else if (!isCampusAdmin(actor) && file.uploadedByUserId !== actor.id) {
         throw new ForbiddenError('Access denied for unlinked file');
       }

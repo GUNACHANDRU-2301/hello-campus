@@ -55,6 +55,7 @@ export async function buildB5FileDownloadStubs(tmpDir: string) {
     assignmentBrief: null,
     assignmentSubmission: null,
     announcementImage: img,
+    announcementAttachment: null,
   });
 
   const filesMap = new Map<string, StoredFileAccessRecord>([

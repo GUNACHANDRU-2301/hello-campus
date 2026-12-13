@@ -79,3 +79,38 @@ export function createMultiFileUploadMiddleware(
     });
   };
 }
+
+/** Accepts multipart announcement uploads with up to 3 carousel images and 5 attachments. */
+export function createAnnouncementUploadMiddleware(
+  maxImages: number,
+  maxAttachments: number,
+  maxAttachmentBytes: number
+): RequestHandler {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: maxAttachmentBytes, files: maxImages + maxAttachments },
+  }).fields([
+    { name: 'images', maxCount: maxImages },
+    { name: 'attachments', maxCount: maxAttachments },
+  ]);
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.is('multipart/form-data')) {
+      next();
+      return;
+    }
+    upload(req, res, (err: unknown) => {
+      if (err) {
+        const cap =
+          err instanceof multer.MulterError && err.field === 'images'
+            ? maxImages
+            : err instanceof multer.MulterError && err.field === 'attachments'
+              ? maxAttachments
+              : maxImages + maxAttachments;
+        handleMulterError(err, cap, next);
+        return;
+      }
+      next();
+    });
+  };
+}

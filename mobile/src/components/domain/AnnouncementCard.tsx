@@ -36,6 +36,7 @@ export function AnnouncementCard({ item, timeLabel, onPress, testID }: Announcem
   const { spacing } = theme;
   const priorityMeta = item.priority !== 'normal' ? PRIORITY_META[item.priority] : null;
   const leadImage = item.images?.[0];
+  const attachmentCount = item.attachments?.length ?? 0;
   const showRegisterTag =
     isSafeHttpsUrl(item.registrationUrl) && !isDeadlinePassed(item.registrationDeadlineIso);
 
@@ -62,6 +63,14 @@ export function AnnouncementCard({ item, timeLabel, onPress, testID }: Announcem
             ) : null}
             {showRegisterTag ? (
               <Tag label="Register" tone="info" icon="external-link" size="sm" />
+            ) : null}
+            {attachmentCount > 0 ? (
+              <Tag
+                label={`${attachmentCount} file${attachmentCount > 1 ? 's' : ''}`}
+                tone="neutral"
+                icon="file"
+                size="sm"
+              />
             ) : null}
           </View>
           <View style={[styles.rightMeta, { gap: spacing[8] }]}>

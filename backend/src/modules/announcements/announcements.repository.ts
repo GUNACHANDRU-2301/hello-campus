@@ -66,13 +66,26 @@ function buildVisibilityWhere(
       { audience: 'DEPARTMENT', targetDepartmentId: { in: [...filter.hodDepartmentIds] } },
       {
         audience: 'CLASS',
-        targetClass: { departmentId: { in: [...filter.hodDepartmentIds] } },
+        OR: [
+          { targetClass: { departmentId: { in: [...filter.hodDepartmentIds] } } },
+          {
+            targetClasses: {
+              some: { classSection: { departmentId: { in: [...filter.hodDepartmentIds] } } },
+            },
+          },
+        ],
       }
     );
   }
   if (filter.studentClassId && filter.studentDepartmentId) {
     branches.push(
-      { audience: 'CLASS', targetClassId: filter.studentClassId },
+      {
+        audience: 'CLASS',
+        OR: [
+          { targetClassId: filter.studentClassId },
+          { targetClasses: { some: { classId: filter.studentClassId } } },
+        ],
+      },
       { audience: 'DEPARTMENT', targetDepartmentId: filter.studentDepartmentId }
     );
   }
@@ -85,7 +98,10 @@ function buildVisibilityWhere(
   if (filter.facultyPublishedClassIds.length > 0) {
     branches.push({
       audience: 'CLASS',
-      targetClassId: { in: [...filter.facultyPublishedClassIds] },
+      OR: [
+        { targetClassId: { in: [...filter.facultyPublishedClassIds] } },
+        { targetClasses: { some: { classId: { in: [...filter.facultyPublishedClassIds] } } } },
+      ],
     });
   }
 

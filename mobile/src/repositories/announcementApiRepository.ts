@@ -1,4 +1,5 @@
 import { apiRequest } from '../api/apiClient';
+import { appendPickedFileToFormData } from '../api/fileTransfer';
 import { getApiBaseUrl } from '../config/apiConfig';
 import type { SelectOption } from '../components';
 import type {
@@ -41,10 +42,22 @@ function resolveImageUrl(url: string): string {
 }
 
 function normalizeAnnouncement(item: AnnouncementItemModel): AnnouncementItemModel {
-  if (!item.images || item.images.length === 0) return item;
+  const hasImages = Boolean(item.images && item.images.length > 0);
+  const hasAtts = Boolean(item.attachments && item.attachments.length > 0);
+  if (!hasImages && !hasAtts) return item;
   return {
     ...item,
-    images: item.images.map((img) => ({ ...img, url: resolveImageUrl(img.url) })),
+    ...(hasImages
+      ? { images: item.images!.map((img) => ({ ...img, url: resolveImageUrl(img.url) })) }
+      : {}),
+    ...(hasAtts
+      ? {
+          attachments: item.attachments!.map((att) => ({
+            ...att,
+            downloadUrl: resolveImageUrl(att.downloadUrl),
+          })),
+        }
+      : {}),
   };
 }
 
@@ -100,6 +113,9 @@ function buildCreateFormData(input: CreateAnnouncementInput): FormData {
     const meta = inferImageFileMeta(img, idx);
     fd.append('images', { uri: img.url, name: meta.name, type: meta.type } as unknown as Blob);
   });
+  for (const att of input.attachments ?? []) {
+    appendPickedFileToFormData(fd, 'attachments', att);
+  }
   return fd;
 }
 
@@ -143,7 +159,10 @@ export const realAnnouncementRepository: AnnouncementRepository = {
   },
 
   async createAnnouncement(input: CreateAnnouncementInput): Promise<AnnouncementItemModel> {
-    if (input.images && input.images.length > 0) {
+    if (
+      (input.images && input.images.length > 0) ||
+      (input.attachments && input.attachments.length > 0)
+    ) {
       const formData = buildCreateFormData(input);
       const res = await apiRequest<BackendSingleAnnouncementResponse>('/api/v1/announcements', {
         method: 'POST',

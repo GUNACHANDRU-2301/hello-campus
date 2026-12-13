@@ -5,6 +5,7 @@
 export type UserRole = 'student' | 'faculty' | 'admin';
 
 export type {
+  AnnouncementAttachmentItem,
   AnnouncementAudience,
   AnnouncementCategory,
   AnnouncementImageItem,
@@ -14,6 +15,7 @@ export type {
   CreateAnnouncementInput,
   NotificationItemModel,
   NotificationTargetKind,
+  PickedAnnouncementAttachment,
   UpdateAnnouncementInput,
 } from './announcementModels';
 export type {

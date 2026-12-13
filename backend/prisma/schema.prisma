@@ -232,6 +232,7 @@ model ClassSection {
   materials          LearningMaterial[]
   contentAudits      AcademicContentAuditLog[]
   announcements      Announcement[]
+  announcementTargetClasses AnnouncementTargetClass[]
 
   @@unique([departmentId, code])
   @@index([departmentId])
@@ -469,7 +470,8 @@ model StoredFile {
   assignmentBrief      Assignment?           @relation("AssignmentBriefFile")
   assignmentSubmission AssignmentSubmission? @relation("SubmissionAttachmentFile")
   learningMaterial     LearningMaterial?     @relation("MaterialFile")
-  announcementImage    AnnouncementImage?    @relation("AnnouncementImageFile")
+  announcementImage    AnnouncementImage?      @relation("AnnouncementImageFile")
+  announcementAttachment AnnouncementAttachment? @relation("AnnouncementAttachmentFile")
 
   @@index([uploadedByUserId])
   @@map("stored_files")
@@ -605,6 +607,8 @@ model Announcement {
   deletedByUser        User?                  @relation("AnnouncementDeletedBy", fields: [deletedByUserId], references: [id], onDelete: SetNull)
   authorFaculty        FacultyProfile?        @relation(fields: [authorFacultyId], references: [id], onDelete: SetNull)
   images               AnnouncementImage[]
+  attachments          AnnouncementAttachment[]
+  targetClasses        AnnouncementTargetClass[]
   reads                AnnouncementRead[]
   audits               AnnouncementAuditLog[]
 
@@ -629,6 +633,31 @@ model AnnouncementImage {
 
   @@index([announcementId, sortOrder])
   @@map("announcement_images")
+}
+
+model AnnouncementAttachment {
+  id             String       @id @default(uuid()) @db.Uuid
+  announcementId String       @map("announcement_id") @db.Uuid
+  fileId         String       @unique @map("file_id") @db.Uuid
+  sortOrder      Int          @default(0) @map("sort_order")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  file           StoredFile   @relation("AnnouncementAttachmentFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([announcementId, sortOrder])
+  @@map("announcement_attachments")
+}
+
+model AnnouncementTargetClass {
+  id             String       @id @default(uuid()) @db.Uuid
+  announcementId String       @map("announcement_id") @db.Uuid
+  classId        String       @map("class_id") @db.Uuid
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  classSection   ClassSection @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, classId])
+  @@index([classId])
+  @@map("announcement_target_classes")
 }
 
 model AnnouncementRead {

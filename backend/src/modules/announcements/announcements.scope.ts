@@ -37,6 +37,19 @@ export async function resolveAnnouncementViewerContext(
   };
 }
 
+function resolveRowTargetClassIds(row: AnnouncementRawRecord): readonly string[] {
+  return [...new Set([...(row.targetClassId ? [row.targetClassId] : []), ...row.targetClassIds])];
+}
+
+function resolveRowTargetClassDeptIds(row: AnnouncementRawRecord): readonly string[] {
+  return [
+    ...new Set([
+      ...(row.targetClassDepartmentId ? [row.targetClassDepartmentId] : []),
+      ...row.targetClassDepartmentIds,
+    ]),
+  ];
+}
+
 /** Enforces approved per-role read visibility policy (including published-only & non-deleted). */
 export function hasAnnouncementReadVisibility(
   actor: AuthenticatedUser,
@@ -52,16 +65,14 @@ export function hasAnnouncementReadVisibility(
     if (ctx.studentDepartmentId === row.targetDepartmentId) return true;
     if (ctx.facultyDepartmentIds.includes(row.targetDepartmentId)) return true;
   }
-  if (row.audience === 'CLASS' && row.targetClassId) {
-    if (
-      ctx.isDepartmentAdmin &&
-      row.targetClassDepartmentId &&
-      ctx.hodDepartmentIds.includes(row.targetClassDepartmentId)
-    ) {
+  if (row.audience === 'CLASS') {
+    const classIds = resolveRowTargetClassIds(row);
+    const deptIds = resolveRowTargetClassDeptIds(row);
+    if (ctx.isDepartmentAdmin && deptIds.some((d) => ctx.hodDepartmentIds.includes(d))) {
       return true;
     }
-    if (ctx.studentClassId === row.targetClassId) return true;
-    if (ctx.facultyPublishedClassIds.includes(row.targetClassId)) return true;
+    if (ctx.studentClassId && classIds.includes(ctx.studentClassId)) return true;
+    if (classIds.some((c) => ctx.facultyPublishedClassIds.includes(c))) return true;
   }
   return false;
 }
@@ -73,6 +84,7 @@ export async function resolveAnnouncementCreateTargets(
   body: CreateAnnouncementBody
 ): Promise<{
   readonly targetClassId: string | null;
+  readonly targetClassIds: readonly string[];
   readonly targetDepartmentId: string | null;
   readonly authorFacultyId: string | null;
 }> {
@@ -90,6 +102,7 @@ export async function resolveAnnouncementCreateTargets(
     }
     return {
       targetClassId: null,
+      targetClassIds: [],
       targetDepartmentId: null,
       authorFacultyId: facultyScope?.facultyId ?? null,
     };
@@ -119,6 +132,7 @@ export async function resolveAnnouncementCreateTargets(
     }
     return {
       targetClassId: null,
+      targetClassIds: [],
       targetDepartmentId: deptId,
       authorFacultyId: facultyScope?.facultyId ?? null,
     };
@@ -127,16 +141,24 @@ export async function resolveAnnouncementCreateTargets(
   if (!actor.permissions.includes('announcement:write_class')) {
     throw new ForbiddenError('Insufficient permissions to publish class announcements');
   }
-  let classId = body.targetClassId ?? null;
+  const requestedClassIds = [
+    ...new Set([...(body.targetClassId ? [body.targetClassId] : []), ...(body.targetClassIds ?? [])]),
+  ];
   if (isAdmin || isHod) {
-    if (!classId) throw new ValidationError('targetClassId is required for class audience');
-    const deptId = await repo.findClassDepartmentId(classId);
-    if (!deptId) throw new NotFoundError('Target class not found');
-    if (!isAdmin && !getHodDepartmentIds(actor).includes(deptId)) {
+    if (requestedClassIds.length === 0) {
+      throw new ValidationError('targetClassId or targetClassIds is required for class audience');
+    }
+    const hodDepts = getHodDepartmentIds(actor);
+    const deptIds = await Promise.all(
+      requestedClassIds.map((cid) => repo.findClassDepartmentId(cid))
+    );
+    if (deptIds.some((d) => !d)) throw new NotFoundError('Target class not found');
+    if (!isAdmin && deptIds.some((d) => !d || !hodDepts.includes(d))) {
       throw new ForbiddenError('HOD may only target classes within own department');
     }
     return {
-      targetClassId: classId,
+      targetClassId: requestedClassIds.length === 1 ? requestedClassIds[0]! : null,
+      targetClassIds: requestedClassIds,
       targetDepartmentId: null,
       authorFacultyId: facultyScope?.facultyId ?? null,
     };
@@ -144,19 +166,22 @@ export async function resolveAnnouncementCreateTargets(
   if (!facultyScope) {
     throw new ForbiddenError('Faculty profile required to publish class announcements');
   }
-  if (!classId) {
-    if (facultyScope.publishedClassIds.length === 1) classId = facultyScope.publishedClassIds[0]!;
-    else if (facultyScope.publishedClassIds.length > 1) {
+  let targetClassIds = requestedClassIds;
+  if (targetClassIds.length === 0) {
+    if (facultyScope.publishedClassIds.length === 1) {
+      targetClassIds = [facultyScope.publishedClassIds[0]!];
+    } else if (facultyScope.publishedClassIds.length > 1) {
       throw new ValidationError('Multiple taught classes found; specify targetClassId');
     } else {
       throw new ForbiddenError('Faculty may only publish to assigned published classes');
     }
   }
-  if (!facultyScope.publishedClassIds.includes(classId)) {
+  if (targetClassIds.some((cid) => !facultyScope.publishedClassIds.includes(cid))) {
     throw new ForbiddenError('Faculty may only publish announcements to assigned classes');
   }
   return {
-    targetClassId: classId,
+    targetClassId: targetClassIds.length === 1 ? targetClassIds[0]! : null,
+    targetClassIds,
     targetDepartmentId: null,
     authorFacultyId: facultyScope.facultyId,
   };

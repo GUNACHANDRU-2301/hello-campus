@@ -205,6 +205,7 @@ export function buildB4bAuthzTestStubs() {
           learningMaterial: extra.learningMaterial ?? null,
           assignmentBrief: extra.assignmentBrief ?? null,
           announcementImage: null,
+          announcementAttachment: null,
           assignmentSubmission: extra.assignmentSubmission ?? null,
         });
       if (fid === subFileId) {

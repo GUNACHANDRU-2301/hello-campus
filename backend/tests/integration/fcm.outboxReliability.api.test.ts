@@ -20,8 +20,10 @@ function makeAnnouncementRow(id: string, authorUserId: string): AnnouncementRawR
     priority: 'NORMAL',
     audience: 'ALL',
     targetClassId: null,
+    targetClassIds: [],
     targetDepartmentId: null,
     targetClassDepartmentId: null,
+    targetClassDepartmentIds: [],
     isPinned: false,
     publishedAt: new Date(),
     editedAt: null,
@@ -38,6 +40,7 @@ function makeAnnouncementRow(id: string, authorUserId: string): AnnouncementRawR
     authorName: 'Admin',
     isReadByCaller: false,
     images: [],
+    attachments: [],
   };
 }
 

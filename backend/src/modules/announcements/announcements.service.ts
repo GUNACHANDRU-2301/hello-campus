@@ -1,6 +1,10 @@
 import { ForbiddenError, NotFoundError } from '../../errors/AppError';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import {
+  MAX_ANNOUNCEMENT_ATTACHMENT_BYTES,
+  validateAnnouncementAttachmentsBatch,
+} from '../files/announcementAttachmentValidator';
+import {
   MAX_ANNOUNCEMENT_IMAGE_BYTES,
   validateAnnouncementImagesBatch,
 } from '../files/imageValidator';
@@ -29,7 +33,11 @@ import {
   resolveAnnouncementCreateTargets,
   resolveAnnouncementViewerContext,
 } from './announcements.scope';
-import type { AnnouncementDto, UploadedAnnouncementImageInput } from './announcements.types';
+import type {
+  AnnouncementDto,
+  UploadedAnnouncementAttachmentInput,
+  UploadedAnnouncementImageInput,
+} from './announcements.types';
 
 export interface AnnouncementsService {
   listAnnouncements(
@@ -40,7 +48,8 @@ export interface AnnouncementsService {
   createAnnouncement(
     actor: AuthenticatedUser,
     body: CreateAnnouncementBody,
-    files: readonly { readonly buffer: Buffer; readonly originalname: string }[]
+    files: readonly { readonly buffer: Buffer; readonly originalname: string }[],
+    attachments?: readonly { readonly buffer: Buffer; readonly originalname: string }[]
   ): Promise<AnnouncementDto>;
   updateAnnouncement(
     actor: AuthenticatedUser,
@@ -87,12 +96,17 @@ export function createAnnouncementsService(
       return mapAnnouncementToDto(row);
     },
 
-    async createAnnouncement(actor, body, files) {
+    async createAnnouncement(actor, body, files, attachmentFiles = []) {
       const targets = await resolveAnnouncementCreateTargets(repo, actor, body);
       const eventFields = resolveAndValidateEventFields(body);
       const validatedImages = validateAnnouncementImagesBatch(files, MAX_ANNOUNCEMENT_IMAGE_BYTES);
+      const validatedAttachments = validateAnnouncementAttachmentsBatch(
+        attachmentFiles,
+        MAX_ANNOUNCEMENT_ATTACHMENT_BYTES
+      );
 
       const savedHandles: UploadedAnnouncementImageInput[] = [];
+      const savedAttachmentHandles: UploadedAnnouncementAttachmentInput[] = [];
       try {
         for (let i = 0; i < files.length; i += 1) {
           const meta = validatedImages[i]!;
@@ -112,6 +126,21 @@ export function createAnnouncementsService(
           });
         }
 
+        for (let i = 0; i < attachmentFiles.length; i += 1) {
+          const meta = validatedAttachments[i]!;
+          const handle = await storage.save(attachmentFiles[i]!.buffer, meta.extension);
+          savedAttachmentHandles.push({
+            storageProvider: handle.storageProvider,
+            storageKey: handle.storageKey,
+            originalName: meta.sanitizedOriginalName,
+            detectedMimeType: meta.detectedMimeType,
+            extension: meta.extension,
+            sizeBytes: meta.sizeBytes,
+            sha256: handle.sha256,
+            sortOrder: i,
+          });
+        }
+
         const created = await repo.createInTransaction({
           title: body.title,
           body: body.body,
@@ -119,6 +148,7 @@ export function createAnnouncementsService(
           priority: toDbPriority(body.priority),
           audience: toDbAudience(body.audience),
           targetClassId: targets.targetClassId,
+          targetClassIds: targets.targetClassIds,
           targetDepartmentId: targets.targetDepartmentId,
           isPinned: body.isPinned,
           publishedAt: body.publishedAtIso ? new Date(body.publishedAtIso) : new Date(),
@@ -131,16 +161,22 @@ export function createAnnouncementsService(
           authorUserId: actor.id,
           authorFacultyId: targets.authorFacultyId,
           images: savedHandles,
+          attachments: savedAttachmentHandles,
           auditMetadata: {
             audience: body.audience,
             imageCount: savedHandles.length,
+            attachmentCount: savedAttachmentHandles.length,
+            targetClassIds: [...targets.targetClassIds],
             summary: buildCreateAuditSummary(body),
           },
         });
         pushOutbox?.triggerFlush();
         return mapAnnouncementToDto(created);
       } catch (err) {
-        await Promise.all(savedHandles.map((img) => storage.delete(img.storageKey)));
+        await Promise.all([
+          ...savedHandles.map((img) => storage.delete(img.storageKey)),
+          ...savedAttachmentHandles.map((att) => storage.delete(att.storageKey)),
+        ]);
         throw err;
       }
     },

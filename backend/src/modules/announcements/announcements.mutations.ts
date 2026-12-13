@@ -1,98 +1,14 @@
 import type { PrismaClient } from '@prisma/client';
 
 import { notifyAnnouncementPublishedTx } from '../notifications/notifications.hooks';
+import { ANNOUNCEMENT_INCLUDE, mapRawAnnouncement } from './announcements.rowMapper';
 import type {
   AnnouncementRawRecord,
   CreateAnnouncementTxInput,
   UpdateAnnouncementTxInput,
 } from './announcements.types';
 
-export const ANNOUNCEMENT_INCLUDE = {
-  targetClass: { select: { departmentId: true } },
-  authorUser: { select: { fullName: true } },
-  images: {
-    orderBy: { sortOrder: 'asc' as const },
-    include: {
-      file: {
-        select: { originalName: true, detectedMimeType: true, sizeBytes: true },
-      },
-    },
-  },
-} as const;
-
-export function mapRawAnnouncement(row: {
-  id: string;
-  title: string;
-  body: string;
-  category: 'ACADEMIC' | 'EXAM' | 'CAMPUS' | 'URGENT';
-  priority: 'NORMAL' | 'IMPORTANT' | 'URGENT' | 'HIGH';
-  audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
-  targetClassId: string | null;
-  targetDepartmentId: string | null;
-  isPinned: boolean;
-  publishedAt: Date;
-  editedAt: Date | null;
-  deletedAt: Date | null;
-  deletedByUserId: string | null;
-  eventTitle: string | null;
-  registrationUrl: string | null;
-  registrationDeadline: Date | null;
-  eventStart: Date | null;
-  eventEnd: Date | null;
-  venue: string | null;
-  authorUserId: string;
-  authorFacultyId: string | null;
-  targetClass: { departmentId: string } | null;
-  authorUser: { fullName: string };
-  images: {
-    id: string;
-    fileId: string;
-    width: number;
-    height: number;
-    altText: string | null;
-    sortOrder: number;
-    file: { originalName: string; detectedMimeType: string; sizeBytes: number };
-  }[];
-  reads?: { id: string }[];
-}): AnnouncementRawRecord {
-  return {
-    id: row.id,
-    title: row.title,
-    body: row.body,
-    category: row.category,
-    priority: row.priority,
-    audience: row.audience,
-    targetClassId: row.targetClassId,
-    targetDepartmentId: row.targetDepartmentId,
-    targetClassDepartmentId: row.targetClass?.departmentId ?? null,
-    isPinned: row.isPinned,
-    publishedAt: row.publishedAt,
-    editedAt: row.editedAt,
-    deletedAt: row.deletedAt,
-    deletedByUserId: row.deletedByUserId,
-    eventTitle: row.eventTitle,
-    registrationUrl: row.registrationUrl,
-    registrationDeadline: row.registrationDeadline,
-    eventStart: row.eventStart,
-    eventEnd: row.eventEnd,
-    venue: row.venue,
-    authorUserId: row.authorUserId,
-    authorFacultyId: row.authorFacultyId,
-    authorName: row.authorUser.fullName,
-    isReadByCaller: (row.reads?.length ?? 0) > 0,
-    images: row.images.map((img) => ({
-      id: img.id,
-      fileId: img.fileId,
-      width: img.width,
-      height: img.height,
-      altText: img.altText,
-      sortOrder: img.sortOrder,
-      originalName: img.file.originalName,
-      detectedMimeType: img.file.detectedMimeType,
-      sizeBytes: img.file.sizeBytes,
-    })),
-  };
-}
+export { ANNOUNCEMENT_INCLUDE, mapRawAnnouncement };
 
 const TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 };
 
@@ -101,7 +17,7 @@ export async function createAnnouncementTx(
   input: CreateAnnouncementTxInput
 ): Promise<AnnouncementRawRecord> {
   return prisma.$transaction(async (tx) => {
-    const fileIds: {
+    const imageFileInputs: {
       fileId: string;
       width: number;
       height: number;
@@ -121,13 +37,30 @@ export async function createAnnouncementTx(
           uploadedByUserId: input.authorUserId,
         },
       });
-      fileIds.push({
+      imageFileInputs.push({
         fileId: stored.id,
         width: img.width,
         height: img.height,
         altText: img.altText,
         sortOrder: img.sortOrder,
       });
+    }
+
+    const attachmentFileInputs: { fileId: string; sortOrder: number }[] = [];
+    for (const att of input.attachments) {
+      const stored = await tx.storedFile.create({
+        data: {
+          storageProvider: att.storageProvider,
+          storageKey: att.storageKey,
+          originalName: att.originalName,
+          detectedMimeType: att.detectedMimeType,
+          extension: att.extension,
+          sizeBytes: att.sizeBytes,
+          sha256: att.sha256,
+          uploadedByUserId: input.authorUserId,
+        },
+      });
+      attachmentFileInputs.push({ fileId: stored.id, sortOrder: att.sortOrder });
     }
 
     const created = await tx.announcement.create({
@@ -149,7 +82,13 @@ export async function createAnnouncementTx(
         venue: input.venue,
         authorUserId: input.authorUserId,
         authorFacultyId: input.authorFacultyId,
-        images: fileIds.length > 0 ? { create: fileIds } : undefined,
+        images: imageFileInputs.length > 0 ? { create: imageFileInputs } : undefined,
+        attachments:
+          attachmentFileInputs.length > 0 ? { create: attachmentFileInputs } : undefined,
+        targetClasses:
+          input.targetClassIds.length > 0
+            ? { create: input.targetClassIds.map((classId) => ({ classId })) }
+            : undefined,
       },
       include: {
         ...ANNOUNCEMENT_INCLUDE,
@@ -167,7 +106,10 @@ export async function createAnnouncementTx(
       },
     });
 
-    await notifyAnnouncementPublishedTx(tx, created);
+    await notifyAnnouncementPublishedTx(tx, {
+      ...created,
+      targetClassIds: input.targetClassIds,
+    });
 
     return mapRawAnnouncement(created);
   }, TX_OPTIONS);

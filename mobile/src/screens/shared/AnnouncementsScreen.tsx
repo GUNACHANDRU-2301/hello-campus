@@ -6,19 +6,12 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   EmptyState,
   ErrorState,
-  HStack,
-  Logo,
-  OfflineBanner,
   RefreshControl,
-  Tag,
-  Text,
-  VStack,
-  WakingUpBanner,
 } from '../../components';
-import { DevRoleSwitcher } from '../../components/dev/DevRoleSwitcher';
 import { AnnouncementDetailView } from '../../features/announcements/AnnouncementDetailView';
 import { resolveNotificationTabRoute } from '../../features/announcements/announcementHelpers';
 import { AnnouncementsListView } from '../../features/announcements/AnnouncementsListView';
+import { AnnouncementsScreenHeader } from '../../features/announcements/AnnouncementsScreenHeader';
 import { AnnouncementsSkeleton } from '../../features/announcements/AnnouncementsSkeleton';
 import { CreateAnnouncementForm } from '../../features/announcements/CreateAnnouncementForm';
 import { NotificationsCenterView } from '../../features/announcements/NotificationsCenterView';
@@ -118,44 +111,15 @@ export function AnnouncementsScreen({
           gap: spacing[16],
         }}
       >
-        <HStack justify="space-between">
-          <HStack gap={8}>
-            <Logo variant="mark" size={28} enforceClearSpace={false} />
-            {__DEV__ && state.isSampleActive ? (
-              <Tag
-                label="Sample data"
-                tone="warning"
-                icon="sparkles"
-                size="sm"
-                testID="sample-data-badge"
-              />
-            ) : null}
-          </HStack>
-          {!state.isLoading && !state.isError ? (
-            <Text variant="caption" tone="accent">
-              {state.unreadNotificationCount} UNREAD
-            </Text>
-          ) : null}
-        </HStack>
-
-        <VStack gap={4}>
-          <Text variant="h1">Announcements</Text>
-          <Text variant="bodySmall" tone="secondary">
-            Campus bulletins, priority alerts, and notification history
-          </Text>
-        </VStack>
-
-        {__DEV__ ? (
-          <DevRoleSwitcher onOpenDesignSystem={() => nav.navigate('DesignSystem')} />
-        ) : null}
-
-        <OfflineBanner
-          visible={isOffline}
+        <AnnouncementsScreenHeader
+          isSampleActive={state.isSampleActive}
+          isLoading={state.isLoading}
+          isError={state.isError}
+          unreadNotificationCount={state.unreadNotificationCount}
+          isOffline={isOffline}
           onRetry={() => void state.refetch()}
-          testID="announcements-offline"
+          onOpenDesignSystem={() => nav.navigate('DesignSystem')}
         />
-
-        <WakingUpBanner />
 
         {state.selectedAnnouncement ? (
           <AnnouncementDetailView
@@ -222,6 +186,10 @@ export function AnnouncementsScreen({
                 onPickImages={() => void state.pickImages()}
                 onRemoveImage={state.removeImage}
                 onChangeAltText={state.updateImageAltText}
+                attachments={state.attachments}
+                attachmentError={state.attachmentError}
+                onPickAttachment={() => void state.pickAttachment()}
+                onRemoveAttachment={state.removeAttachment}
                 onChangeRegistrationUrl={state.setRegistrationUrl}
                 onToggleDeadline={state.setHasRegistrationDeadline}
                 onChangeDeadline={state.setRegistrationDeadline}

@@ -39,11 +39,17 @@ export function createAnnouncementsController(service: AnnouncementsService) {
     create: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         if (!req.authUser) throw new UnauthorizedError();
-        const uploadedFiles = Array.isArray(req.files) ? req.files : [];
+        const filesRecord =
+          req.files && !Array.isArray(req.files)
+            ? (req.files as Record<string, Express.Multer.File[]>)
+            : null;
+        const imageFiles = Array.isArray(req.files) ? req.files : (filesRecord?.images ?? []);
+        const attachmentFiles = filesRecord?.attachments ?? [];
         const announcement = await service.createAnnouncement(
           req.authUser,
           req.body as CreateAnnouncementBody,
-          uploadedFiles.map((f) => ({ buffer: f.buffer, originalname: f.originalname }))
+          imageFiles.map((f) => ({ buffer: f.buffer, originalname: f.originalname })),
+          attachmentFiles.map((f) => ({ buffer: f.buffer, originalname: f.originalname }))
         );
         res.status(201).json({ announcement });
       } catch (err) {

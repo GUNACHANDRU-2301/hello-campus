@@ -1,3 +1,4 @@
+import { formatFileSizeLabel } from '../files/fileSniffer';
 import type {
   AnnouncementAudienceLower,
   AnnouncementCategoryLower,
@@ -31,6 +32,7 @@ export function mapAnnouncementToDto(row: AnnouncementRawRecord): AnnouncementDt
     priority: row.priority.toLowerCase() as AnnouncementPriorityLower,
     audience: row.audience.toLowerCase() as AnnouncementAudienceLower,
     targetClassId: row.targetClassId,
+    targetClassIds: row.targetClassIds,
     targetDepartmentId: row.targetDepartmentId,
     isPinned: row.isPinned,
     isUnread: !row.isReadByCaller,
@@ -59,6 +61,17 @@ export function mapAnnouncementToDto(row: AnnouncementRawRecord): AnnouncementDt
         fileName: img.originalName,
         sizeBytes: img.sizeBytes,
         ...(img.altText ? { altText: img.altText } : {}),
+      })),
+    attachments: [...row.attachments]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((att) => ({
+        id: att.id,
+        fileId: att.fileId,
+        downloadUrl: `/api/v1/files/${att.fileId}/download`,
+        mimeType: att.detectedMimeType,
+        fileName: att.originalName,
+        sizeBytes: att.sizeBytes,
+        sizeLabel: formatFileSizeLabel(att.sizeBytes),
       })),
   };
 }

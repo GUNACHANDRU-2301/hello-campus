@@ -30,6 +30,33 @@ const parseOptionalAltTexts = z.preprocess(
   z.array(z.string().trim().max(240)).max(3).optional()
 );
 
+const parseOptionalUuidArray = z.preprocess(
+  (val) => {
+    if (val === undefined || val === null || val === '') return undefined;
+    if (Array.isArray(val)) return val as unknown[];
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (!trimmed) return undefined;
+      if (trimmed.startsWith('[')) {
+        try {
+          return JSON.parse(trimmed) as unknown;
+        } catch {
+          return [trimmed];
+        }
+      }
+      if (trimmed.includes(',')) {
+        return trimmed
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean);
+      }
+      return [trimmed];
+    }
+    return val;
+  },
+  z.array(z.string().uuid()).max(50).optional()
+);
+
 const optionalTrimmedText = (max: number) => z.string().trim().max(max).optional();
 const nullableTrimmedText = (max: number) => z.string().trim().max(max).nullable().optional();
 const optionalIsoDatetime = z.string().datetime({ offset: true }).optional();
@@ -52,6 +79,7 @@ export const createAnnouncementBodySchema = z.object({
   body: z.string().trim().min(5, 'Announcement message must be at least 5 characters').max(5000),
   audience: z.enum(['class', 'department', 'all']),
   targetClassId: z.string().uuid().optional(),
+  targetClassIds: parseOptionalUuidArray,
   targetDepartmentId: z.string().uuid().optional(),
   category: z.enum(['academic', 'exam', 'campus', 'urgent']).default('academic'),
   priority: z.enum(['normal', 'important', 'urgent', 'high']).default('normal'),

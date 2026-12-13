@@ -148,7 +148,7 @@ export async function webApiRequest<T>(
     readonly method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     readonly body?: unknown;
     readonly auth?: boolean;
-    readonly responseType?: "json" | "text";
+    readonly responseType?: "json" | "text" | "blob";
     readonly isRetry?: boolean;
   } = {},
 ): Promise<T> {
@@ -203,5 +203,6 @@ export async function webApiRequest<T>(
 
   if (res.status === 204) return undefined as T;
   if (options.responseType === "text") return (await res.text()) as T;
+  if (options.responseType === "blob") return (await res.blob()) as T;
   return (await res.json()) as T;
 }

@@ -35,8 +35,10 @@ function makeRecord(overrides: Partial<AnnouncementRawRecord> = {}): Announcemen
     priority: 'NORMAL',
     audience: 'CLASS',
     targetClassId: 'cls-a',
+    targetClassIds: [],
     targetDepartmentId: null,
     targetClassDepartmentId: 'dept-a',
+    targetClassDepartmentIds: [],
     isPinned: false,
     publishedAt: earlier,
     editedAt: null,
@@ -53,6 +55,7 @@ function makeRecord(overrides: Partial<AnnouncementRawRecord> = {}): Announcemen
     authorName: 'Prof. Sharma',
     isReadByCaller: false,
     images: [],
+    attachments: [],
     ...overrides,
   };
 }

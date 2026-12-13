@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Linking } from 'react-native';
 
 import {
   Banner,
   Button,
-  CampusImage,
   Card,
   HStack,
   SectionHeader,
@@ -20,7 +19,9 @@ import type {
 } from '../../repositories/types';
 import { isDeadlinePassed, parseSafeHttpsUrl } from '../../utils/urlValidator';
 import { formatShortMonthDay } from '../shared/dateFormat';
-import { AnnouncementEditCard, DeleteAnnouncementModal } from './AnnouncementManageModals';
+import { AnnouncementAttachmentsList } from './AnnouncementAttachmentsList';
+import { AnnouncementDetailManageSection } from './AnnouncementDetailManageSection';
+import { AnnouncementImageCarousel } from './AnnouncementImageCarousel';
 import {
   AnnouncementEventInfoCard,
   ExternalLinkConfirmModal,
@@ -78,6 +79,7 @@ export function AnnouncementDetailView({
 
   const priorityMeta = PRIORITY_BADGE[announcement.priority];
   const images = (announcement.images ?? []).slice(0, 3);
+  const attachments = (announcement.attachments ?? []).slice(0, 5);
   const zoomedImage = zoomedIdx !== null ? (images[zoomedIdx] ?? null) : null;
   const safeLink = parseSafeHttpsUrl(announcement.registrationUrl);
   const deadlineClosed = isDeadlinePassed(announcement.registrationDeadlineIso);
@@ -112,41 +114,9 @@ export function AnnouncementDetailView({
         />
       </HStack>
 
-      {images.length > 0 ? (
-        <VStack gap={8}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            testID="announcement-image-carousel"
-            contentContainerStyle={styles.carouselRow}
-          >
-            {images.map((img, idx) => (
-              <Pressable
-                key={`${img.url}-${idx}`}
-                testID={`announcement-carousel-item-${idx}`}
-                onPress={() => setZoomedIdx(idx)}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  img.altText?.trim()
-                    ? `Zoom image: ${img.altText}`
-                    : `Zoom announcement image ${idx + 1}`
-                }
-              >
-                <CampusImage
-                  testID={`announcement-carousel-img-${idx}`}
-                  uri={img.url}
-                  altText={img.altText}
-                  fallbackLabel={`Image ${idx + 1}`}
-                  style={styles.carouselImage}
-                />
-              </Pressable>
-            ))}
-          </ScrollView>
-          <Text variant="caption" tone="secondary">
-            {images.length} image(s) · Tap to zoom
-          </Text>
-        </VStack>
-      ) : null}
+      <AnnouncementImageCarousel images={images} onPressImage={setZoomedIdx} />
+
+      <AnnouncementAttachmentsList attachments={attachments} />
 
       <Card variant="elevated" padding={16}>
         <VStack gap={12}>
@@ -172,20 +142,6 @@ export function AnnouncementDetailView({
           <Text variant="body">{announcement.body}</Text>
         </VStack>
       </Card>
-
-      {canManage && isEditing && onSaveEdit ? (
-        <AnnouncementEditCard
-          key={announcement.id}
-          announcement={announcement}
-          isSaving={isUpdating}
-          editError={editError}
-          onCancel={() => {
-            onClearManageErrors?.();
-            setIsEditing(false);
-          }}
-          onSave={onSaveEdit}
-        />
-      ) : null}
 
       {hasEventInfo ? (
         <AnnouncementEventInfoCard
@@ -249,30 +205,21 @@ export function AnnouncementDetailView({
         </VStack>
       ) : null}
 
-      {canManage && onSaveEdit && onConfirmDelete ? (
-        <HStack gap={12}>
-          <Button
-            testID="announcement-edit-btn"
-            variant="secondary"
-            size="sm"
-            label={isEditing ? 'Close edit' : 'Edit'}
-            onPress={() => {
-              onClearManageErrors?.();
-              setIsEditing((prev) => !prev);
-            }}
-          />
-          <Button
-            testID="announcement-delete-btn"
-            variant="danger"
-            size="sm"
-            label="Delete"
-            onPress={() => {
-              onClearManageErrors?.();
-              setDeleteVisible(true);
-            }}
-          />
-        </HStack>
-      ) : null}
+      <AnnouncementDetailManageSection
+        announcement={announcement}
+        canManage={canManage}
+        isEditing={isEditing}
+        setIsEditing={setIsEditing}
+        deleteVisible={deleteVisible}
+        setDeleteVisible={setDeleteVisible}
+        isUpdating={isUpdating}
+        editError={editError}
+        isDeleting={isDeleting}
+        deleteError={deleteError}
+        onSaveEdit={onSaveEdit}
+        onConfirmDelete={onConfirmDelete}
+        onClearManageErrors={onClearManageErrors}
+      />
 
       <ImageZoomModal image={zoomedImage} onClose={() => setZoomedIdx(null)} />
       <ExternalLinkConfirmModal
@@ -281,25 +228,6 @@ export function AnnouncementDetailView({
         onCancel={() => setConfirmVisible(false)}
         onConfirm={handleConfirmExternal}
       />
-      <DeleteAnnouncementModal
-        visible={deleteVisible}
-        isDeleting={isDeleting}
-        deleteError={deleteError}
-        onCancel={() => {
-          if (!isDeleting) setDeleteVisible(false);
-        }}
-        onConfirm={() => onConfirmDelete?.()}
-      />
     </VStack>
   );
 }
-
-const styles = StyleSheet.create({
-  carouselRow: {
-    gap: 12,
-  },
-  carouselImage: {
-    width: 240,
-    height: 160,
-  },
-});

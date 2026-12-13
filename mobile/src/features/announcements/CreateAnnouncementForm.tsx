@@ -14,6 +14,7 @@ import {
 import type {
   AnnouncementAudience,
   AnnouncementImageItem,
+  PickedAnnouncementAttachment,
   UserRole,
 } from '../../repositories/types';
 import { CreateAnnouncementMediaFields } from './CreateAnnouncementMediaFields';
@@ -29,6 +30,10 @@ export interface CreateAnnouncementFormProps {
   readonly priority: CreatePriority;
   readonly images: readonly AnnouncementImageItem[];
   readonly imageError: string | null;
+  readonly attachments?: readonly PickedAnnouncementAttachment[];
+  readonly attachmentError?: string | null;
+  readonly onPickAttachment?: () => void;
+  readonly onRemoveAttachment?: (index: number) => void;
   readonly registrationUrl: string;
   readonly hasRegistrationDeadline: boolean;
   readonly registrationDeadline: Date;
@@ -169,6 +174,10 @@ export function CreateAnnouncementForm(props: CreateAnnouncementFormProps) {
           <CreateAnnouncementMediaFields
             images={props.images}
             imageError={props.imageError}
+            attachments={props.attachments}
+            attachmentError={props.attachmentError}
+            onPickAttachment={props.onPickAttachment}
+            onRemoveAttachment={props.onRemoveAttachment}
             registrationUrl={props.registrationUrl}
             hasRegistrationDeadline={props.hasRegistrationDeadline}
             registrationDeadline={props.registrationDeadline}

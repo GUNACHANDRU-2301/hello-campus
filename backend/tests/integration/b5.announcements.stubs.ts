@@ -126,33 +126,54 @@ export function buildB5AnnouncementStubs(tmpDir: string) {
     },
     createInTransaction: (input) => {
       const id = randomUUID();
-      const images = input.images.map((img) => {
+      const registerStored = (f: {
+        storageKey: string;
+        originalName: string;
+        detectedMimeType: string;
+        sizeBytes: number;
+      }) => {
         const fileId = randomUUID();
         storedFiles.set(fileId, {
           id: fileId,
-          storageKey: img.storageKey,
-          originalName: img.originalName,
-          detectedMimeType: img.detectedMimeType,
-          sizeBytes: img.sizeBytes,
+          storageKey: f.storageKey,
+          originalName: f.originalName,
+          detectedMimeType: f.detectedMimeType,
+          sizeBytes: f.sizeBytes,
           uploadedByUserId: input.authorUserId,
           learningMaterial: null,
           assignmentBrief: null,
           assignmentSubmission: null,
           announcementImage: null,
+          announcementAttachment: null,
         });
-        return { ...img, id: randomUUID(), fileId };
-      });
+        return fileId;
+      };
+      const images = input.images.map((img) => ({ ...img, id: randomUUID(), fileId: registerStored(img) }));
+      const attachments = input.attachments.map((att) => ({
+        ...att,
+        id: randomUUID(),
+        fileId: registerStored(att),
+      }));
+      const targetClassDepartmentIds = input.targetClassIds
+        .map((cid) => (cid === clsA ? deptA : cid === clsB ? deptB : null))
+        .filter((d): d is string => d !== null);
       const rec: AnnouncementRawRecord = {
         ...input,
         id,
         targetClassDepartmentId:
-          input.targetClassId === clsA ? deptA : input.targetClassId === clsB ? deptB : null,
+          input.targetClassId === clsA
+            ? deptA
+            : input.targetClassId === clsB
+              ? deptB
+              : (targetClassDepartmentIds[0] ?? null),
+        targetClassDepartmentIds,
         editedAt: null,
         deletedAt: null,
         deletedByUserId: null,
         authorName: users.get(input.authorUserId)?.fullName ?? 'Author',
         isReadByCaller: false,
         images,
+        attachments,
       };
       records.set(id, rec);
       auditLogs.push({ announcementId: id, action: 'CREATED', actorUserId: input.authorUserId });
@@ -194,9 +215,18 @@ export function buildB5AnnouncementStubs(tmpDir: string) {
     findFileAccessContext: (fileId) => {
       const base = storedFiles.get(fileId);
       if (!base) return Promise.resolve(null);
-      const owner = [...records.values()].find((r) => r.images.some((i) => i.fileId === fileId));
+      const imgOwner = [...records.values()].find((r) => r.images.some((i) => i.fileId === fileId));
+      if (imgOwner) {
+        return Promise.resolve({
+          ...base,
+          announcementImage: { ...imgOwner, announcementId: imgOwner.id },
+        });
+      }
+      const attOwner = [...records.values()].find((r) =>
+        r.attachments.some((a) => a.fileId === fileId)
+      );
       return Promise.resolve(
-        owner ? { ...base, announcementImage: { ...owner, announcementId: owner.id } } : base
+        attOwner ? { ...base, announcementAttachment: { ...attOwner, announcementId: attOwner.id } } : base
       );
     },
   };

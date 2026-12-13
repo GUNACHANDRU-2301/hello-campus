@@ -2,8 +2,12 @@ import { type RequestHandler, Router } from 'express';
 
 import { requireAnyPermission, requirePermissions } from '../../middleware/rbacMiddleware';
 import { validateRequest } from '../../middleware/validateRequest';
-import { MAX_ANNOUNCEMENT_IMAGE_BYTES, MAX_ANNOUNCEMENT_IMAGES } from '../files/imageValidator';
-import { createMultiFileUploadMiddleware } from '../files/uploadMiddleware';
+import {
+  MAX_ANNOUNCEMENT_ATTACHMENT_BYTES,
+  MAX_ANNOUNCEMENT_ATTACHMENTS,
+} from '../files/announcementAttachmentValidator';
+import { MAX_ANNOUNCEMENT_IMAGES } from '../files/imageValidator';
+import { createAnnouncementUploadMiddleware } from '../files/uploadMiddleware';
 import type { createAnnouncementsController } from './announcements.controller';
 import {
   announcementIdParamSchema,
@@ -42,10 +46,10 @@ export function createAnnouncementsRoutes(
   router.post(
     '/',
     requireAnyPermission(...WRITE_PERMISSIONS),
-    createMultiFileUploadMiddleware(
-      'images',
+    createAnnouncementUploadMiddleware(
       MAX_ANNOUNCEMENT_IMAGES,
-      MAX_ANNOUNCEMENT_IMAGE_BYTES
+      MAX_ANNOUNCEMENT_ATTACHMENTS,
+      MAX_ANNOUNCEMENT_ATTACHMENT_BYTES
     ),
     validateRequest({ body: createAnnouncementBodySchema }),
     controller.create

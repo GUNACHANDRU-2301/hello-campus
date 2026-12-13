@@ -5,6 +5,7 @@ import type {
   UserRole,
 } from '../../repositories/types';
 import { formatDayGroupLabel } from '../shared/dateFormat';
+import { validateOptionalHttpsUrl } from '../../utils/urlValidator';
 
 export interface NotificationDayGroup {
   readonly dayLabel: string;
@@ -73,4 +74,49 @@ export function resolveNotificationTabRoute(
   if (targetKind === 'assignment') return 'AssignmentsTab';
   if (targetKind === 'attendance') return 'AttendanceTab';
   return 'TimetableTab';
+}
+
+export interface AnnouncementCreateErrors {
+  readonly title?: string;
+  readonly body?: string;
+  readonly targetClassId?: string;
+  readonly registrationUrl?: string;
+  readonly eventTime?: string;
+}
+
+export function validateAnnouncementCreateDraft(input: {
+  readonly title: string;
+  readonly body: string;
+  readonly audience: string;
+  readonly hasClassOptionsFetcher: boolean;
+  readonly effectiveTargetClassId: string;
+  readonly registrationUrl: string;
+  readonly hasEventSchedule: boolean;
+  readonly eventDate: Date;
+  readonly eventStartTime: string;
+  readonly eventEndTime: string;
+}): AnnouncementCreateErrors {
+  const errors: {
+    title?: string;
+    body?: string;
+    targetClassId?: string;
+    registrationUrl?: string;
+    eventTime?: string;
+  } = {};
+  if (!input.title.trim()) errors.title = 'Enter an announcement title.';
+  if (!input.body.trim()) errors.body = 'Enter announcement details.';
+  if (input.audience === 'class' && input.hasClassOptionsFetcher && !input.effectiveTargetClassId) {
+    errors.targetClassId = 'No published class assigned to your timetable yet.';
+  }
+  const urlErr = validateOptionalHttpsUrl(input.registrationUrl);
+  if (urlErr) errors.registrationUrl = urlErr;
+  if (input.hasEventSchedule) {
+    const sIso = combineDateAndTimeIso(input.eventDate, input.eventStartTime);
+    const eIso = combineDateAndTimeIso(input.eventDate, input.eventEndTime);
+    if (!sIso || !eIso) errors.eventTime = 'Enter valid 24h times (HH:MM).';
+    else if (Date.parse(eIso) <= Date.parse(sIso)) {
+      errors.eventTime = 'End time must be after start time.';
+    }
+  }
+  return errors;
 }

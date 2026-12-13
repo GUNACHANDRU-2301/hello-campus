@@ -13,9 +13,13 @@ import type {
   NotificationItemModel,
   UserRole,
 } from '../../repositories/types';
-import { validateOptionalHttpsUrl } from '../../utils/urlValidator';
 import { MAX_ANNOUNCEMENT_IMAGES, pickAndCompressAnnouncementImages } from '../shared/imagePicker';
-import { combineDateAndTimeIso } from './announcementHelpers';
+import {
+  type AnnouncementCreateErrors,
+  combineDateAndTimeIso,
+  validateAnnouncementCreateDraft,
+} from './announcementHelpers';
+import { useAnnouncementAttachmentsState } from './useAnnouncementAttachmentsState';
 
 export interface LoadedAnnouncementsCache {
   readonly announcements: readonly AnnouncementItemModel[];
@@ -43,6 +47,7 @@ export function useAnnouncementCreate(
   const [category, setCategory] = useState<AnnouncementCategory>('academic');
   const [images, setImages] = useState<readonly AnnouncementImageItem[]>([]);
   const [imageError, setImageError] = useState<string | null>(null);
+  const attState = useAnnouncementAttachmentsState();
   const [registrationUrl, setRegistrationUrl] = useState('');
   const [hasRegistrationDeadline, setHasRegistrationDeadline] = useState(false);
   const [registrationDeadline, setRegistrationDeadline] = useState(
@@ -54,13 +59,7 @@ export function useAnnouncementCreate(
   const [eventEndTime, setEventEndTime] = useState('12:00');
   const [venue, setVenue] = useState('');
 
-  const [formErrors, setFormErrors] = useState<{
-    title?: string;
-    body?: string;
-    targetClassId?: string;
-    registrationUrl?: string;
-    eventTime?: string;
-  }>({});
+  const [formErrors, setFormErrors] = useState<AnnouncementCreateErrors>({});
   const [createError, setCreateError] = useState<string | null>(null);
   const [createSuccess, setCreateSuccess] = useState<string | null>(null);
   const isSubmittingRef = useRef(false);
@@ -105,6 +104,7 @@ export function useAnnouncementCreate(
         priority,
         category: priority === 'urgent' ? 'urgent' : category,
         ...(normalizedImages.length > 0 ? { images: normalizedImages } : {}),
+        ...(attState.attachments.length > 0 ? { attachments: attState.attachments } : {}),
         ...(trimmedUrl ? { registrationUrl: trimmedUrl } : {}),
         ...(trimmedUrl && hasRegistrationDeadline
           ? { registrationDeadlineIso: registrationDeadline.toISOString() }
@@ -126,6 +126,7 @@ export function useAnnouncementCreate(
       setPriority('normal');
       setImages([]);
       setImageError(null);
+      attState.resetAttachments();
       setRegistrationUrl('');
       setHasRegistrationDeadline(false);
       setHasEventSchedule(false);
@@ -164,63 +165,52 @@ export function useAnnouncementCreate(
     setImageError(null);
   };
 
-  const updateImageAltText = (index: number, altText: string) => {
+  const updateImageAltText = (index: number, altText: string) =>
     setImages((prev) => prev.map((img, idx) => (idx === index ? { ...img, altText } : img)));
-  };
 
   const submitCreate = () => {
     if (isSubmittingRef.current || mutation.isPending) return;
-    const errors: {
-      title?: string;
-      body?: string;
-      targetClassId?: string;
-      registrationUrl?: string;
-      eventTime?: string;
-    } = {};
-    if (!title.trim()) errors.title = 'Enter an announcement title.';
-    if (!body.trim()) errors.body = 'Enter announcement details.';
-    if (audience === 'class' && hasClassOptionsFetcher && !effectiveTargetClassId) {
-      errors.targetClassId = 'No published class assigned to your timetable yet.';
-    }
-    const urlErr = validateOptionalHttpsUrl(registrationUrl);
-    if (urlErr) errors.registrationUrl = urlErr;
-
-    if (hasEventSchedule) {
-      const sIso = combineDateAndTimeIso(eventDate, eventStartTime);
-      const eIso = combineDateAndTimeIso(eventDate, eventEndTime);
-      if (!sIso || !eIso) {
-        errors.eventTime = 'Enter valid 24h times (HH:MM).';
-      } else if (Date.parse(eIso) <= Date.parse(sIso)) {
-        errors.eventTime = 'End time must be after start time.';
-      }
-    }
-
+    const errors = validateAnnouncementCreateDraft({
+      title,
+      body,
+      audience,
+      hasClassOptionsFetcher,
+      effectiveTargetClassId,
+      registrationUrl,
+      hasEventSchedule,
+      eventDate,
+      eventStartTime,
+      eventEndTime,
+    });
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
-
     isSubmittingRef.current = true;
     setCreateError(null);
     setCreateSuccess(null);
     mutation.mutate();
   };
 
+  const clearFieldError = (field: keyof AnnouncementCreateErrors) => {
+    if (formErrors[field]) setFormErrors((p) => ({ ...p, [field]: undefined }));
+  };
+
   return {
     title,
     setTitle: (val: string) => {
       setTitle(val);
-      if (formErrors.title) setFormErrors((p) => ({ ...p, title: undefined }));
+      clearFieldError('title');
     },
     body,
     setBody: (val: string) => {
       setBody(val);
-      if (formErrors.body) setFormErrors((p) => ({ ...p, body: undefined }));
+      clearFieldError('body');
     },
     audience,
     setAudience,
     targetClassId: effectiveTargetClassId,
     setTargetClassId: (val: string) => {
       setTargetClassId(val);
-      if (formErrors.targetClassId) setFormErrors((p) => ({ ...p, targetClassId: undefined }));
+      clearFieldError('targetClassId');
     },
     classOptions,
     hasClassOptionsFetcher,
@@ -233,10 +223,14 @@ export function useAnnouncementCreate(
     pickImages,
     removeImage,
     updateImageAltText,
+    attachments: attState.attachments,
+    attachmentError: attState.attachmentError,
+    pickAttachment: attState.pickAttachment,
+    removeAttachment: attState.removeAttachment,
     registrationUrl,
     setRegistrationUrl: (val: string) => {
       setRegistrationUrl(val);
-      if (formErrors.registrationUrl) setFormErrors((p) => ({ ...p, registrationUrl: undefined }));
+      clearFieldError('registrationUrl');
     },
     hasRegistrationDeadline,
     setHasRegistrationDeadline,
@@ -249,12 +243,12 @@ export function useAnnouncementCreate(
     eventStartTime,
     setEventStartTime: (val: string) => {
       setEventStartTime(val);
-      if (formErrors.eventTime) setFormErrors((p) => ({ ...p, eventTime: undefined }));
+      clearFieldError('eventTime');
     },
     eventEndTime,
     setEventEndTime: (val: string) => {
       setEventEndTime(val);
-      if (formErrors.eventTime) setFormErrors((p) => ({ ...p, eventTime: undefined }));
+      clearFieldError('eventTime');
     },
     venue,
     setVenue,

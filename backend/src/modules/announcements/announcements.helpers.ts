@@ -176,13 +176,15 @@ export function assertCanModifyAnnouncement(
   if (isCampusAdmin(actor)) return;
   if (actor.roles.includes('DEPARTMENT_ADMIN')) {
     const hodDepts = getHodDepartmentIds(actor);
-    const deptId =
+    const matchesHodDept =
       existing.audience === 'DEPARTMENT'
-        ? existing.targetDepartmentId
+        ? existing.targetDepartmentId !== null && hodDepts.includes(existing.targetDepartmentId)
         : existing.audience === 'CLASS'
-          ? existing.targetClassDepartmentId
-          : null;
-    if (existing.authorUserId === actor.id || (deptId !== null && hodDepts.includes(deptId))) {
+          ? (existing.targetClassDepartmentId !== null &&
+              hodDepts.includes(existing.targetClassDepartmentId)) ||
+            existing.targetClassDepartmentIds.some((d) => hodDepts.includes(d))
+          : false;
+    if (existing.authorUserId === actor.id || matchesHodDept) {
       return;
     }
     throw new ForbiddenError('HOD may only edit or delete announcements within own department');

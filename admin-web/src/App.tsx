@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { isWebAdminAuthorized } from "./auth/roleUtils";
 import { type AdminSectionKey, AdminShellLayout } from "./components/Layout";
 import { ToastProvider } from "./components/ToastProvider";
+import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -39,6 +40,7 @@ export function AdminAppRouter() {
       {section === "classes" ? <ClassesPage /> : null}
       {section === "timetables" ? <TimetableBuilderPage /> : null}
       {section === "calendar" ? <CalendarPage /> : null}
+      {section === "announcements" ? <AnnouncementsPage /> : null}
       {section === "users" ? <UsersPage /> : null}
     </AdminShellLayout>
   );

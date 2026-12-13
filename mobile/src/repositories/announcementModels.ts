@@ -9,6 +9,23 @@ export interface AnnouncementImageItem {
   readonly altText?: string;
 }
 
+export interface AnnouncementAttachmentItem {
+  readonly id: string;
+  readonly fileId: string;
+  readonly downloadUrl: string;
+  readonly mimeType: string;
+  readonly fileName: string;
+  readonly sizeBytes: number;
+  readonly sizeLabel: string;
+}
+
+export interface PickedAnnouncementAttachment {
+  readonly name: string;
+  readonly sizeLabel: string;
+  readonly uri?: string;
+  readonly mimeType?: string;
+}
+
 export interface AnnouncementItemModel {
   readonly id: string;
   readonly title: string;
@@ -27,6 +44,7 @@ export interface AnnouncementItemModel {
   readonly authorUserId?: string;
   readonly authorName?: string;
   readonly images?: readonly AnnouncementImageItem[];
+  readonly attachments?: readonly AnnouncementAttachmentItem[];
   readonly registrationUrl?: string;
   readonly registrationDeadlineIso?: string;
   readonly eventStartIso?: string;
@@ -52,6 +70,7 @@ export interface CreateAnnouncementInput {
   readonly category?: AnnouncementCategory;
   readonly isPinned?: boolean;
   readonly images?: readonly AnnouncementImageItem[];
+  readonly attachments?: readonly PickedAnnouncementAttachment[];
   readonly eventTitle?: string;
   readonly registrationUrl?: string;
   readonly registrationDeadlineIso?: string;

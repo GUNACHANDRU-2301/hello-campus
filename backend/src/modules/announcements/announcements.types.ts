@@ -16,6 +16,16 @@ export interface AnnouncementImageDto {
   readonly altText?: string;
 }
 
+export interface AnnouncementAttachmentDto {
+  readonly id: string;
+  readonly fileId: string;
+  readonly downloadUrl: string;
+  readonly mimeType: string;
+  readonly fileName: string;
+  readonly sizeBytes: number;
+  readonly sizeLabel: string;
+}
+
 export interface AnnouncementDto {
   readonly id: string;
   readonly title: string;
@@ -24,6 +34,7 @@ export interface AnnouncementDto {
   readonly priority: AnnouncementPriorityLower;
   readonly audience: AnnouncementAudienceLower;
   readonly targetClassId: string | null;
+  readonly targetClassIds: readonly string[];
   readonly targetDepartmentId: string | null;
   readonly isPinned: boolean;
   readonly isUnread: boolean;
@@ -39,6 +50,7 @@ export interface AnnouncementDto {
   readonly authorUserId: string;
   readonly authorName: string;
   readonly images: readonly AnnouncementImageDto[];
+  readonly attachments: readonly AnnouncementAttachmentDto[];
 }
 
 export interface AnnouncementRawRecord {
@@ -49,8 +61,10 @@ export interface AnnouncementRawRecord {
   readonly priority: 'NORMAL' | 'IMPORTANT' | 'URGENT' | 'HIGH';
   readonly audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
   readonly targetClassId: string | null;
+  readonly targetClassIds: readonly string[];
   readonly targetDepartmentId: string | null;
   readonly targetClassDepartmentId: string | null;
+  readonly targetClassDepartmentIds: readonly string[];
   readonly isPinned: boolean;
   readonly publishedAt: Date;
   readonly editedAt: Date | null;
@@ -77,6 +91,25 @@ export interface AnnouncementRawRecord {
     readonly detectedMimeType: string;
     readonly sizeBytes: number;
   }[];
+  readonly attachments: readonly {
+    readonly id: string;
+    readonly fileId: string;
+    readonly sortOrder: number;
+    readonly originalName: string;
+    readonly detectedMimeType: string;
+    readonly sizeBytes: number;
+  }[];
+}
+
+export interface UploadedAnnouncementAttachmentInput {
+  readonly storageProvider: string;
+  readonly storageKey: string;
+  readonly originalName: string;
+  readonly detectedMimeType: string;
+  readonly extension: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+  readonly sortOrder: number;
 }
 
 export interface UploadedAnnouncementImageInput {
@@ -100,6 +133,7 @@ export interface CreateAnnouncementTxInput {
   readonly priority: 'NORMAL' | 'IMPORTANT' | 'URGENT' | 'HIGH';
   readonly audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
   readonly targetClassId: string | null;
+  readonly targetClassIds: readonly string[];
   readonly targetDepartmentId: string | null;
   readonly isPinned: boolean;
   readonly publishedAt: Date;
@@ -112,6 +146,7 @@ export interface CreateAnnouncementTxInput {
   readonly authorUserId: string;
   readonly authorFacultyId: string | null;
   readonly images: readonly UploadedAnnouncementImageInput[];
+  readonly attachments: readonly UploadedAnnouncementAttachmentInput[];
   readonly auditMetadata: Prisma.InputJsonValue;
 }
 

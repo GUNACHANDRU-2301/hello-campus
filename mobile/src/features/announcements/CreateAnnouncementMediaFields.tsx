@@ -13,12 +13,20 @@ import {
   TextInput,
   VStack,
 } from '../../components';
-import type { AnnouncementImageItem } from '../../repositories/types';
+import type {
+  AnnouncementImageItem,
+  PickedAnnouncementAttachment,
+} from '../../repositories/types';
 import { MAX_ANNOUNCEMENT_IMAGES } from '../shared/imagePicker';
+import { CreateAnnouncementAttachmentsField } from './CreateAnnouncementAttachmentsField';
 
 export interface CreateAnnouncementMediaFieldsProps {
   readonly images: readonly AnnouncementImageItem[];
   readonly imageError: string | null;
+  readonly attachments?: readonly PickedAnnouncementAttachment[];
+  readonly attachmentError?: string | null;
+  readonly onPickAttachment?: () => void;
+  readonly onRemoveAttachment?: (index: number) => void;
   readonly registrationUrl: string;
   readonly hasRegistrationDeadline: boolean;
   readonly registrationDeadline: Date;
@@ -61,6 +69,10 @@ export function CreateAnnouncementMediaFields({
   onPickImages,
   onRemoveImage,
   onChangeAltText,
+  attachments = [],
+  attachmentError = null,
+  onPickAttachment,
+  onRemoveAttachment,
   onChangeRegistrationUrl,
   onToggleDeadline,
   onChangeDeadline,
@@ -128,6 +140,16 @@ export function CreateAnnouncementMediaFields({
           </VStack>
         ))}
       </VStack>
+
+      {onPickAttachment && onRemoveAttachment ? (
+        <CreateAnnouncementAttachmentsField
+          attachments={attachments}
+          attachmentError={attachmentError}
+          disabled={disabled}
+          onPickAttachment={onPickAttachment}
+          onRemoveAttachment={onRemoveAttachment}
+        />
+      ) : null}
 
       <TextInput
         testID="create-announcement-venue-input"

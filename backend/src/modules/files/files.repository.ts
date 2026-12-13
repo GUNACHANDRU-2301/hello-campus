@@ -1,5 +1,18 @@
 import { type PrismaClient, TimetableStatus } from '@prisma/client';
 
+export interface AnnouncementFileAccessContext {
+  readonly announcementId: string;
+  readonly audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
+  readonly publishedAt: Date;
+  readonly deletedAt: Date | null;
+  readonly targetClassId: string | null;
+  readonly targetClassIds?: readonly string[];
+  readonly targetDepartmentId: string | null;
+  readonly targetClassDepartmentId: string | null;
+  readonly targetClassDepartmentIds?: readonly string[];
+  readonly authorUserId: string;
+}
+
 export interface StoredFileAccessRecord {
   readonly id: string;
   readonly storageKey: string;
@@ -23,16 +36,71 @@ export interface StoredFileAccessRecord {
     readonly departmentId: string;
     readonly facultyId: string;
   } | null;
-  readonly announcementImage: {
-    readonly announcementId: string;
-    readonly audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
-    readonly publishedAt: Date;
-    readonly deletedAt: Date | null;
-    readonly targetClassId: string | null;
-    readonly targetDepartmentId: string | null;
-    readonly targetClassDepartmentId: string | null;
-    readonly authorUserId: string;
-  } | null;
+  readonly announcementImage: AnnouncementFileAccessContext | null;
+  readonly announcementAttachment: AnnouncementFileAccessContext | null;
+}
+
+const ANNOUNCEMENT_FILE_SELECT = {
+  select: {
+    announcementId: true,
+    announcement: {
+      select: {
+        audience: true,
+        publishedAt: true,
+        deletedAt: true,
+        targetClassId: true,
+        targetDepartmentId: true,
+        authorUserId: true,
+        targetClass: { select: { departmentId: true } },
+        targetClasses: {
+          select: { classId: true, classSection: { select: { departmentId: true } } },
+        },
+      },
+    },
+  },
+} as const;
+
+function mapAnnouncementFileContext(
+  link: {
+    announcementId: string;
+    announcement: {
+      audience: 'CLASS' | 'DEPARTMENT' | 'ALL';
+      publishedAt: Date;
+      deletedAt: Date | null;
+      targetClassId: string | null;
+      targetDepartmentId: string | null;
+      authorUserId: string;
+      targetClass: { departmentId: string } | null;
+      targetClasses: { classId: string; classSection: { departmentId: string } }[];
+    };
+  } | null
+): AnnouncementFileAccessContext | null {
+  if (!link) return null;
+  const ann = link.announcement;
+  const targetClassIds = [
+    ...new Set([
+      ...(ann.targetClassId ? [ann.targetClassId] : []),
+      ...ann.targetClasses.map((t) => t.classId),
+    ]),
+  ];
+  const targetClassDepartmentIds = [
+    ...new Set([
+      ...(ann.targetClass?.departmentId ? [ann.targetClass.departmentId] : []),
+      ...ann.targetClasses.map((t) => t.classSection.departmentId),
+    ]),
+  ];
+  return {
+    announcementId: link.announcementId,
+    audience: ann.audience,
+    publishedAt: ann.publishedAt,
+    deletedAt: ann.deletedAt,
+    targetClassId: ann.targetClassId,
+    targetClassIds,
+    targetDepartmentId: ann.targetDepartmentId,
+    targetClassDepartmentId: ann.targetClass?.departmentId ?? targetClassDepartmentIds[0] ?? null,
+    targetClassDepartmentIds,
+    authorUserId: ann.authorUserId,
+  };
 }
 
 export interface FilesRepository {
@@ -79,22 +147,8 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
               },
             },
           },
-          announcementImage: {
-            select: {
-              announcementId: true,
-              announcement: {
-                select: {
-                  audience: true,
-                  publishedAt: true,
-                  deletedAt: true,
-                  targetClassId: true,
-                  targetDepartmentId: true,
-                  authorUserId: true,
-                  targetClass: { select: { departmentId: true } },
-                },
-              },
-            },
-          },
+          announcementImage: ANNOUNCEMENT_FILE_SELECT,
+          announcementAttachment: ANNOUNCEMENT_FILE_SELECT,
         },
       });
       if (!row) return null;
@@ -128,19 +182,8 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
               facultyId: row.assignmentSubmission.assignment.facultyId,
             }
           : null,
-        announcementImage: row.announcementImage
-          ? {
-              announcementId: row.announcementImage.announcementId,
-              audience: row.announcementImage.announcement.audience,
-              publishedAt: row.announcementImage.announcement.publishedAt,
-              deletedAt: row.announcementImage.announcement.deletedAt,
-              targetClassId: row.announcementImage.announcement.targetClassId,
-              targetDepartmentId: row.announcementImage.announcement.targetDepartmentId,
-              targetClassDepartmentId:
-                row.announcementImage.announcement.targetClass?.departmentId ?? null,
-              authorUserId: row.announcementImage.announcement.authorUserId,
-            }
-          : null,
+        announcementImage: mapAnnouncementFileContext(row.announcementImage),
+        announcementAttachment: mapAnnouncementFileContext(row.announcementAttachment),
       };
     },
 
