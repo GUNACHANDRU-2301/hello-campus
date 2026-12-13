@@ -1,7 +1,13 @@
 import type { AttendanceStatus, PrismaClient } from '@prisma/client';
 
 import { mapAttendanceSlotRow, saveAttendanceSessionInTransaction } from './attendance.mutations';
+import {
+  findActiveSubstitutionForSlotOnDate,
+  listActiveSubstitutionsForFacultyOnDate,
+  listSubstitutePublishedSlotsForFacultyOnDate,
+} from './attendance.substitutions';
 import type {
+  ActiveSlotSubstitutionRecord,
   AttendanceAuditLogDto,
   LowAttendanceCandidate,
   SaveAttendanceTxInput,
@@ -24,6 +30,18 @@ export interface AttendanceRepository {
   >;
   findFacultyProfileByUserId(userId: string): Promise<{ readonly id: string } | null>;
   listFacultyPublishedSlots(facultyId: string): Promise<readonly SlotWithContextRecord[]>;
+  listActiveSubstitutionsForFacultyOnDate?(
+    facultyId: string,
+    sessionDate: Date
+  ): Promise<readonly ActiveSlotSubstitutionRecord[]>;
+  listSubstitutePublishedSlotsForFacultyOnDate?(
+    facultyId: string,
+    sessionDate: Date
+  ): Promise<readonly SlotWithContextRecord[]>;
+  findActiveSubstitutionForSlotOnDate?(
+    slotId: string,
+    sessionDate: Date
+  ): Promise<ActiveSlotSubstitutionRecord | null>;
   listLowAttendanceCandidates(scope: {
     readonly facultyId?: string;
     readonly departmentIds?: readonly string[];
@@ -125,6 +143,15 @@ export function createAttendanceRepository(prisma: PrismaClient): AttendanceRepo
     },
 
     listLowAttendanceCandidates: (scope) => listLowAttendanceCandidates(prisma, scope),
+
+    listActiveSubstitutionsForFacultyOnDate: (facultyId, sessionDate) =>
+      listActiveSubstitutionsForFacultyOnDate(prisma, facultyId, sessionDate),
+
+    listSubstitutePublishedSlotsForFacultyOnDate: (facultyId, sessionDate) =>
+      listSubstitutePublishedSlotsForFacultyOnDate(prisma, facultyId, sessionDate),
+
+    findActiveSubstitutionForSlotOnDate: (slotId, sessionDate) =>
+      findActiveSubstitutionForSlotOnDate(prisma, slotId, sessionDate),
 
     async resolveCalendarDayForDate(calendarDate, departmentId) {
       const deptEntry = await prisma.academicCalendarDay.findUnique({

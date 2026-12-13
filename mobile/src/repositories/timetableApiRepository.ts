@@ -31,11 +31,11 @@ interface BackendSlotItem {
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
-  readonly faculty: readonly {
-    readonly facultyId: string;
-    readonly initials: string;
-    readonly fullName: string;
-  }[];
+  readonly faculty: readonly { readonly facultyId: string; readonly initials: string; readonly fullName: string }[];
+  readonly substitute?: boolean;
+  readonly isSubstitute?: boolean;
+  readonly substituteFaculty?: { readonly facultyId: string; readonly initials: string; readonly fullName: string };
+  readonly originalFacultyName?: string;
 }
 
 interface BackendFacultySlotItem {
@@ -55,6 +55,12 @@ interface BackendFacultySlotItem {
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
+  readonly substitute?: boolean;
+  readonly isSubstitute?: boolean;
+  readonly substituted?: boolean;
+  readonly isSubstituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
 }
 
 interface BackendConfigDto {
@@ -131,6 +137,10 @@ function mapTimetableResponseSlots(
           room: s.room,
           slotType: mapSlotType(s.slotType),
           batchOrSection: s.batchOrSection ?? s.classCode,
+          ...(s.substitute || s.isSubstitute ? { substitute: true } : {}),
+          ...(s.substituted || s.isSubstituted ? { substituted: true } : {}),
+          ...(s.substituteFacultyName ? { substituteFacultyName: s.substituteFacultyName } : {}),
+          ...(s.originalFacultyName ? { originalFacultyName: s.originalFacultyName } : {}),
         };
       });
   }
@@ -153,6 +163,8 @@ function mapTimetableResponseSlots(
         facultyInitials: s.faculty.map((f) => f.initials),
         slotType: mapSlotType(s.slotType),
         batchOrSection: s.batchOrSection ?? undefined,
+        ...(s.substitute || s.isSubstitute ? { substitute: true, substituteFacultyName: s.substituteFaculty?.fullName } : {}),
+        ...(s.originalFacultyName ? { originalFacultyName: s.originalFacultyName } : {}),
       };
     });
 }

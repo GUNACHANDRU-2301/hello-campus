@@ -55,9 +55,10 @@ export function FacultyHomeDashboardSections({
   onOpenAnnouncements,
 }: FacultyHomeDashboardSectionsProps) {
   const { theme } = useTheme();
-  const pendingClasses = visibleClasses.filter(
-    (slot) => !data.todaySessions.find((session) => session.slotId === slot.id)?.isSubmitted
-  );
+  const pendingClasses = visibleClasses.filter((slot) => {
+    const sess = data.todaySessions.find((session) => session.slotId === slot.id);
+    return !sess?.isSubmitted && !sess?.substituted;
+  });
   const currentPending = pendingClasses.find((slot) => isCurrentPeriod(slot, currentPeriodNumber));
   const nextPending =
     pendingClasses.find((slot) => slot.periodNumber >= (currentPeriodNumber ?? 1)) ??
@@ -74,13 +75,17 @@ export function FacultyHomeDashboardSections({
         <VStack gap={12}>
           <HStack justify="space-between" wrap="wrap" gap={8}>
             <Tag label="QUICK ROLL CALL" tone="lime" icon="users" size="sm" />
+            {selectedSession?.substitute ? <Tag label="Substitute" tone="info" size="sm" /> : null}
+            {selectedSession?.substituted ? <Tag label="Substituted" tone="warning" size="sm" /> : null}
             <Tag
               label={
-                selectedMarked && !selectedSession?.isEditable
-                  ? 'Locked'
-                  : selectedMarked
-                    ? 'Marked'
-                    : 'Pending'
+                selectedSession?.substituted
+                  ? 'Substituted'
+                  : selectedMarked && !selectedSession?.isEditable
+                    ? 'Locked'
+                    : selectedMarked
+                      ? 'Marked'
+                      : 'Pending'
               }
               tone={selectedMarked ? 'success' : 'warning'}
               size="sm"
@@ -132,7 +137,15 @@ export function FacultyHomeDashboardSections({
           <VStack gap={12}>
             {visibleClasses.map((slot) => {
               const session = data.todaySessions.find((item) => item.slotId === slot.id);
-              const status = session?.isSubmitted ? (session.isEditable ? 'Marked' : 'Locked') : 'Pending';
+              const isSub = Boolean(session?.substitute || slot.substitute);
+              const isSubstituted = Boolean(session?.substituted || slot.substituted);
+              const status = isSubstituted
+                ? 'Substituted'
+                : session?.isSubmitted
+                  ? session.isEditable
+                    ? 'Marked'
+                    : 'Locked'
+                  : 'Pending';
               return (
                 <Card key={slot.id} variant={isCurrentPeriod(slot, currentPeriodNumber) ? 'elevated' : 'outlined'} padding={12}>
                   <VStack gap={8}>
@@ -145,14 +158,19 @@ export function FacultyHomeDashboardSections({
                       courseTitle={slot.courseTitle}
                       room={slot.room}
                       instructorOrBatch={slot.batchOrSection}
+                      isSubstitute={isSub}
+                      isSubstituted={isSubstituted}
                       isCurrent={isCurrentPeriod(slot, currentPeriodNumber)}
                       onPress={() => onMarkAttendance(session?.sessionId)}
                     />
-                    <Tag
-                      label={status}
-                      tone={status === 'Marked' ? 'success' : status === 'Locked' ? 'neutral' : 'warning'}
-                      size="sm"
-                    />
+                    <HStack gap={8} wrap="wrap">
+                      <Tag
+                        label={status}
+                        tone={status === 'Marked' ? 'success' : status === 'Locked' ? 'neutral' : 'warning'}
+                        size="sm"
+                      />
+                      {isSub ? <Tag label="Substitute" tone="info" size="sm" /> : null}
+                    </HStack>
                   </VStack>
                 </Card>
               );

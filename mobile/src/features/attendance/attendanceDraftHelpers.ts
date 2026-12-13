@@ -13,6 +13,10 @@ export interface LoadedFacultyAttendance {
   readonly editableUntilIso: string;
   readonly isSubmitted: boolean;
   readonly isEditable: boolean;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
   readonly rows: readonly FacultyAttendanceRosterRow[];
 }
 
@@ -36,6 +40,10 @@ export async function fetchLiveFacultyAttendance(params: {
       periodLabel: item.periodLabel,
       isSubmitted: item.isSubmitted ?? false,
       isEditable: item.isEditable ?? true,
+      substitute: item.substitute,
+      substituted: item.substituted,
+      substituteFacultyName: item.substituteFacultyName,
+      originalFacultyName: item.originalFacultyName,
     }));
     if (sessions.length === 0) {
       return {
@@ -90,12 +98,17 @@ export async function fetchLiveFacultyAttendance(params: {
     ];
   }
 
+  const matchedSession = sessions.find((session) => session.sessionId === targetSessionId);
   return {
     sessions,
     activeSessionId: roster.sessionId,
     editableUntilIso: roster.editableUntilIso,
-    isSubmitted: roster.isSubmitted ?? sessions.find((session) => session.sessionId === targetSessionId)?.isSubmitted ?? false,
-    isEditable: roster.isEditable ?? sessions.find((session) => session.sessionId === targetSessionId)?.isEditable ?? true,
+    isSubmitted: roster.isSubmitted ?? matchedSession?.isSubmitted ?? false,
+    isEditable: roster.isEditable ?? matchedSession?.isEditable ?? true,
+    substitute: roster.substitute ?? matchedSession?.substitute ?? false,
+    substituted: roster.substituted ?? matchedSession?.substituted ?? false,
+    substituteFacultyName: roster.substituteFacultyName ?? matchedSession?.substituteFacultyName,
+    originalFacultyName: roster.originalFacultyName ?? matchedSession?.originalFacultyName,
     rows: roster.rows,
   };
 }

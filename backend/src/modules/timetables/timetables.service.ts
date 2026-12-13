@@ -9,11 +9,16 @@ import {
   getHodDepartmentIds,
   isCampusAdmin,
 } from '../../middleware/scopeHelpers';
+import { toUtcDate } from '../attendance/attendance.helpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import type { PushOutboxService } from '../notifications/pushOutbox.service';
 import { detectFacultyConflicts, validateDraftSlotsAgainstConfig } from './conflictDetector';
 import type { TimetablesRepository } from './timetables.repository';
 import type { SaveDraftInput, UpsertTimetableConfigInput } from './timetables.schema';
+import {
+  applyFacultySubstitutionsToSlots,
+  applyStudentSubstitutionsToTimetable,
+} from './timetables.substitutions';
 import type {
   FacultyDerivedSlot,
   TimetableAuditRecord,
@@ -23,8 +28,12 @@ import type {
 } from './timetables.types';
 
 export interface TimetablesService {
-  getMyTimetable(actor: AuthenticatedUser): Promise<{
+  getMyTimetable(
+    actor: AuthenticatedUser,
+    dateStr?: string
+  ): Promise<{
     readonly mode: 'student' | 'faculty';
+    readonly date?: string;
     readonly classId?: string;
     readonly config?: TimetableConfigRecord | null;
     readonly timetable?: TimetableRecord | null;
@@ -106,23 +115,35 @@ export function createTimetablesService(
   }
 
   return {
-    async getMyTimetable(actor) {
+    async getMyTimetable(actor, rawDate) {
+      const dateStr = rawDate ?? new Date().toISOString().slice(0, 10);
+      const sessionDate = toUtcDate(dateStr);
       if (actor.roles.includes('STUDENT')) {
         const classId = await repo.findStudentClassId(actor.id);
         if (!classId) throw new NotFoundError('Student class enrollment not found');
-        const [config, timetable] = await Promise.all([
+        const [config, baseTimetable, subs] = await Promise.all([
           repo.getConfig(classId),
           repo.getPublishedByClass(classId),
+          repo.listClassSubstitutionsOnDate
+            ? repo.listClassSubstitutionsOnDate(classId, sessionDate)
+            : Promise.resolve([]),
         ]);
-        return { mode: 'student', classId, config, timetable };
+        const timetable = applyStudentSubstitutionsToTimetable(baseTimetable, subs);
+        return { mode: 'student', date: dateStr, classId, config, timetable };
       }
       if (actor.roles.includes('FACULTY')) {
         const facultyId = await repo.findFacultyId(actor.id);
         if (!facultyId) throw new NotFoundError('Faculty profile not found');
-        const facultySlots = await repo.getPublishedForFaculty(facultyId);
+        const [baseSlots, subBundle] = await Promise.all([
+          repo.getPublishedForFaculty(facultyId),
+          repo.listFacultySubstitutionsOnDate
+            ? repo.listFacultySubstitutionsOnDate(facultyId, sessionDate)
+            : Promise.resolve({ substitutedOutBySlotId: new Map(), coveringSlots: [] }),
+        ]);
+        const facultySlots = applyFacultySubstitutionsToSlots(baseSlots, subBundle);
         const firstClassId = facultySlots[0]?.classId;
         const config = firstClassId ? await repo.getConfig(firstClassId) : null;
-        return { mode: 'faculty', config, facultySlots };
+        return { mode: 'faculty', date: dateStr, config, facultySlots };
       }
       throw new ForbiddenError('Personal timetable view is for student and faculty roles');
     },

@@ -24,6 +24,9 @@ export interface FacultyAttendanceContentProps {
   readonly editableUntilIso: string;
   readonly isSubmitted: boolean;
   readonly isEditable: boolean;
+  readonly isSubstitute?: boolean;
+  readonly isSubstituted?: boolean;
+  readonly substituteFacultyName?: string;
   readonly rows: readonly FacultyAttendanceRosterRow[];
   readonly draftStatuses: Record<string, AttendanceStatus>;
   readonly counts: Record<AttendanceStatus, number>;
@@ -52,6 +55,9 @@ export function FacultyAttendanceContent({
   editableUntilIso,
   isSubmitted,
   isEditable,
+  isSubstitute = false,
+  isSubstituted = false,
+  substituteFacultyName,
   rows,
   draftStatuses,
   counts,
@@ -99,17 +105,15 @@ export function FacultyAttendanceContent({
                   <Text variant="caption" color={selected ? colors.onAccent : colors.textSecondary}>
                     {session.periodLabel}
                   </Text>
-                  <Tag
-                    label={
-                      session.isSubmitted
-                        ? session.isEditable
-                          ? 'Marked'
-                          : 'Locked'
-                        : 'Pending'
-                    }
-                    tone={session.isSubmitted ? (session.isEditable ? 'success' : 'neutral') : 'warning'}
-                    size="sm"
-                  />
+                  <HStack gap={4}>
+                    {session.substitute ? <Tag label="Substitute" tone="info" size="sm" /> : null}
+                    {session.substituted ? <Tag label="Substituted" tone="warning" size="sm" /> : null}
+                    <Tag
+                      label={session.substituted ? 'Substituted' : session.isSubmitted ? (session.isEditable ? 'Marked' : 'Locked') : 'Pending'}
+                      tone={session.isSubmitted ? (session.isEditable ? 'success' : 'neutral') : 'warning'}
+                      size="sm"
+                    />
+                  </HStack>
                 </Pressable>
               );
             })}
@@ -143,16 +147,18 @@ export function FacultyAttendanceContent({
             <Tag label={`A: ${counts.absent}`} tone="danger" size="sm" />
             <Tag label={`L: ${counts.late}`} tone="warning" size="sm" />
             <Tag label={`OD: ${counts.onDuty}`} tone="info" size="sm" />
-            {hasUnsavedChanges ? (
-              <Tag
-                testID="attendance-unsaved-badge"
-                label="Unsaved changes"
-                tone="warning"
-                icon="alert-triangle"
-                size="sm"
-              />
-            ) : null}
+            {hasUnsavedChanges ? <Tag testID="attendance-unsaved-badge" label="Unsaved changes" tone="warning" icon="alert-triangle" size="sm" /> : null}
+            {isSubstitute ? <Tag label="Substitute" tone="info" size="sm" /> : null}
+            {isSubstituted ? <Tag label="Substituted" tone="warning" size="sm" /> : null}
           </HStack>
+          {isSubstituted ? (
+            <Banner
+              testID="attendance-substituted-banner"
+              tone="info"
+              title="Session substituted"
+              message={substituteFacultyName ? `Covered by ${substituteFacultyName} for this date.` : 'Assigned to a substitute faculty for this date.'}
+            />
+          ) : null}
         </VStack>
       </Card>
 

@@ -10,6 +10,10 @@ export interface FacultyTodayAttendanceSession {
   readonly isEditable?: boolean;
   readonly editableUntilIso?: string;
   readonly date?: string;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
 }
 
 export interface LowAttendanceStudentItem {

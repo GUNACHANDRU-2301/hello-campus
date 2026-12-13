@@ -94,6 +94,10 @@ export interface AttendanceRepository {
     readonly editableUntilIso: string;
     readonly isSubmitted?: boolean;
     readonly isEditable?: boolean;
+    readonly substitute?: boolean;
+    readonly substituted?: boolean;
+    readonly substituteFacultyName?: string;
+    readonly originalFacultyName?: string;
     readonly rows: readonly FacultyAttendanceRosterRow[];
   }>;
   submitSessionAttendance(

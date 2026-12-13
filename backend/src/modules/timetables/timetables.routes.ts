@@ -5,6 +5,7 @@ import { validateRequest } from '../../middleware/validateRequest';
 import type { createTimetablesController } from './timetables.controller';
 import {
   classIdParamSchema,
+  myTimetableQuerySchema,
   saveDraftSchema,
   termQuerySchema,
   timetableIdParamSchema,
@@ -18,7 +19,12 @@ export function createTimetablesRoutes(
   const router = Router();
   router.use(deps.requireAuth);
 
-  router.get('/me', requirePermissions('timetable:read_published'), controller.getMine);
+  router.get(
+    '/me',
+    requirePermissions('timetable:read_published'),
+    validateRequest({ query: myTimetableQuerySchema }),
+    controller.getMine
+  );
 
   router.get(
     '/classes/:classId',

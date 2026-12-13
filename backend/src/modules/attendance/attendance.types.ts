@@ -55,6 +55,19 @@ export interface FacultyTodaySessionDto {
   readonly isSubmitted: boolean;
   readonly isEditable: boolean;
   readonly editableUntilIso: string;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
+}
+
+export interface ActiveSlotSubstitutionRecord {
+  readonly id: string;
+  readonly timetableSlotId: string;
+  readonly originalFacultyId: string;
+  readonly originalFacultyName: string;
+  readonly substituteFacultyId: string;
+  readonly substituteFacultyName: string;
 }
 
 export interface AttendanceRosterRowDto {
@@ -75,6 +88,10 @@ export interface AttendanceRosterDto {
   readonly isSubmitted: boolean;
   readonly isEditable: boolean;
   readonly editableUntilIso: string;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
   readonly rows: readonly AttendanceRosterRowDto[];
 }
 

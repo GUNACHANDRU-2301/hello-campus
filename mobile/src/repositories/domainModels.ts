@@ -88,6 +88,10 @@ export interface TimetableSlotItem {
   readonly facultyInitials?: readonly string[];
   readonly slotType?: TimetableSlotType;
   readonly batchOrSection?: string;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
 }
 
 export interface SubjectAttendanceSummary {

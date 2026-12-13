@@ -10,6 +10,12 @@ import {
   timetableInclude,
 } from './timetables.mappers';
 import { publishTimetableTx, saveTimetableDraftTx } from './timetables.mutations';
+import {
+  type ClassDateSubstitutionRecord,
+  type FacultyDateSubstitutionsBundle,
+  listClassSubstitutionsOnDate,
+  listFacultySubstitutionsOnDate,
+} from './timetables.substitutions';
 import type { SaveDraftInput, UpsertTimetableConfigInput } from './timetables.schema';
 import type {
   FacultyDerivedSlot,
@@ -47,35 +53,26 @@ export interface TimetablesRepository {
   publishTimetable(timetableId: string, actorUserId: string): Promise<TimetableRecord>;
   listAuditLogs(classId: string): Promise<readonly TimetableAuditRecord[]>;
   listClassVersions(classId: string): Promise<readonly TimetableVersionSummary[]>;
+  listClassSubstitutionsOnDate?(classId: string, d: Date): Promise<readonly ClassDateSubstitutionRecord[]>;
+  listFacultySubstitutionsOnDate?(facultyId: string, d: Date): Promise<FacultyDateSubstitutionsBundle>;
 }
 
 /** Prisma repository for class TimetableConfig, manual DRAFT/PUBLISHED versions, faculty derivation, and audits. */
 export function createTimetablesRepository(prisma: PrismaClient): TimetablesRepository {
   return {
     findClassDepartment: (classId) =>
-      prisma.classSection.findUnique({
-        where: { id: classId },
-        select: { id: true, departmentId: true, code: true },
-      }),
-
+      prisma.classSection.findUnique({ where: { id: classId }, select: { id: true, departmentId: true, code: true } }),
     async findStudentClassId(userId) {
-      const row = await prisma.studentProfile.findUnique({
-        where: { userId },
-        select: { classId: true },
-      });
+      const row = await prisma.studentProfile.findUnique({ where: { userId }, select: { classId: true } });
       return row?.classId ?? null;
     },
-
     async findFacultyId(userId) {
-      const row = await prisma.facultyProfile.findUnique({
-        where: { userId },
-        select: { id: true },
-      });
+      const row = await prisma.facultyProfile.findUnique({ where: { userId }, select: { id: true } });
       return row?.id ?? null;
     },
-
-    countExistingFaculty: (facultyIds) =>
-      prisma.facultyProfile.count({ where: { id: { in: [...facultyIds] } } }),
+    countExistingFaculty: (facultyIds) => prisma.facultyProfile.count({ where: { id: { in: [...facultyIds] } } }),
+    listClassSubstitutionsOnDate: (classId, d) => listClassSubstitutionsOnDate(prisma, classId, d),
+    listFacultySubstitutionsOnDate: (facultyId, d) => listFacultySubstitutionsOnDate(prisma, facultyId, d),
 
     async facultyHasPublishedSlotInClass(facultyId, classId) {
       const count = await prisma.timetableSlot.count({

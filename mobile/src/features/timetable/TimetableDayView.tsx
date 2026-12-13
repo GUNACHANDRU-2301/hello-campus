@@ -103,10 +103,16 @@ export function TimetableDayView({
               endTime={endTime}
               courseTitle={slot.subject ?? slot.courseTitle}
               room={slot.room}
-              instructorOrBatch={slot.batchOrSection ?? slot.instructorName}
+              instructorOrBatch={
+                slot.substitute
+                  ? (slot.substituteFacultyName ?? slot.instructorName)
+                  : (slot.batchOrSection ?? slot.instructorName)
+              }
               facultyInitials={slot.facultyInitials}
               slotType={slot.slotType}
               isCurrent={isCurrent}
+              isSubstitute={slot.substitute}
+              isSubstituted={slot.substituted}
             />
             {breakAfter ? <BreakDividerCard rule={breakAfter} /> : null}
           </React.Fragment>

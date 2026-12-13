@@ -20,6 +20,10 @@ interface BackendTodaySessionsResponse {
     readonly isSubmitted: boolean;
     readonly isEditable: boolean;
     readonly editableUntilIso: string;
+    readonly substitute?: boolean;
+    readonly substituted?: boolean;
+    readonly substituteFacultyName?: string;
+    readonly originalFacultyName?: string;
   }[];
 }
 
@@ -27,6 +31,10 @@ interface BackendSlotRosterResponse {
   readonly isSubmitted: boolean;
   readonly isEditable: boolean;
   readonly editableUntilIso: string;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
   readonly rows: readonly FacultyAttendanceRosterRow[];
 }
 
@@ -60,6 +68,10 @@ export const realAttendanceRepository: AttendanceRepository = {
       isSubmitted: item.isSubmitted,
       isEditable: item.isEditable,
       editableUntilIso: item.editableUntilIso,
+      ...(item.substitute !== undefined ? { substitute: item.substitute } : {}),
+      ...(item.substituted !== undefined ? { substituted: item.substituted } : {}),
+      ...(item.substituteFacultyName ? { substituteFacultyName: item.substituteFacultyName } : {}),
+      ...(item.originalFacultyName ? { originalFacultyName: item.originalFacultyName } : {}),
     }));
   },
 
@@ -81,6 +93,10 @@ export const realAttendanceRepository: AttendanceRepository = {
       editableUntilIso: res.editableUntilIso,
       isSubmitted: res.isSubmitted,
       isEditable: res.isEditable,
+      ...(res.substitute !== undefined ? { substitute: res.substitute } : {}),
+      ...(res.substituted !== undefined ? { substituted: res.substituted } : {}),
+      ...(res.substituteFacultyName ? { substituteFacultyName: res.substituteFacultyName } : {}),
+      ...(res.originalFacultyName ? { originalFacultyName: res.originalFacultyName } : {}),
       rows: res.rows,
     };
   },

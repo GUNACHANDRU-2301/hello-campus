@@ -14,6 +14,7 @@ import { DepartmentsPage } from "./pages/DepartmentsPage";
 import { ForcePasswordChangePage } from "./pages/ForcePasswordChangePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MobileOnlyPage } from "./pages/MobileOnlyPage";
+import { SubstitutionsPage } from "./pages/SubstitutionsPage";
 import { TimetableBuilderPage } from "./pages/TimetableBuilderPage";
 import { UsersPage } from "./pages/UsersPage";
 import { ThemeProvider } from "./theme/ThemeProvider";
@@ -39,6 +40,7 @@ export function AdminAppRouter() {
       {section === "departments" ? <DepartmentsPage /> : null}
       {section === "classes" ? <ClassesPage /> : null}
       {section === "timetables" ? <TimetableBuilderPage /> : null}
+      {section === "substitutions" ? <SubstitutionsPage /> : null}
       {section === "calendar" ? <CalendarPage /> : null}
       {section === "announcements" ? <AnnouncementsPage /> : null}
       {section === "users" ? <UsersPage /> : null}

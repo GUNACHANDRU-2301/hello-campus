@@ -10,6 +10,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Repeat,
   Sun,
   Users,
 } from "lucide-react";
@@ -23,7 +24,7 @@ import { StatusPill } from "./Feedback";
 import { BrandLogo } from "./Logo";
 
 export type AdminSectionKey =
-  "dashboard" | "departments" | "classes" | "timetables" | "calendar" | "announcements" | "users";
+  "dashboard" | "departments" | "classes" | "timetables" | "substitutions" | "calendar" | "announcements" | "users";
 
 const NAV_ITEMS: ReadonlyArray<{
   readonly key: AdminSectionKey;
@@ -34,6 +35,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { key: "departments", label: "Departments", icon: Building2 },
   { key: "classes", label: "Classes", icon: GraduationCap },
   { key: "timetables", label: "Timetable Builder", icon: CalendarClock },
+  { key: "substitutions", label: "Substitutions", icon: Repeat },
   { key: "calendar", label: "Day-Order Calendar", icon: CalendarDays },
   { key: "announcements", label: "Announcements", icon: Megaphone },
   { key: "users", label: "Users & Roles", icon: Users },

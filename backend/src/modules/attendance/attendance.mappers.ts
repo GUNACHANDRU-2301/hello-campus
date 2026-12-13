@@ -7,6 +7,7 @@ import {
   toApiAttendanceStatus,
 } from './attendance.helpers';
 import type {
+  ActiveSlotSubstitutionRecord,
   AttendanceRosterDto,
   FacultyTodaySessionDto,
   SlotWithContextRecord,
@@ -19,12 +20,22 @@ export function buildTodaySessionsList(params: {
     string,
     { readonly id: string; readonly editableUntil: Date }
   >;
+  readonly facultyId?: string;
+  readonly activeSubBySlotId?: ReadonlyMap<string, ActiveSlotSubstitutionRecord>;
   readonly dateStr: string;
   readonly now: Date;
 }): readonly FacultyTodaySessionDto[] {
   return params.slots.map((slot) => {
     const existing = params.existingBySlotId.get(slot.id);
+    const sub = params.activeSubBySlotId?.get(slot.id);
+    const isSub = Boolean(sub && params.facultyId && sub.substituteFacultyId === params.facultyId);
+    const isSubstituted = Boolean(
+      sub && params.facultyId && sub.originalFacultyId === params.facultyId && !isSub
+    );
     const editableUntil = existing?.editableUntil ?? computeEditWindowDeadline(params.now);
+    const withinWindow = existing
+      ? isWithinAttendanceEditWindow(existing.editableUntil, params.now)
+      : true;
     return {
       sessionId: existing?.id ?? `${slot.id}::${params.dateStr}`,
       slotId: slot.id,
@@ -39,10 +50,12 @@ export function buildTodaySessionsList(params: {
       room: slot.room,
       periodLabel: formatSessionPeriodLabel(slot.periodNumber, slot.periodSpan, slot.classCode),
       isSubmitted: Boolean(existing),
-      isEditable: existing
-        ? isWithinAttendanceEditWindow(existing.editableUntil, params.now)
-        : true,
+      isEditable: isSubstituted ? false : withinWindow,
       editableUntilIso: editableUntil.toISOString(),
+      substitute: isSub,
+      substituted: isSubstituted,
+      ...(sub ? { substituteFacultyName: sub.substituteFacultyName } : {}),
+      ...(sub && isSub ? { originalFacultyName: sub.originalFacultyName } : {}),
     };
   });
 }
@@ -62,6 +75,10 @@ export function buildAttendanceRosterDto(params: {
     readonly records: readonly { readonly studentId: string; readonly status: AttendanceStatus }[];
   } | null;
   readonly canCorrect: boolean;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
   readonly now: Date;
 }): AttendanceRosterDto {
   const existingMap = new Map(
@@ -71,6 +88,7 @@ export function buildAttendanceRosterDto(params: {
     ? isWithinAttendanceEditWindow(params.existing.editableUntil, params.now)
     : true;
   const editableUntil = params.existing?.editableUntil ?? computeEditWindowDeadline(params.now);
+  const isSubstitutedLocked = Boolean(params.substituted && !params.canCorrect);
 
   return {
     sessionId: params.existing?.id ?? `${params.slot.id}::${params.dateStr}`,
@@ -81,8 +99,14 @@ export function buildAttendanceRosterDto(params: {
     courseCode: params.slot.courseCode.trim() || params.slot.courseTitle.trim().slice(0, 32),
     courseTitle: params.slot.courseTitle,
     isSubmitted: Boolean(params.existing),
-    isEditable: withinWindow || params.canCorrect,
+    isEditable: isSubstitutedLocked ? false : withinWindow || params.canCorrect,
     editableUntilIso: editableUntil.toISOString(),
+    substitute: Boolean(params.substitute),
+    substituted: Boolean(params.substituted),
+    ...(params.substituteFacultyName
+      ? { substituteFacultyName: params.substituteFacultyName }
+      : {}),
+    ...(params.originalFacultyName ? { originalFacultyName: params.originalFacultyName } : {}),
     rows: params.students.map((student) => {
       const dbStatus = existingMap.get(student.studentId);
       return {

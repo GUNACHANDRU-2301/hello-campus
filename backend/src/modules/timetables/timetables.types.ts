@@ -40,6 +40,10 @@ export interface TimetableSlotRecord {
   readonly room: string;
   readonly batchOrSection: string | null;
   readonly faculty: readonly TimetableSlotFacultyMember[];
+  readonly substitute?: boolean;
+  readonly isSubstitute?: boolean;
+  readonly substituteFaculty?: TimetableSlotFacultyMember;
+  readonly originalFacultyName?: string;
 }
 
 export interface TimetableRecord {
@@ -68,6 +72,12 @@ export interface FacultyDerivedSlot {
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;
+  readonly substitute?: boolean;
+  readonly isSubstitute?: boolean;
+  readonly substituted?: boolean;
+  readonly isSubstituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
 }
 
 export interface TimetableAuditRecord {

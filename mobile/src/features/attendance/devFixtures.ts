@@ -13,6 +13,10 @@ export interface FacultyAttendanceSessionOption {
   readonly periodLabel: string;
   readonly isSubmitted?: boolean;
   readonly isEditable?: boolean;
+  readonly substitute?: boolean;
+  readonly substituted?: boolean;
+  readonly substituteFacultyName?: string;
+  readonly originalFacultyName?: string;
 }
 
 export interface FacultyAttendanceSamplePayload {

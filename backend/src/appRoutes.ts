@@ -55,6 +55,10 @@ import { createRolesController } from './modules/roles/roles.controller';
 import type { RolesRepository } from './modules/roles/roles.repository';
 import { createRolesRoutes } from './modules/roles/roles.routes';
 import { createRolesService } from './modules/roles/roles.service';
+import { createSubstitutionsController } from './modules/substitutions/substitutions.controller';
+import type { SubstitutionsRepository } from './modules/substitutions/substitutions.repository';
+import { createSubstitutionsRoutes } from './modules/substitutions/substitutions.routes';
+import { createSubstitutionsService } from './modules/substitutions/substitutions.service';
 import { createTimetablesController } from './modules/timetables/timetables.controller';
 import type { TimetablesRepository } from './modules/timetables/timetables.repository';
 import { createTimetablesRoutes } from './modules/timetables/timetables.routes';
@@ -86,6 +90,7 @@ export interface DomainRouteRepos {
   readonly announcementsRepo: AnnouncementsRepository;
   readonly materialsRepo: MaterialsRepository;
   readonly notificationsRepo: NotificationsRepository;
+  readonly substitutionsRepo?: SubstitutionsRepository;
   readonly pushDevicesRepo?: PushDevicesRepository;
   readonly pushOutboxService?: PushOutboxService;
 }
@@ -141,6 +146,17 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
       auth
     )
   );
+  if (r.substitutionsRepo) {
+    app.use(
+      '/api/v1/substitutions',
+      createSubstitutionsRoutes(
+        createSubstitutionsController(
+          createSubstitutionsService(r.substitutionsRepo, r.pushOutboxService)
+        ),
+        auth
+      )
+    );
+  }
   app.use(
     '/api/v1/attendance',
     createAttendanceRoutes(

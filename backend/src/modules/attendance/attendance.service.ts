@@ -1,6 +1,5 @@
 import { ATTENDANCE_RULES } from '../../config/attendanceRules';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../errors/AppError';
-import { hasAnyPermission } from '../../middleware/rbacMiddleware';
 import { assertDepartmentScope } from '../../middleware/scopeHelpers';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import type { PushOutboxService } from '../notifications/pushOutbox.service';
@@ -17,6 +16,7 @@ import { getLowAttendanceForActor } from './attendance.lowAttendance';
 import { buildAttendanceRosterDto, buildTodaySessionsList } from './attendance.mappers';
 import type { AttendanceRepository } from './attendance.repository';
 import type { SubmitAttendanceInput } from './attendance.schema';
+import { resolveSubstitutionAwareSlotAccess } from './attendance.substitutions';
 import type {
   AttendanceAuditLogDto,
   AttendanceRosterDto,
@@ -71,25 +71,6 @@ export function createAttendanceService(
     return slot;
   }
 
-  async function resolveSlotActorAccess(actor: AuthenticatedUser, slot: SlotWithContextRecord) {
-    const canCorrect = hasAnyPermission(actor.permissions, ['attendance:correct']);
-    const faculty = await repo.findFacultyProfileByUserId(actor.id);
-    const isAssignedFaculty = Boolean(faculty && slot.facultyIds.includes(faculty.id));
-
-    if (isAssignedFaculty && faculty) {
-      return { isAssignedFaculty: true, facultyId: faculty.id, canCorrect };
-    }
-    if (canCorrect) {
-      assertDepartmentScope(actor, slot.departmentId);
-      const fallbackFacultyId = slot.facultyIds[0];
-      if (!fallbackFacultyId) {
-        throw new ValidationError('Timetable slot has no assigned faculty profile');
-      }
-      return { isAssignedFaculty: false, facultyId: fallbackFacultyId, canCorrect: true };
-    }
-    throw new ForbiddenError('Faculty may only mark attendance for their own timetable slots');
-  }
-
   return {
     async getMyStudentSummary(actor) {
       const student = await repo.findStudentProfileByUserId(actor.id);
@@ -111,7 +92,21 @@ export function createAttendanceService(
         return { date: dateStr, dayOrder: null, sessions: [] };
       }
 
-      const slots = await repo.listFacultyPublishedSlots(faculty.id);
+      const [ownSlots, subSlots, activeSubs] = await Promise.all([
+        repo.listFacultyPublishedSlots(faculty.id),
+        repo.listSubstitutePublishedSlotsForFacultyOnDate
+          ? repo.listSubstitutePublishedSlotsForFacultyOnDate(faculty.id, sessionDate)
+          : Promise.resolve([]),
+        repo.listActiveSubstitutionsForFacultyOnDate
+          ? repo.listActiveSubstitutionsForFacultyOnDate(faculty.id, sessionDate)
+          : Promise.resolve([]),
+      ]);
+      const slotById = new Map(ownSlots.map((s) => [s.id, s]));
+      for (const s of subSlots) {
+        if (!slotById.has(s.id)) slotById.set(s.id, s);
+      }
+      const slots = [...slotById.values()];
+      const activeSubBySlotId = new Map(activeSubs.map((s) => [s.timetableSlotId, s]));
       const uniqueDepts = [...new Set(slots.map((s) => s.departmentId))];
       const deptCalendar = new Map<
         string,
@@ -140,6 +135,8 @@ export function createAttendanceService(
         sessions: buildTodaySessionsList({
           slots: matchingSlots,
           existingBySlotId: bySlotId,
+          facultyId: faculty.id,
+          activeSubBySlotId,
           dateStr,
           now,
         }),
@@ -148,9 +145,9 @@ export function createAttendanceService(
 
     async getSlotRoster(actor, slotId, rawDate) {
       const slot = await assertPublishedTeachingSlot(slotId);
-      const access = await resolveSlotActorAccess(actor, slot);
       const dateStr = resolveSessionDateString(rawDate);
       const sessionDate = toUtcDate(dateStr);
+      const access = await resolveSubstitutionAwareSlotAccess(repo, actor, slot, sessionDate, 'read');
 
       const [students, existing] = await Promise.all([
         repo.listClassStudents(slot.classId),
@@ -163,15 +160,19 @@ export function createAttendanceService(
         students,
         existing,
         canCorrect: access.canCorrect,
+        substitute: access.substitute,
+        substituted: access.substituted,
+        substituteFacultyName: access.substituteFacultyName,
+        originalFacultyName: access.originalFacultyName,
         now: new Date(),
       });
     },
 
     async submitSlotAttendance(actor, slotId, input) {
       const slot = await assertPublishedTeachingSlot(slotId);
-      const access = await resolveSlotActorAccess(actor, slot);
       const dateStr = resolveSessionDateString(input.date);
       const sessionDate = toUtcDate(dateStr);
+      const access = await resolveSubstitutionAwareSlotAccess(repo, actor, slot, sessionDate, 'write');
 
       const cal = await repo.resolveCalendarDayForDate(sessionDate, slot.departmentId);
       if (cal?.isHoliday) {

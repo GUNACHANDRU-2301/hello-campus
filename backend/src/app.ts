@@ -63,9 +63,10 @@ import {
 } from './modules/notifications/pushOutbox.service';
 import { createRolesRepository, type RolesRepository } from './modules/roles/roles.repository';
 import {
-  createTimetablesRepository,
-  type TimetablesRepository,
-} from './modules/timetables/timetables.repository';
+  type SubstitutionsRepository,
+  createSubstitutionsRepository,
+} from './modules/substitutions/substitutions.repository';
+import { createTimetablesRepository, type TimetablesRepository } from './modules/timetables/timetables.repository';
 import {
   type BulkUsersRepository,
   createBulkUsersRepository,
@@ -90,6 +91,7 @@ export interface AppDependencies {
   readonly announcementsRepo?: AnnouncementsRepository;
   readonly materialsRepo?: MaterialsRepository;
   readonly notificationsRepo?: NotificationsRepository;
+  readonly substitutionsRepo?: SubstitutionsRepository;
   readonly pushDevicesRepo?: PushDevicesRepository;
   readonly fcmClient?: FcmMessagingClient;
   readonly pushOutboxService?: PushOutboxService;
@@ -159,6 +161,8 @@ export function createApp(deps: AppDependencies): Express {
     bulkUsersRepo: deps.bulkUsersRepo ?? (prisma ? createBulkUsersRepository(prisma) : undefined),
     calendarRepo: deps.calendarRepo ?? createCalendarRepository(prisma!),
     timetablesRepo: deps.timetablesRepo ?? createTimetablesRepository(prisma!),
+    substitutionsRepo:
+      deps.substitutionsRepo ?? (prisma ? createSubstitutionsRepository(prisma) : undefined),
     attendanceRepo: deps.attendanceRepo ?? createAttendanceRepository(prisma!),
     filesRepo: deps.filesRepo ?? createFilesRepository(prisma!),
     assignmentsRepo: deps.assignmentsRepo ?? createAssignmentsRepository(prisma!),

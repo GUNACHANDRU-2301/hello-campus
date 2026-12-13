@@ -21,6 +21,8 @@ export interface TimetableSlotProps {
   readonly facultyInitials?: readonly string[];
   readonly slotType?: TimetableSlotType;
   readonly isCurrent?: boolean;
+  readonly isSubstitute?: boolean;
+  readonly isSubstituted?: boolean;
   readonly onPress?: () => void;
   readonly testID?: string;
 }
@@ -45,6 +47,8 @@ export function TimetableSlot({
   facultyInitials,
   slotType,
   isCurrent = false,
+  isSubstitute = false,
+  isSubstituted = false,
   onPress,
   testID,
 }: TimetableSlotProps) {
@@ -55,7 +59,11 @@ export function TimetableSlot({
   const endPeriod = periodNumber + Math.max(1, periodSpan) - 1;
   const periodLabel = periodSpan > 1 ? `P${periodNumber}–P${endPeriod}` : `P${periodNumber}`;
   const facultyDisplay =
-    facultyInitials && facultyInitials.length > 0 ? facultyInitials.join(' · ') : instructorOrBatch;
+    isSubstitute && instructorOrBatch
+      ? `Substitute: ${instructorOrBatch}`
+      : facultyInitials && facultyInitials.length > 0
+        ? facultyInitials.join(' · ')
+        : instructorOrBatch;
   const typeMeta = slotType ? SLOT_TYPE_META[slotType] : null;
   const displayRange = formatTimeRange12h(startTime, endTime);
 
@@ -95,6 +103,8 @@ export function TimetableSlot({
               </Text>
             </View>
             <View style={[styles.metaLeft, { gap: spacing[4] }]}>
+              {isSubstitute ? <Tag label="Substitute" tone="info" size="sm" /> : null}
+              {isSubstituted ? <Tag label="Substituted" tone="warning" size="sm" /> : null}
               {typeMeta ? <Tag label={typeMeta.label} tone={typeMeta.tone} size="sm" /> : null}
               {isCurrent ? <Tag label="Live" tone="success" icon="clock-3" size="sm" /> : null}
             </View>

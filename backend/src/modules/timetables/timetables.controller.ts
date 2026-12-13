@@ -9,7 +9,8 @@ export function createTimetablesController(service: TimetablesService) {
     getMine: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         if (!req.authUser) throw new UnauthorizedError();
-        const result = await service.getMyTimetable(req.authUser);
+        const dateStr = typeof req.query.date === 'string' ? req.query.date : undefined;
+        const result = await service.getMyTimetable(req.authUser, dateStr);
         res.status(200).json(result);
       } catch (err) {
         next(err);

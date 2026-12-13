@@ -58,6 +58,9 @@ export function FacultyAttendanceScreen({
     editableUntilIso,
     isSubmitted,
     isEditable,
+    isSubstitute,
+    isSubstituted,
+    substituteFacultyName,
     rows,
     draftStatuses,
     counts,
@@ -185,6 +188,9 @@ export function FacultyAttendanceScreen({
             editableUntilIso={editableUntilIso}
             isSubmitted={isSubmitted}
             isEditable={isEditable}
+            isSubstitute={isSubstitute}
+            isSubstituted={isSubstituted}
+            substituteFacultyName={substituteFacultyName}
             rows={rows}
             draftStatuses={draftStatuses}
             counts={counts}
