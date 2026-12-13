@@ -32,7 +32,7 @@ export interface UseFacultyAttendanceOptions {
 export function useFacultyAttendance({
   attendanceRepository = defaultAttendanceRepository,
   facultyRepository,
-  initialSessionId = 'default-session',
+  initialSessionId = '',
 }: UseFacultyAttendanceOptions = {}) {
   const devSampleEnabled = useUiStore((s) => s.devSampleDataEnabled);
   const isSampleActive = __DEV__ && devSampleEnabled;
@@ -68,6 +68,8 @@ export function useFacultyAttendance({
             sessions: sample.sessions,
             activeSessionId: activeId,
             editableUntilIso: sample.editableUntilIso,
+            isSubmitted: sample.sessions.find((session) => session.sessionId === activeId)?.isSubmitted ?? false,
+            isEditable: sample.sessions.find((session) => session.sessionId === activeId)?.isEditable ?? true,
             rows: sample.rostersBySession[activeId] ?? [],
           };
         }
@@ -218,6 +220,8 @@ export function useFacultyAttendance({
     activeSessionId,
     selectSession,
     editableUntilIso: query.data?.editableUntilIso ?? '',
+    isSubmitted: query.data?.isSubmitted ?? false,
+    isEditable: query.data?.isEditable ?? false,
     rows,
     draftStatuses,
     counts,

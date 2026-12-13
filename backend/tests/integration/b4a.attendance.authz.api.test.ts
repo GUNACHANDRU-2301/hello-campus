@@ -6,6 +6,10 @@ import { createApp } from '../../src/app';
 import { signAccessToken } from '../../src/lib/jwt';
 import type { AttendanceRepository } from '../../src/modules/attendance/attendance.repository';
 import type { UserWithPasswordRecord } from '../../src/modules/auth/auth.types';
+import {
+  assertLowAttendanceApiAccess,
+  makeLowAttendanceCandidates,
+} from './attendance.lowAttendance.apiAssertions';
 import { makeAuthRepoStub, TEST_ENV } from '../integration/testFixtures';
 
 function userStub(
@@ -99,6 +103,9 @@ describe('Phase B4a Attendance Authorization & Validation Boundaries API', () =>
       if (uid === facultyOtherId) return Promise.resolve({ id: facOtherProfileId });
       return Promise.resolve(null);
     },
+    listLowAttendanceCandidates: makeLowAttendanceCandidates(
+      facAssignedProfileId, deptA, studentProfileId, clsA
+    ),
     listFacultyPublishedSlots: () => Promise.resolve([]),
     resolveCalendarDayForDate: () => Promise.resolve({ dayOrder: 1, isHoliday: false }),
     listSessionsForSlotsOnDate: () => Promise.resolve([]),
@@ -202,6 +209,17 @@ describe('Phase B4a Attendance Authorization & Validation Boundaries API', () =>
       })
       .expect(403);
   });
+  it('limits low-attendance results to assigned faculty slots and the HOD department, and denies students', async () => {
+    await assertLowAttendanceApiAccess({
+      app,
+      tok,
+      facultyAssignedId,
+      facultyOtherId,
+      hodDeptBId,
+      studentId,
+      classId: clsA,
+    });
+  });
 
   it('validates payloads strictly (400 on invalid UUID, date format, empty or foreign student records)', async () => {
     const facTok = tok(facultyAssignedId, ['FACULTY']);
@@ -216,13 +234,11 @@ describe('Phase B4a Attendance Authorization & Validation Boundaries API', () =>
       .set('Authorization', `Bearer ${facTok}`)
       .send({ date: '12-03-2026', records: [{ studentId: studentProfileId, status: 'present' }] })
       .expect(400);
-
     await request(app)
       .post(`/api/v1/attendance/slots/${slotId}/submit`)
       .set('Authorization', `Bearer ${facTok}`)
       .send({ records: [] })
       .expect(400);
-
     await request(app)
       .post(`/api/v1/attendance/slots/${slotId}/submit`)
       .set('Authorization', `Bearer ${facTok}`)

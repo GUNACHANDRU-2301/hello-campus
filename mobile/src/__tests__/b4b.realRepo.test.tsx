@@ -169,7 +169,8 @@ describe('Mobile B4b live Assignments, Materials & File Transfer Repositories', 
           mode: 'faculty',
           facultySlots: [
             {
-              courseCode: 'CS101',
+              classId: 'cls-cs-a',
+              subjectTitle: 'Algorithms',
               courseTitle: 'Algorithms',
               classCode: 'CS-A',
               slotType: 'THEORY',
@@ -201,7 +202,7 @@ describe('Mobile B4b live Assignments, Materials & File Transfer Repositories', 
     await waitFor(() => expect(facTree.getByTestId('faculty-assignments-tab')).toBeTruthy());
     await fireEvent.press(facTree.getByText('Create'));
     await fireEvent.press(facTree.getByTestId('faculty-assignment-class-select'));
-    await fireEvent.press(facTree.getByText('CS101 · CS-A (Algorithms)'));
+    await fireEvent.press(facTree.getByText('Algorithms · CS-A'));
     await fireEvent.changeText(facTree.getByTestId('faculty-assignment-title-input'), 'Draft Kept');
     await fireEvent.changeText(
       facTree.getByTestId('faculty-assignment-desc-input'),

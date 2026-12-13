@@ -51,7 +51,7 @@ export function createMaterialsService(
 
       const targets = await repo.findFacultyTeachingTargets(
         facultyId,
-        body.courseCode,
+        body.subjectTitle ?? body.courseTitle ?? body.courseCode!,
         body.classId
       );
       if (targets.length === 0) {

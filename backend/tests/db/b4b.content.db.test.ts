@@ -69,7 +69,8 @@ describe('Phase B4b Neon PostgreSQL Assignments, Materials & File Storage DB Tes
       .field('title', 'Consensus Lab')
       .field('description', 'Implement Raft leader election.')
       .field('dueAtIso', new Date(Date.now() + 86_400_000).toISOString())
-      .field('classOrCourseCode', 'CS401')
+      .field('classId', cls.id)
+      .field('subjectTitle', 'Distributed Systems')
       .field('allowResubmission', 'true')
       .expect(201);
     const asgId = createRes.body.assignment.id as string;
@@ -100,6 +101,20 @@ describe('Phase B4b Neon PostgreSQL Assignments, Materials & File Storage DB Tes
     const sub2Url = sub2Res.body.assignment.submittedAttachment.downloadUrl as string;
     const dbSubCount = await prisma.assignmentSubmission.count({ where: { assignmentId: asgId } });
     expect(dbSubCount).toBe(1);
+    const reviewRes = await request(app)
+      .get('/api/v1/assignments/pending-reviews')
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .expect(200);
+    expect(reviewRes.body.pendingReviews).toEqual([
+      expect.objectContaining({
+        assignmentId: asgId,
+        classId: cls.id,
+        classCode: 'A1',
+        title: 'Consensus Lab',
+        pendingCount: 1,
+        totalCount: 2,
+      }),
+    ]);
 
     // 5. Student 2 cannot download Student 1's submission; Faculty 1 can
     await request(app).get(sub2Url).set('Authorization', `Bearer ${stu2Tok}`).expect(403);
@@ -167,7 +182,8 @@ describe('Phase B4b Neon PostgreSQL Assignments, Materials & File Storage DB Tes
       .set('Authorization', `Bearer ${fac1Tok}`)
       .attach('file', pdfBytes, 'notes.pdf')
       .field('title', 'Week 1 Notes')
-      .field('courseCode', 'CS401')
+      .field('classId', cls.id)
+      .field('subjectTitle', 'Distributed Systems')
       .expect(201);
     const matUrl = matRes.body.material.downloadUrl as string;
 

@@ -44,10 +44,12 @@ export const defaultProfileRepository: ProfileRepository = realProfileRepository
 
 export interface FacultyHomeRepositories {
   readonly faculty: FacultyRepository;
+  readonly attendance?: Pick<AttendanceRepository, 'getTodaySessions' | 'getLowAttendanceStudents'>;
   readonly announcements: AnnouncementRepository;
 }
 
 export const defaultFacultyHomeRepositories: FacultyHomeRepositories = {
   faculty: defaultFacultyRepository,
+  attendance: defaultAttendanceRepository,
   announcements: defaultAnnouncementRepository,
 };

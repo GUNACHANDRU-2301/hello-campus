@@ -14,7 +14,10 @@ export interface CalendarDayRecord {
 }
 
 export interface CalendarRepository {
-  resolveForDate(dateStr: string, departmentId?: string | null): Promise<CalendarDayRecord | null>;
+  resolveForDate(
+    dateStr: string,
+    departmentIds?: string | readonly string[] | null
+  ): Promise<CalendarDayRecord | null>;
   listRange(filter: {
     readonly fromDate?: Date;
     readonly toDate?: Date;
@@ -22,6 +25,7 @@ export interface CalendarRepository {
   }): Promise<readonly CalendarDayRecord[]>;
   upsert(actorUserId: string, input: UpsertCalendarInput): Promise<CalendarDayRecord>;
   findStudentDepartmentId(userId: string): Promise<string | null>;
+  findFacultyDepartmentIds(userId: string): Promise<readonly string[]>;
 }
 
 function toUtcDate(dateStr: string): Date {
@@ -55,18 +59,21 @@ function mapRow(row: {
 /** Prisma repository for per-date academic Day Order calendar entries. */
 export function createCalendarRepository(prisma: PrismaClient): CalendarRepository {
   return {
-    async resolveForDate(dateStr, departmentId) {
+    async resolveForDate(dateStr, departmentIds) {
       const target = toUtcDate(dateStr);
-      if (departmentId) {
-        const deptEntry = await prisma.academicCalendarDay.findUnique({
-          where: { calendarDate_scopeKey: { calendarDate: target, scopeKey: departmentId } },
-        });
-        if (deptEntry) return mapRow(deptEntry);
-      }
-      const campusEntry = await prisma.academicCalendarDay.findUnique({
-        where: { calendarDate_scopeKey: { calendarDate: target, scopeKey: 'CAMPUS' } },
+      const priority: readonly string[] =
+        typeof departmentIds === 'string'
+          ? [departmentIds]
+          : departmentIds
+            ? [...departmentIds]
+            : [];
+      const rows = await prisma.academicCalendarDay.findMany({
+        where: { calendarDate: target, scopeKey: { in: [...priority, 'CAMPUS'] } },
       });
-      return campusEntry ? mapRow(campusEntry) : null;
+      const byScope = new Map(rows.map((row) => [row.scopeKey, row]));
+      const selected = priority.map((scope) => byScope.get(scope)).find(Boolean);
+      const row = selected ?? byScope.get('CAMPUS');
+      return row ? mapRow(row) : null;
     },
 
     async listRange(filter) {
@@ -121,6 +128,16 @@ export function createCalendarRepository(prisma: PrismaClient): CalendarReposito
         select: { departmentId: true },
       });
       return stu?.departmentId ?? null;
+    },
+
+    async findFacultyDepartmentIds(userId) {
+      const faculty = await prisma.facultyProfile.findUnique({
+        where: { userId },
+        select: { departments: { select: { departmentId: true, isPrimary: true } } },
+      });
+      return (faculty?.departments ?? [])
+        .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+        .map((item) => item.departmentId);
     },
   };
 }

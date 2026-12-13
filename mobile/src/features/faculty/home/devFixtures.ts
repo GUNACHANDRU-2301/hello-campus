@@ -2,7 +2,10 @@ import { CAMPUS_RULES } from '../../../config/campusRules';
 import type {
   AnnouncementItemModel,
   DayOrderIndex,
+  FacultyTodayAttendanceSession,
   FacultyPendingReviewItem,
+  LowAttendanceStudentItem,
+  TimetableConfig,
   TimetableSlotItem,
 } from '../../../repositories/types';
 
@@ -12,8 +15,13 @@ export interface FacultyHomePayload {
   readonly dayOrder: DayOrderIndex;
   readonly dateIso: string;
   readonly periodsPerDay?: number;
+  readonly dayOrderCycleLength?: number;
+  readonly timetableConfig?: TimetableConfig;
+  readonly currentPeriodNumber?: number | null;
   readonly classes: readonly TimetableSlotItem[];
   readonly pendingReviews: readonly FacultyPendingReviewItem[];
+  readonly todaySessions: readonly FacultyTodayAttendanceSession[];
+  readonly lowAttendanceStudents: readonly LowAttendanceStudentItem[];
   readonly announcements: readonly AnnouncementItemModel[];
   readonly unreadNotificationCount?: number;
 }
@@ -73,7 +81,8 @@ export function getDevFacultyHomeSample(): FacultyHomePayload | null {
     pendingReviews: [
       {
         assignmentId: 'sample-rev-1',
-        courseCode: 'SUB102',
+        classId: 'sample-class-a',
+        classCode: 'A1',
         title: 'Sample Submission Batch 1',
         pendingCount: 18,
         totalCount: 60,
@@ -81,11 +90,35 @@ export function getDevFacultyHomeSample(): FacultyHomePayload | null {
       },
       {
         assignmentId: 'sample-rev-2',
-        courseCode: 'SUB103',
+        classId: 'sample-class-b',
+        classCode: 'B1',
         title: 'Sample Submission Batch 2',
         pendingCount: 9,
         totalCount: 30,
         dueAtIso: '2026-12-04T17:00:00Z',
+      },
+    ],
+    todaySessions: SAMPLE_FACULTY_CLASSES.map((slot, index) => ({
+      sessionId: `${slot.id}::2026-12-01`,
+      slotId: slot.id,
+      courseCode: slot.courseCode ?? slot.courseTitle,
+      courseTitle: slot.courseTitle,
+      periodLabel: `Period ${slot.periodNumber}`,
+      isSubmitted: index === 0,
+      isEditable: true,
+    })),
+    lowAttendanceStudents: [
+      {
+        studentId: 'sample-low-1',
+        rollNumber: 'SAMPLE-02',
+        fullName: 'Sample Student',
+        classId: 'sample-class-a',
+        classCode: 'A1',
+        subjectTitle: 'Subject B',
+        attendedCount: 6,
+        totalCount: 10,
+        attendancePercent: 60,
+        thresholdPercent: 75,
       },
     ],
     announcements: [

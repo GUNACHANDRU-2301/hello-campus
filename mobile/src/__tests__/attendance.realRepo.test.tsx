@@ -171,7 +171,7 @@ describe('Mobile B4a live AttendanceRepository & Screen wiring', () => {
               courseTitle: 'Algorithms',
               periodLabel: 'Period 1 · CS-DEMO-A',
               isSubmitted: true,
-              isEditable: false,
+              isEditable: true,
               editableUntilIso: '2026-12-01T09:00:00.000Z',
             },
           ],

@@ -14,14 +14,14 @@ export type StudentTabParamList = {
 export type FacultyTabParamList = {
   FacultyHomeTab: undefined;
   ClassesTab: undefined;
-  FacultyAttendanceTab: undefined;
-  FacultyAssignmentsTab: undefined;
+  FacultyAttendanceTab: { readonly initialSessionId?: string } | undefined;
+  FacultyAssignmentsTab: { readonly initialMode?: 'create' | 'submissions' } | undefined;
   MoreTab: undefined;
 };
 
 export type AppStackParamList = {
   MainTabs: undefined;
-  Materials: undefined;
+  Materials: { readonly initialMode?: 'browse' | 'upload' } | undefined;
   Announcements:
     { readonly initialSection?: 'announcements' | 'notifications' | 'create' } | undefined;
   ProfileSettings: undefined;

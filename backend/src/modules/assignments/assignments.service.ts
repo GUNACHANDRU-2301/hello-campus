@@ -111,7 +111,8 @@ export function createAssignmentsService(
       if (!facultyId) {
         throw new ForbiddenError('Only teaching faculty may create assignments');
       }
-      const courseLookup = body.courseCode ?? body.classOrCourseCode;
+      const courseLookup =
+        body.subjectTitle ?? body.courseTitle ?? body.courseCode ?? body.classOrCourseCode!;
       const targets = await repo.findFacultyTeachingTargets(facultyId, courseLookup, body.classId);
       if (targets.length === 0) {
         throw new ForbiddenError(

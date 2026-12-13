@@ -17,6 +17,7 @@ import type {
   DayOrderIndex,
   FacultyAttendanceRosterRow,
   FacultyPendingReviewItem,
+  LowAttendanceStudentItem,
   FacultySubmissionItem,
   FacultyTodayAttendanceSession,
   MaterialItemModel,
@@ -35,9 +36,12 @@ export interface FacultyRepository {
     readonly dayOrder: DayOrderIndex;
     readonly dateIso: string;
     readonly periodsPerDay?: number;
+    readonly dayOrderCycleLength?: number;
+    readonly timetableConfig?: TimetableConfig;
     readonly classes: readonly TimetableSlotItem[];
   }>;
   getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]>;
+  getLowAttendanceStudents?(): Promise<readonly LowAttendanceStudentItem[]>;
 }
 
 export interface AuthRepository {
@@ -84,9 +88,12 @@ export interface TimetableRepository {
 export interface AttendanceRepository {
   getStudentOverview(): Promise<StudentAttendanceOverview>;
   getTodaySessions?(): Promise<readonly FacultyTodayAttendanceSession[]>;
+  getLowAttendanceStudents?(): Promise<readonly LowAttendanceStudentItem[]>;
   getSessionRoster(sessionId: string): Promise<{
     readonly sessionId: string;
     readonly editableUntilIso: string;
+    readonly isSubmitted?: boolean;
+    readonly isEditable?: boolean;
     readonly rows: readonly FacultyAttendanceRosterRow[];
   }>;
   submitSessionAttendance(
@@ -125,7 +132,9 @@ export interface AssignmentRepository {
 
 export interface UploadMaterialInput {
   readonly title: string;
-  readonly courseCode: string;
+  readonly courseCode?: string;
+  readonly classId?: string;
+  readonly subjectTitle?: string;
   readonly file: AssignmentAttachment;
 }
 

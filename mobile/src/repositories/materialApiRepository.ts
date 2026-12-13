@@ -7,6 +7,7 @@ import type {
   MaterialRepository,
   UploadMaterialInput,
 } from './types';
+import { parseFacultyTeachingTarget } from './teachingTarget';
 
 interface BackendMaterialsListResponse {
   readonly materials: readonly MaterialItemModel[];
@@ -40,7 +41,19 @@ export const realMaterialRepository: MaterialRepository = {
   async uploadMaterial(input: UploadMaterialInput): Promise<MaterialItemModel> {
     const formData = new FormData();
     formData.append('title', input.title);
-    formData.append('courseCode', input.courseCode);
+    if (input.classId && input.subjectTitle) {
+      formData.append('classId', input.classId);
+      formData.append('subjectTitle', input.subjectTitle);
+    } else {
+      const selected = input.courseCode ?? '';
+      const target = parseFacultyTeachingTarget(selected);
+      if (target) {
+        formData.append('classId', target.classId);
+        formData.append('subjectTitle', target.subjectTitle);
+      } else if (selected) {
+        formData.append('courseCode', selected);
+      }
+    }
     appendPickedFileToFormData(formData, 'file', input.file);
 
     const res = await apiRequest<BackendSingleMaterialResponse>('/api/v1/materials', {

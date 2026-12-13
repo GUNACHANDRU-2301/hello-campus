@@ -132,31 +132,17 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
       hodReq('post', '/api/v1/classes', denyCls, 403),
       hodReq('patch', `/api/v1/classes/${clsA1.id}`, { isActive: false }, 403),
       hodReq('get', `/api/v1/classes?departmentId=${deptB.id}`, undefined, 403),
-      hodReq(
-        'post',
-        '/api/v1/users',
-        {
-          accountType: 'SUPER_ADMIN',
-          email: `esc-${tag}@campus.edu`,
-          fullName: 'Esc',
-          password: 'Password123!',
-        },
-        403
-      ),
-      hodReq(
-        'put',
-        '/api/v1/calendar',
-        { date: '2026-12-10', departmentId: deptA.id, dayOrder: 3, isHoliday: false },
-        200
-      ),
+      hodReq('post', '/api/v1/users', { accountType: 'SUPER_ADMIN', email: `esc-${tag}@campus.edu`, fullName: 'Esc', password: 'Password123!' }, 403),
+      hodReq('put', '/api/v1/calendar', { date: '2026-12-10', departmentId: deptA.id, dayOrder: 3, isHoliday: false }, 200),
       hodReq('put', `/api/v1/timetables/classes/${clsA1.id}/config`, B3_SAMPLE_CONFIG, 200),
       hodReq('put', `/api/v1/timetables/classes/${clsA2.id}/config`, B3_SAMPLE_CONFIG, 200),
     ]);
-    const calToday = await request(app)
-      .get('/api/v1/calendar/today?date=2026-12-10')
-      .set('Authorization', `Bearer ${stuATok}`)
-      .expect(200);
+    const [calToday, facCalToday] = await Promise.all([
+      request(app).get('/api/v1/calendar/today?date=2026-12-10').set('Authorization', `Bearer ${stuATok}`).expect(200),
+      request(app).get('/api/v1/calendar/today?date=2026-12-10').set('Authorization', `Bearer ${facTok}`).expect(200),
+    ]);
     expect(calToday.body.calendarDay.dayOrder).toBe(3);
+    expect(facCalToday.body.calendarDay.dayOrder).toBe(3);
 
     const draft = await saveDraft(app, hodTok, clsA1.id, [
       {
@@ -201,7 +187,13 @@ describe('Phase B3 Neon PostgreSQL DB Integration Tests', () => {
     ]);
     expect(afterStu.body.timetable.status).toBe('PUBLISHED');
     expect(afterFac.body.facultySlots).toHaveLength(1);
-    expect(afterFac.body.facultySlots[0]).toMatchObject({ startTime: '09:50', endTime: '11:30' });
+    expect(afterFac.body.facultySlots[0]).toMatchObject({
+      classId: clsA1.id,
+      classCode: 'A1',
+      subjectTitle: 'Lab',
+      startTime: '09:50',
+      endTime: '11:30',
+    });
     expect(afterFac.body.config.periodsPerDay).toBe(4);
     expect(stuMe.body.user).toMatchObject({ department: 'Dept A', classOrSection: 'Class A1' });
 

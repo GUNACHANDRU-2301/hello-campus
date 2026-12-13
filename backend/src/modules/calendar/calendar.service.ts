@@ -28,6 +28,10 @@ export function createCalendarService(repo: CalendarRepository): CalendarService
       } else if (actor.roles.includes('DEPARTMENT_ADMIN')) {
         deptId = getHodDepartmentIds(actor)[0] ?? null;
       }
+      if (actor.roles.includes('FACULTY')) {
+        const departmentIds = await repo.findFacultyDepartmentIds(actor.id);
+        return repo.resolveForDate(target, departmentIds);
+      }
       return repo.resolveForDate(target, deptId);
     },
 

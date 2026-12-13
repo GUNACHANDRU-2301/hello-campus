@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { BackendNotConnectedError } from '../repositories/authRepository';
 import type { AssignmentItem, AssignmentRepository } from '../repositories/types';
+import { encodeFacultyTeachingTarget } from '../repositories/teachingTarget';
 import { FacultyAssignmentsScreen } from '../screens/faculty/FacultyAssignmentsScreen';
 import { useUiStore } from '../store/uiStore';
 import { ThemeProvider, type ThemeMode } from '../theme';
@@ -55,6 +56,12 @@ function renderFacultyAssignments(
 }
 
 describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
+  const teachingTarget = encodeFacultyTeachingTarget({
+    classId: '00000000-0000-4000-8000-000000000001',
+    subjectTitle: 'Subject A',
+  });
+  const teachingOption = { label: 'Subject A · A1', value: teachingTarget };
+
   beforeEach(() => {
     jest.clearAllMocks();
     useUiStore.setState({ devSampleDataEnabled: false });
@@ -62,14 +69,19 @@ describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
 
   it('shows skeleton, then error + retry on unconnected repo, and never fakes publish success', async () => {
     let rejectList!: (err: Error) => void;
-    const listAssignments = jest.fn(
+    const listAssignments = jest.fn<Promise<readonly AssignmentItem[]>, []>();
+    listAssignments.mockImplementationOnce(
       () =>
         new Promise<readonly AssignmentItem[]>((_, reject) => {
           rejectList = reject;
         })
     );
+    listAssignments.mockResolvedValueOnce([]);
     const tree = await renderFacultyAssignments({
-      assignmentRepository: { listAssignments },
+      assignmentRepository: {
+        listAssignments,
+        listCourseOptions: jest.fn(async () => [teachingOption]),
+      },
     });
     expect(tree.getByTestId('faculty-assignments-skeleton')).toBeTruthy();
 
@@ -85,7 +97,7 @@ describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
     // Switch to Create tab on unconnected backend -> submit surfaces Server not connected
     await fireEvent.press(tree.getByText('Create'));
     await fireEvent.press(tree.getByTestId('faculty-assignment-class-select'));
-    await fireEvent.press(tree.getByText('SUB101 · Class A'));
+    await fireEvent.press(tree.getByText(teachingOption.label));
     await fireEvent.changeText(tree.getByTestId('faculty-assignment-title-input'), 'New Task');
     await fireEvent.changeText(
       tree.getByTestId('faculty-assignment-desc-input'),
@@ -129,6 +141,7 @@ describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
           },
         ]),
         listComments: jest.fn(async () => []),
+        listCourseOptions: jest.fn(async () => [teachingOption]),
         createAssignment,
       };
 
@@ -149,7 +162,7 @@ describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
       expect(tree.getByText('Enter an assignment title.')).toBeTruthy();
 
       await fireEvent.press(tree.getByTestId('faculty-assignment-class-select'));
-      await fireEvent.press(tree.getByText('SUB101 · Class A'));
+      await fireEvent.press(tree.getByText(teachingOption.label));
       await fireEvent.changeText(tree.getByTestId('faculty-assignment-title-input'), 'Lab Brief 5');
       await fireEvent.changeText(
         tree.getByTestId('faculty-assignment-desc-input'),
@@ -186,7 +199,8 @@ describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
       expect(createAssignment).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Lab Brief 5',
-          classOrCourseCode: 'SUB101',
+          classId: '00000000-0000-4000-8000-000000000001',
+          subjectTitle: 'Subject A',
           attachment: {
             name: 'Lab_Brief_5.pdf',
             sizeLabel: '640 KB',
@@ -214,5 +228,18 @@ describe('Phase D Screen 7: FacultyAssignmentsScreen', () => {
     await waitFor(() => {
       expect(tree.getByTestId('faculty-assignments-empty')).toBeTruthy();
     });
+  });
+
+  it('shows a clear empty teaching-target state instead of fallback courses', async () => {
+    const tree = await renderFacultyAssignments({
+      assignmentRepository: {
+        listAssignments: jest.fn(async () => []),
+        listCourseOptions: jest.fn(async () => []),
+      },
+    });
+    await fireEvent.press(tree.getByText('Create'));
+    expect(tree.getByText('No published teaching subjects are available to assign.')).toBeTruthy();
+    expect(tree.queryByText('SUB101 · Class A')).toBeNull();
+    expect(tree.queryByText('SUB102 · Class B')).toBeNull();
   });
 });

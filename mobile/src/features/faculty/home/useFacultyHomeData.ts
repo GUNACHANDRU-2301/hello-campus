@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { CAMPUS_RULES } from '../../../config/campusRules';
+import { defaultAttendanceRepository } from '../../../repositories/campusRepositories';
 import { BackendNotConnectedError } from '../../../repositories/authRepository';
 import {
   defaultFacultyHomeRepositories,
@@ -10,6 +11,8 @@ import {
 import { useSessionStore } from '../../../store/sessionStore';
 import { useUiStore } from '../../../store/uiStore';
 import { getGreetingForHour } from '../../shared/dateFormat';
+import { detectCurrentPeriodNumber } from '../../timetable/useTimetableData';
+import { getTemporaryDefaultTimetableConfig } from '../../timetable/slotHelpers';
 import type { FacultyHomePayload } from './devFixtures';
 
 export function useFacultyHomeData(
@@ -41,7 +44,9 @@ export function useFacultyHomeData(
           throw err;
         }
       };
-      const [pendingReviews, announcements, notifications] = await Promise.all([
+      const attendanceRepository = repositories.attendance ?? defaultAttendanceRepository;
+      const [pendingReviews, announcements, notifications, todaySessions, lowAttendanceStudents] =
+        await Promise.all([
         optionalList(() => repositories.faculty.getPendingReviews()),
         optionalList(() => repositories.announcements.listAnnouncements()),
         optionalList(() =>
@@ -49,15 +54,33 @@ export function useFacultyHomeData(
             ? repositories.announcements.listNotifications()
             : Promise.resolve([])
         ),
+        optionalList(() =>
+          attendanceRepository.getTodaySessions
+            ? attendanceRepository.getTodaySessions()
+            : Promise.resolve([])
+        ),
+        optionalList(() =>
+          attendanceRepository.getLowAttendanceStudents
+            ? attendanceRepository.getLowAttendanceStudents()
+            : Promise.resolve([])
+        ),
       ]);
 
-      const maxPeriods = schedule.periodsPerDay ?? CAMPUS_RULES.periodsPerDay;
+      const config = schedule.timetableConfig ?? getTemporaryDefaultTimetableConfig();
+      const maxPeriods =
+        schedule.periodsPerDay || config.periods.length || CAMPUS_RULES.periodsPerDay;
+      const classes = schedule.classes.slice(0, maxPeriods);
       return {
         dayOrder: schedule.dayOrder,
         dateIso: schedule.dateIso,
         periodsPerDay: maxPeriods,
-        classes: schedule.classes.slice(0, maxPeriods),
+        dayOrderCycleLength: schedule.dayOrderCycleLength ?? config.dayOrderCycleLength,
+        timetableConfig: config,
+        currentPeriodNumber: detectCurrentPeriodNumber(classes, new Date(), config),
+        classes,
         pendingReviews,
+        todaySessions,
+        lowAttendanceStudents,
         announcements,
         unreadNotificationCount: notifications.filter((n) => n.isUnread).length,
       };
@@ -85,18 +108,9 @@ export function useFacultyHomeData(
     () => (data?.classes ?? []).slice(0, data?.periodsPerDay ?? CAMPUS_RULES.periodsPerDay),
     [data?.classes, data?.periodsPerDay]
   );
-  const activeClass = visibleClasses[0] ?? null;
-
   const totalPendingSubmissions = useMemo(
     () => (data?.pendingReviews ?? []).reduce((sum, item) => sum + item.pendingCount, 0),
     [data?.pendingReviews]
-  );
-
-  const isEmpty = Boolean(
-    data &&
-    visibleClasses.length === 0 &&
-    data.pendingReviews.length === 0 &&
-    data.announcements.length === 0
   );
 
   const errorMessage =
@@ -114,11 +128,11 @@ export function useFacultyHomeData(
     isRefetching: query.isRefetching && !query.isLoading,
     isError: query.isError,
     errorMessage,
-    isEmpty,
+    isEmpty: false,
     data,
     unreadNotificationCount: data?.unreadNotificationCount ?? 0,
     visibleClasses,
-    activeClass,
+    currentPeriodNumber: data?.currentPeriodNumber ?? null,
     totalPendingSubmissions,
     refetch: query.refetch,
   };

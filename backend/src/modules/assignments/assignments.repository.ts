@@ -6,7 +6,6 @@ import {
   ASSIGNMENT_RAW_INCLUDE,
   mapAssignmentCommentsList,
   mapClassSubmissionsList,
-  mapPendingReviewsList,
   mapRawAssignmentRow,
 } from './assignments.mappers';
 import {
@@ -165,16 +164,37 @@ export function createAssignmentsRepository(prisma: PrismaClient): AssignmentsRe
     },
 
     async listPendingReviewsForFaculty(facultyId) {
-      const rows = await prisma.assignmentSubmission.findMany({
-        where: { status: 'SUBMITTED', assignment: { facultyId } },
-        include: {
-          student: { select: { user: { select: { fullName: true } } } },
-          assignment: { select: { id: true, title: true, courseCode: true } },
+      const assignments = await prisma.assignment.findMany({
+        where: { facultyId },
+        select: {
+          id: true,
+          classId: true,
+          title: true,
+          dueAt: true,
+          classSection: { select: { code: true, _count: { select: { students: true } } } },
         },
-        orderBy: { submittedAt: 'asc' },
-        take: 25,
+        orderBy: { dueAt: 'asc' },
       });
-      return mapPendingReviewsList(rows);
+      if (assignments.length === 0) return [];
+      const pendingCounts = await prisma.assignmentSubmission.groupBy({
+        by: ['assignmentId'],
+        where: { status: 'SUBMITTED', assignmentId: { in: assignments.map((a) => a.id) } },
+        _count: { _all: true },
+      });
+      const countsByAssignment = new Map(
+        pendingCounts.map((row) => [row.assignmentId, row._count._all])
+      );
+      return assignments
+        .map((assignment) => ({
+          assignmentId: assignment.id,
+          classId: assignment.classId,
+          classCode: assignment.classSection.code,
+          title: assignment.title,
+          pendingCount: countsByAssignment.get(assignment.id) ?? 0,
+          totalCount: assignment.classSection._count.students,
+          dueAtIso: assignment.dueAt.toISOString(),
+        }))
+        .filter((review) => review.pendingCount > 0);
     },
 
     async isStudentEnrolledInClass(studentId, classId) {

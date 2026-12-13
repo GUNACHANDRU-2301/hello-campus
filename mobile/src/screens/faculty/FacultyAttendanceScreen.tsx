@@ -29,6 +29,7 @@ export interface FacultyAttendanceScreenProps {
   readonly attendanceRepository?: AttendanceRepository;
   readonly facultyRepository?: FacultyRepository;
   readonly initialSessionId?: string;
+  readonly route?: { readonly params?: { readonly initialSessionId?: string } };
   readonly isOffline?: boolean;
 }
 
@@ -40,6 +41,7 @@ export function FacultyAttendanceScreen({
   attendanceRepository,
   facultyRepository,
   initialSessionId,
+  route,
   isOffline = false,
 }: FacultyAttendanceScreenProps) {
   const navigation = useNavigation();
@@ -54,6 +56,8 @@ export function FacultyAttendanceScreen({
     activeSessionId,
     selectSession,
     editableUntilIso,
+    isSubmitted,
+    isEditable,
     rows,
     draftStatuses,
     counts,
@@ -72,7 +76,11 @@ export function FacultyAttendanceScreen({
     markAllPresent,
     submitAttendance,
     refetch,
-  } = useFacultyAttendance({ attendanceRepository, facultyRepository, initialSessionId });
+  } = useFacultyAttendance({
+    attendanceRepository,
+    facultyRepository,
+    initialSessionId: initialSessionId ?? route?.params?.initialSessionId,
+  });
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (event) => {
@@ -175,6 +183,8 @@ export function FacultyAttendanceScreen({
             activeSessionId={activeSessionId}
             onSelectSession={selectSession}
             editableUntilIso={editableUntilIso}
+            isSubmitted={isSubmitted}
+            isEditable={isEditable}
             rows={rows}
             draftStatuses={draftStatuses}
             counts={counts}

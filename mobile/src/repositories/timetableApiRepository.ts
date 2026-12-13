@@ -50,6 +50,7 @@ interface BackendFacultySlotItem {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly slotType: string;
+  readonly subjectTitle?: string;
   readonly courseCode?: string;
   readonly courseTitle: string;
   readonly room: string;
@@ -118,13 +119,15 @@ function mapTimetableResponseSlots(
             : resolvePeriodTimes(config, s.periodNumber, s.periodSpan);
         return {
           id: s.slotId,
+          classId: s.classId,
+          classCode: s.classCode,
           dayOrder: s.dayOrder,
           periodNumber: s.periodNumber,
           periodSpan: s.periodSpan,
           startTime: times.startTime,
           endTime: times.endTime,
-          courseTitle: s.courseTitle,
-          subject: s.courseTitle,
+          courseTitle: s.subjectTitle ?? s.courseTitle,
+          subject: s.subjectTitle ?? s.courseTitle,
           room: s.room,
           slotType: mapSlotType(s.slotType),
           batchOrSection: s.batchOrSection ?? s.classCode,
@@ -196,7 +199,31 @@ export const realTimetableRepository: TimetableRepository = {
   },
 };
 
-/** Live Faculty schedule repository derived from published class slots + calendar Day Order. */
+function toSafeCount(raw: unknown): number {
+  const num = Number(raw);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
+function mapPendingReviews(
+  rawList: readonly Partial<FacultyPendingReviewItem>[]
+): readonly FacultyPendingReviewItem[] {
+  const byAssignment = new Map<string, FacultyPendingReviewItem>();
+  for (const item of rawList) {
+    const assignmentId = item.assignmentId?.trim();
+    if (!assignmentId || byAssignment.has(assignmentId)) continue;
+    byAssignment.set(assignmentId, {
+      assignmentId,
+      title: item.title ?? '',
+      classId: item.classId ?? '',
+      classCode: item.classCode ?? '',
+      pendingCount: toSafeCount(item.pendingCount),
+      totalCount: toSafeCount(item.totalCount),
+      dueAtIso: item.dueAtIso ?? '',
+    });
+  }
+  return [...byAssignment.values()];
+}
+
 export const realFacultyRepository: FacultyRepository = {
   async getTodaySchedule() {
     const [today, myTimetable] = await Promise.all([
@@ -207,14 +234,15 @@ export const realFacultyRepository: FacultyRepository = {
       dayOrder: today.dayOrder,
       dateIso: today.dateIso,
       periodsPerDay: myTimetable.config?.periods.length || undefined,
+      dayOrderCycleLength: myTimetable.config?.dayOrderCycleLength,
+      timetableConfig: mapConfigDto(myTimetable.config),
       classes: mapTimetableResponseSlots(myTimetable, today.dayOrder),
     };
   },
-
   async getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]> {
-    const res = await apiRequest<{ readonly pendingReviews: readonly FacultyPendingReviewItem[] }>(
-      '/api/v1/assignments/pending-reviews'
-    );
-    return res.pendingReviews;
+    const res = await apiRequest<{
+      readonly pendingReviews?: readonly Partial<FacultyPendingReviewItem>[];
+    }>('/api/v1/assignments/pending-reviews');
+    return mapPendingReviews(res.pendingReviews ?? []);
   },
 };

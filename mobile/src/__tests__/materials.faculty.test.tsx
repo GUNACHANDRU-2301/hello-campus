@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components';
 import { BackendNotConnectedError } from '../repositories/authRepository';
 import type { MaterialItemModel, MaterialRepository } from '../repositories/types';
+import { encodeFacultyTeachingTarget } from '../repositories/teachingTarget';
 import { MaterialsScreen } from '../screens/shared/MaterialsScreen';
 import { useUiStore } from '../store/uiStore';
 import { ThemeProvider, type ThemeMode } from '../theme';
@@ -40,6 +41,15 @@ function renderFacultyMaterials(repository?: MaterialRepository, mode: ThemeMode
 }
 
 describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
+  const targetA = encodeFacultyTeachingTarget({
+    classId: '00000000-0000-4000-8000-000000000001',
+    subjectTitle: 'Subject A',
+  });
+  const targetB = encodeFacultyTeachingTarget({
+    classId: '00000000-0000-4000-8000-000000000002',
+    subjectTitle: 'Subject B',
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     useUiStore.setState({ devSampleDataEnabled: false });
@@ -60,6 +70,10 @@ describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
       }));
       const repo: MaterialRepository = {
         listMaterials: jest.fn(async () => []),
+        listCourseOptions: jest.fn(async () => [
+          { label: 'Subject A · A1', value: targetA },
+          { label: 'Subject B · B1', value: targetB },
+        ]),
         uploadMaterial,
       };
 
@@ -98,7 +112,7 @@ describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
         ],
       });
       await fireEvent.press(tree.getByTestId('faculty-material-subject-select'));
-      await fireEvent.press(tree.getByText('SUB101 · Subject A'));
+      await fireEvent.press(tree.getByText('Subject A · A1'));
       await fireEvent.changeText(
         tree.getByTestId('faculty-material-title-input'),
         'Unit 4 Handout'
@@ -114,7 +128,8 @@ describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
       });
       expect(uploadMaterial).toHaveBeenCalledWith({
         title: 'Unit 4 Handout',
-        courseCode: 'SUB101',
+        classId: '00000000-0000-4000-8000-000000000001',
+        subjectTitle: 'Subject A',
         file: {
           name: 'Unit4_Handout.pdf',
           sizeLabel: '1.0 MB',
@@ -132,6 +147,7 @@ describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
   it('never fakes upload success and preserves draft fields on unconnected backend error', async () => {
     const repo: MaterialRepository = {
       listMaterials: jest.fn(async () => []),
+      listCourseOptions: jest.fn(async () => [{ label: 'Subject B · B1', value: targetB }]),
       uploadMaterial: jest.fn(async () => {
         throw new BackendNotConnectedError();
       }),
@@ -149,7 +165,7 @@ describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
       ],
     });
     await fireEvent.press(tree.getByTestId('faculty-material-subject-select'));
-    await fireEvent.press(tree.getByText('SUB102 · Subject B'));
+    await fireEvent.press(tree.getByText('Subject B · B1'));
     await fireEvent.changeText(tree.getByTestId('faculty-material-title-input'), 'Module Slides');
     await fireEvent.press(tree.getByTestId('faculty-material-file-picker'));
     await waitFor(() => {
@@ -163,5 +179,19 @@ describe('Phase D Screen 8: MaterialsScreen Faculty Upload', () => {
     expect(tree.queryByTestId('faculty-material-upload-success')).toBeNull();
     expect(tree.getByTestId('faculty-material-title-input').props.value).toBe('Module Slides');
     expect(tree.getByText('Slides.pptx')).toBeTruthy();
+  });
+
+  it('shows no fallback subject options when faculty has no published teaching subjects', async () => {
+    const repo: MaterialRepository = {
+      listMaterials: jest.fn(async () => []),
+      listCourseOptions: jest.fn(async () => []),
+    };
+    const tree = await renderFacultyMaterials(repo);
+    await fireEvent.press(tree.getByText('Upload'));
+    expect(
+      tree.getByText('No published teaching subjects are available to upload materials for.')
+    ).toBeTruthy();
+    expect(tree.queryByText('SUB101 · Subject A')).toBeNull();
+    expect(tree.queryByText('SUB102 · Subject B')).toBeNull();
   });
 });

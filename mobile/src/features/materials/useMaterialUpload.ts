@@ -5,6 +5,7 @@ import { type PickedFileInfo, type SelectOption, useToast } from '../../componen
 import { BackendNotConnectedError } from '../../repositories/authRepository';
 import { defaultMaterialRepository } from '../../repositories/campusRepositories';
 import type { MaterialItemModel, MaterialRepository } from '../../repositories/types';
+import { parseFacultyTeachingTarget } from '../../repositories/teachingTarget';
 import { pickDocumentFile } from '../shared/documentPicker';
 
 export interface LoadedMaterialsCache {
@@ -46,9 +47,10 @@ export function useMaterialUpload({
       if (!repository.uploadMaterial || !uploadFile) {
         throw new BackendNotConnectedError();
       }
+      const target = parseFacultyTeachingTarget(uploadCourseCode);
       return repository.uploadMaterial({
         title: uploadTitle.trim(),
-        courseCode: uploadCourseCode,
+        ...(target ?? { courseCode: uploadCourseCode }),
         file: uploadFile,
       });
     },

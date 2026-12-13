@@ -11,6 +11,8 @@ export interface FacultyAttendanceSessionOption {
   readonly courseCode: string;
   readonly courseTitle: string;
   readonly periodLabel: string;
+  readonly isSubmitted?: boolean;
+  readonly isEditable?: boolean;
 }
 
 export interface FacultyAttendanceSamplePayload {
@@ -93,12 +95,16 @@ export function getDevFacultyAttendanceSample(): FacultyAttendanceSamplePayload 
       courseCode: 'SUB101',
       courseTitle: 'Subject A',
       periodLabel: `P1 · ${p1?.startTime ?? '09:00'}–${p1?.endTime ?? '09:50'}`,
+      isSubmitted: true,
+      isEditable: true,
     },
     {
       sessionId: `${ATTENDANCE_DEV_SAMPLE_MARKER}-s2`,
       courseCode: 'SUB103',
       courseTitle: 'Subject C Lab',
       periodLabel: `P4 · ${p4?.startTime ?? '11:50'}–${p4?.endTime ?? '12:40'}`,
+      isSubmitted: false,
+      isEditable: true,
     },
   ];
 

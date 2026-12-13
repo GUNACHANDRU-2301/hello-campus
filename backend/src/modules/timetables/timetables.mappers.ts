@@ -121,6 +121,7 @@ export function mapFacultyDerivedSlot(row: {
     startTime: clock.startTime,
     endTime: clock.endTime,
     slotType: row.slotType,
+    subjectTitle: row.courseTitle,
     courseTitle: row.courseTitle,
     room: row.room,
     batchOrSection: row.batchOrSection,

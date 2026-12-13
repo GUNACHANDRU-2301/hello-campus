@@ -4,6 +4,7 @@ import type {
   AttendanceStatus,
   FacultyAttendanceRosterRow,
   FacultyTodayAttendanceSession,
+  LowAttendanceStudentItem,
   StudentAttendanceOverview,
 } from './types';
 
@@ -23,6 +24,8 @@ interface BackendTodaySessionsResponse {
 }
 
 interface BackendSlotRosterResponse {
+  readonly isSubmitted: boolean;
+  readonly isEditable: boolean;
   readonly editableUntilIso: string;
   readonly rows: readonly FacultyAttendanceRosterRow[];
 }
@@ -49,13 +52,22 @@ export const realAttendanceRepository: AttendanceRepository = {
     const res = await apiRequest<BackendTodaySessionsResponse>('/api/v1/attendance/today-sessions');
     return res.sessions.map((item) => ({
       sessionId: `${item.slotId}::${item.date}`,
+      slotId: item.slotId,
       courseCode: item.courseCode,
       courseTitle: item.courseTitle,
       periodLabel: item.periodLabel,
+      date: item.date,
       isSubmitted: item.isSubmitted,
       isEditable: item.isEditable,
       editableUntilIso: item.editableUntilIso,
     }));
+  },
+
+  async getLowAttendanceStudents(): Promise<readonly LowAttendanceStudentItem[]> {
+    const res = await apiRequest<{ readonly students: readonly LowAttendanceStudentItem[] }>(
+      '/api/v1/attendance/low-attendance'
+    );
+    return res.students;
   },
 
   async getSessionRoster(sessionId: string) {
@@ -67,6 +79,8 @@ export const realAttendanceRepository: AttendanceRepository = {
     return {
       sessionId,
       editableUntilIso: res.editableUntilIso,
+      isSubmitted: res.isSubmitted,
+      isEditable: res.isEditable,
       rows: res.rows,
     };
   },

@@ -21,6 +21,24 @@ export interface StudentAttendanceSummaryDto {
   readonly subjects: readonly SubjectAttendanceSummaryDto[];
 }
 
+export interface LowAttendanceStudentDto {
+  readonly studentId: string;
+  readonly rollNumber: string;
+  readonly fullName: string;
+  readonly classId: string;
+  readonly classCode: string;
+  readonly subjectTitle: string;
+  readonly attendedCount: number;
+  readonly totalCount: number;
+  readonly attendancePercent: number;
+  readonly thresholdPercent: number;
+}
+
+export type LowAttendanceCandidate = Omit<
+  LowAttendanceStudentDto,
+  'attendancePercent' | 'thresholdPercent'
+>;
+
 export interface FacultyTodaySessionDto {
   readonly sessionId: string;
   readonly slotId: string;

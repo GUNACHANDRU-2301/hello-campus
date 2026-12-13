@@ -78,6 +78,10 @@ describe('Phase D Screen 4: FacultyHomeScreen', () => {
     );
     const pendingRepos: FacultyHomeRepositories = {
       faculty: { getTodaySchedule, getPendingReviews: jest.fn(async () => []) },
+      attendance: {
+        getTodaySessions: jest.fn(async () => []),
+        getLowAttendanceStudents: jest.fn(async () => []),
+      },
       announcements: { listAnnouncements: jest.fn(async () => []), markAsRead: jest.fn() },
     };
 
@@ -136,7 +140,8 @@ describe('Phase D Screen 4: FacultyHomeScreen', () => {
           getPendingReviews: jest.fn(async () => [
             {
               assignmentId: 'rev-1',
-              courseCode: 'CS401',
+              classId: 'class-a',
+              classCode: 'A1',
               title: 'Distributed Lab 2',
               pendingCount: 14,
               totalCount: 55,
@@ -158,6 +163,20 @@ describe('Phase D Screen 4: FacultyHomeScreen', () => {
           ]),
           markAsRead: jest.fn(),
         },
+        attendance: {
+          getTodaySessions: jest.fn(async () =>
+            classesOverLimit.map((slot, index) => ({
+              sessionId: `${slot.id}::2026-12-01`,
+              slotId: slot.id,
+              courseCode: slot.courseCode ?? slot.courseTitle,
+              courseTitle: slot.courseTitle,
+              periodLabel: `P${slot.periodNumber}`,
+              isSubmitted: index === 0,
+              isEditable: true,
+            }))
+          ),
+          getLowAttendanceStudents: jest.fn(async () => []),
+        },
       };
 
       const tree = await renderFacultyHome({ repositories: repos, isOffline: true }, mode);
@@ -168,13 +187,22 @@ describe('Phase D Screen 4: FacultyHomeScreen', () => {
       expect(tree.getByText('Welcome, Dr. Arvind Iyer')).toBeTruthy();
       expect(tree.getByTestId('faculty-home-offline')).toBeTruthy();
       expect(tree.getByTestId(`faculty-day-pill-${CAMPUS_RULES.dayOrderCycleLength}`)).toBeTruthy();
-      expect(tree.getByText(`${CAMPUS_RULES.attendanceEditWindowHours}h edit window`)).toBeTruthy();
+      expect(tree.getByText('PENDING ATTENDANCE')).toBeTruthy();
       expect(tree.getByText('Distributed Lab 2')).toBeTruthy();
       expect(tree.getByText('Department Meeting')).toBeTruthy();
       expect(tree.queryByText(`P${CAMPUS_RULES.periodsPerDay + 1}`)).toBeNull();
 
       await fireEvent.press(tree.getByTestId('faculty-mark-attendance-cta'));
-      expect(mockNavigate).toHaveBeenCalledWith('FacultyAttendanceTab');
+      expect(mockNavigate).toHaveBeenCalledWith('FacultyAttendanceTab', {
+        initialSessionId: 'fc-2::2026-12-01',
+      });
+
+      await fireEvent.press(tree.getByText('New Assignment'));
+      expect(mockNavigate).toHaveBeenCalledWith('FacultyAssignmentsTab', { initialMode: 'create' });
+      await fireEvent.press(tree.getByText('Upload Material'));
+      expect(mockNavigate).toHaveBeenCalledWith('Materials', { initialMode: 'upload' });
+      await fireEvent.press(tree.getByText('Post Notice'));
+      expect(mockNavigate).toHaveBeenCalledWith('Announcements', { initialSection: 'create' });
 
       const scroll = tree.getByTestId('faculty-home-scroll');
       await act(async () => {
@@ -197,12 +225,19 @@ describe('Phase D Screen 4: FacultyHomeScreen', () => {
         })),
         getPendingReviews: jest.fn(async () => []),
       },
+      attendance: {
+        getTodaySessions: jest.fn(async () => []),
+        getLowAttendanceStudents: jest.fn(async () => []),
+      },
       announcements: { listAnnouncements: jest.fn(async () => []), markAsRead: jest.fn() },
     };
 
     const tree = await renderFacultyHome({ repositories: emptyRepos });
     await waitFor(() => {
-      expect(tree.getByTestId('faculty-home-empty')).toBeTruthy();
+      expect(tree.getByTestId('faculty-home-content')).toBeTruthy();
     });
+    expect(tree.getByText('Reviews up to date')).toBeTruthy();
+    expect(tree.getByText('Attendance on track')).toBeTruthy();
   });
+
 });

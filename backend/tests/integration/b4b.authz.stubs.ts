@@ -44,7 +44,33 @@ export function buildB4bAuthzTestStubs() {
   const subFileId = randomUUID();
   const matFileId = randomUUID();
   const briefFileId = randomUUID();
+  const teachingTarget = {
+    facultyId: fac1Prof,
+    classId: clsA,
+    classCode: 'A',
+    departmentId: deptA,
+    courseCode: 'CS101',
+    courseTitle: 'Algo',
+  };
 
+  const teachingTargetB = {
+    facultyId: fac1Prof,
+    classId: clsB,
+    classCode: 'B',
+    departmentId: deptA,
+    courseCode: 'CS101',
+    courseTitle: 'Algo',
+  };
+  const resolveTeachingTargets = (fid: string, subjectOrCode: string, classId?: string) => {
+    if (fid !== fac1Prof) return Promise.resolve([]);
+    if (subjectOrCode === 'CS101') return Promise.resolve([teachingTarget]);
+    if (subjectOrCode === 'Algo') {
+      if (classId === clsA) return Promise.resolve([teachingTarget]);
+      if (classId === clsB) return Promise.resolve([teachingTargetB]);
+      if (!classId) return Promise.resolve([teachingTarget, teachingTargetB]);
+    }
+    return Promise.resolve([]);
+  };
   const stuPerms = [
     'auth:self',
     'assignment:read',
@@ -81,21 +107,7 @@ export function buildB4bAuthzTestStubs() {
       ),
     findFacultyProfileId: (uid) =>
       Promise.resolve(uid === fac1User ? fac1Prof : uid === fac2User ? fac2Prof : null),
-    findFacultyTeachingTargets: (fid, code) =>
-      Promise.resolve(
-        fid === fac1Prof && code === 'CS101'
-          ? [
-              {
-                facultyId: fac1Prof,
-                classId: clsA,
-                classCode: 'A',
-                departmentId: deptA,
-                courseCode: 'CS101',
-                courseTitle: 'Algo',
-              },
-            ]
-          : []
-      ),
+    findFacultyTeachingTargets: resolveTeachingTargets,
     findAssignmentById: (id) =>
       Promise.resolve(
         id === asgA
@@ -124,36 +136,47 @@ export function buildB4bAuthzTestStubs() {
     isStudentEnrolledInClass: () => Promise.resolve(false),
     resolveSingleStudentForThread: () => Promise.resolve(null),
     listCommentsForThread: () => Promise.resolve([]),
-    createAssignmentInTx: () => Promise.reject(new Error('unused')),
+    createAssignmentInTx: (input) =>
+      Promise.resolve({
+        id: randomUUID(),
+        classId: input.classId,
+        courseCode: input.courseCode,
+        courseTitle: input.courseTitle,
+        title: input.title,
+        description: input.description,
+        dueAtIso: input.dueAt.toISOString(),
+        allowResubmission: input.allowResubmission,
+        allowLateSubmission: input.allowLateSubmission,
+        status: 'pending',
+        isLate: false,
+        attachment: null,
+        submittedAttachment: null,
+      }),
     upsertSubmissionInTx: () => Promise.reject(new Error('unused')),
     createCommentInTx: () => Promise.reject(new Error('unused')),
   };
-
   const materialsRepo: MaterialsRepository = {
     findStudentClassId: () => Promise.resolve(clsA),
     findFacultyProfileId: (uid) =>
       Promise.resolve(uid === fac1User ? fac1Prof : uid === fac2User ? fac2Prof : null),
-    findFacultyTeachingTargets: (fid, code) =>
-      Promise.resolve(
-        fid === fac1Prof && code === 'CS101'
-          ? [
-              {
-                facultyId: fac1Prof,
-                classId: clsA,
-                classCode: 'A',
-                departmentId: deptA,
-                courseCode: 'CS101',
-                courseTitle: 'Algo',
-              },
-            ]
-          : []
-      ),
+    findFacultyTeachingTargets: resolveTeachingTargets,
     listForClass: () => Promise.resolve([]),
     listForFaculty: () => Promise.resolve([]),
     listForDepartments: () => Promise.resolve([]),
-    createInTransaction: () => Promise.reject(new Error('unused')),
+    createInTransaction: (input) =>
+      Promise.resolve({
+        id: randomUUID(),
+        classId: input.classId,
+        courseCode: input.courseCode,
+        courseTitle: input.courseTitle,
+        title: input.title,
+        fileType: input.fileType,
+        sizeLabel: '1 KB',
+        uploadedAtIso: new Date().toISOString(),
+        downloadUrl: '/api/v1/files/new-file/download',
+        fileName: input.originalName,
+      }),
   };
-
   const filesRepo: FilesRepository = {
     findStudentClassId: (uid) => Promise.resolve(uid === stu1User ? clsA : clsB),
     findStudentContext: (uid) =>
@@ -162,51 +185,41 @@ export function buildB4bAuthzTestStubs() {
     findFacultyDepartmentIds: () => Promise.resolve([deptA]),
     facultyTeachesClass: (fid, cid) => Promise.resolve(fid === fac1Prof && cid === clsA),
     findFileAccessContext: (fid) => {
-      if (fid === subFileId) {
-        return Promise.resolve({
-          id: subFileId,
-          storageKey: 'x.pdf',
-          originalName: 'x.pdf',
+      const base = (
+        id: string,
+        key: string,
+        uploader: string,
+        extra: Partial<{
+          learningMaterial: { classId: string; departmentId: string; facultyId: string };
+          assignmentBrief: { classId: string; departmentId: string; facultyId: string };
+          assignmentSubmission: { studentUserId: string; classId: string; departmentId: string; facultyId: string };
+        }>
+      ) =>
+        Promise.resolve({
+          id,
+          storageKey: key,
+          originalName: key,
           detectedMimeType: 'application/pdf',
           sizeBytes: 10,
-          uploadedByUserId: stu1User,
-          learningMaterial: null,
-          assignmentBrief: null,
+          uploadedByUserId: uploader,
+          learningMaterial: extra.learningMaterial ?? null,
+          assignmentBrief: extra.assignmentBrief ?? null,
           announcementImage: null,
-          assignmentSubmission: {
-            studentUserId: stu1User,
-            classId: clsA,
-            departmentId: deptA,
-            facultyId: fac1Prof,
-          },
+          assignmentSubmission: extra.assignmentSubmission ?? null,
+        });
+      if (fid === subFileId) {
+        return base(subFileId, 'x.pdf', stu1User, {
+          assignmentSubmission: { studentUserId: stu1User, classId: clsA, departmentId: deptA, facultyId: fac1Prof },
         });
       }
       if (fid === matFileId) {
-        return Promise.resolve({
-          id: matFileId,
-          storageKey: 'm.pdf',
-          originalName: 'm.pdf',
-          detectedMimeType: 'application/pdf',
-          sizeBytes: 10,
-          uploadedByUserId: fac1User,
+        return base(matFileId, 'm.pdf', fac1User, {
           learningMaterial: { classId: clsA, departmentId: deptA, facultyId: fac1Prof },
-          assignmentBrief: null,
-          announcementImage: null,
-          assignmentSubmission: null,
         });
       }
       if (fid === briefFileId) {
-        return Promise.resolve({
-          id: briefFileId,
-          storageKey: 'brief.pdf',
-          originalName: 'brief.pdf',
-          detectedMimeType: 'application/pdf',
-          sizeBytes: 12,
-          uploadedByUserId: fac1User,
-          learningMaterial: null,
+        return base(briefFileId, 'brief.pdf', fac1User, {
           assignmentBrief: { classId: clsA, departmentId: deptA, facultyId: fac1Prof },
-          announcementImage: null,
-          assignmentSubmission: null,
         });
       }
       return Promise.resolve(null);
@@ -214,7 +227,18 @@ export function buildB4bAuthzTestStubs() {
   };
 
   return {
-    ids: { asgA, stu1User, stu2User, fac1User, fac2User, subFileId, matFileId, briefFileId },
+    ids: {
+      asgA,
+      clsA,
+      clsB,
+      stu1User,
+      stu2User,
+      fac1User,
+      fac2User,
+      subFileId,
+      matFileId,
+      briefFileId,
+    },
     repos: { authRepo, assignmentsRepo, materialsRepo, filesRepo },
   };
 }

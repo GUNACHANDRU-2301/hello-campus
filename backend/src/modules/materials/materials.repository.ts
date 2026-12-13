@@ -56,10 +56,10 @@ function mapMaterialRow(row: {
 export async function findPublishedTeachingTargetsForFaculty(
   prisma: PrismaClient,
   facultyId: string,
-  courseCode: string,
+  subjectOrCourseCode: string,
   classId?: string
 ): Promise<readonly FacultyCourseTarget[]> {
-  const normalized = courseCode.trim().toUpperCase();
+  const normalized = subjectOrCourseCode.trim().toUpperCase();
   const slots = await prisma.timetableSlot.findMany({
     where: {
       slotType: { not: 'FREE' },
@@ -84,10 +84,7 @@ export async function findPublishedTeachingTargetsForFaculty(
   const byClass = new Map<string, FacultyCourseTarget>();
   for (const slot of slots) {
     const slotKey = slot.courseCode.trim() || slot.courseTitle.trim();
-    if (
-      slotKey.toUpperCase() !== normalized &&
-      slot.courseTitle.trim().toUpperCase() !== normalized
-    ) {
+    if (slot.courseTitle.trim().toUpperCase() !== normalized && slotKey.toUpperCase() !== normalized) {
       continue;
     }
     byClass.set(slot.timetable.classId, {

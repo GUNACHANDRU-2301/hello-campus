@@ -117,4 +117,76 @@ describe('Phase B4b Assignments, Materials & File Download Authorization API', (
       .set('Authorization', `Bearer ${stu2Tok}`)
       .expect(403);
   });
+
+  it('creates content by classId and subject title without relying on a removed course code', async () => {
+    const fac1Tok = tok(ids.fac1User, ['FACULTY']);
+    const assignment = await request(app)
+      .post('/api/v1/assignments')
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .send({
+        title: 'Subject-targeted task',
+        description: 'Created for the chosen class subject.',
+        dueAtIso: new Date(Date.now() + 86_400_000).toISOString(),
+        classId: ids.clsA,
+        subjectTitle: 'Algo',
+      })
+      .expect(201);
+    expect(assignment.body.assignment).toMatchObject({
+      classId: ids.clsA,
+      courseTitle: 'Algo',
+    });
+
+    const assignmentB = await request(app)
+      .post('/api/v1/assignments')
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .send({
+        title: 'Subject-targeted task B',
+        description: 'Created for second class teaching same subject.',
+        dueAtIso: new Date(Date.now() + 86_400_000).toISOString(),
+        classId: ids.clsB,
+        subjectTitle: 'Algo',
+      })
+      .expect(201);
+    expect(assignmentB.body.assignment).toMatchObject({
+      classId: ids.clsB,
+      courseTitle: 'Algo',
+    });
+
+    const material = await request(app)
+      .post('/api/v1/materials')
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .attach('file', Buffer.from('%PDF-1.4\nvalid'), 'notes.pdf')
+      .field('title', 'Subject-targeted notes')
+      .field('classId', ids.clsA)
+      .field('subjectTitle', 'Algo')
+      .expect(201);
+    expect(material.body.material).toMatchObject({
+      classId: ids.clsA,
+      courseTitle: 'Algo',
+    });
+
+    const materialB = await request(app)
+      .post('/api/v1/materials')
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .attach('file', Buffer.from('%PDF-1.4\nvalid'), 'notes-b.pdf')
+      .field('title', 'Subject-targeted notes B')
+      .field('classId', ids.clsB)
+      .field('subjectTitle', 'Algo')
+      .expect(201);
+    expect(materialB.body.material).toMatchObject({
+      classId: ids.clsB,
+      courseTitle: 'Algo',
+    });
+
+    await request(app)
+      .post('/api/v1/assignments')
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .send({
+        title: 'Ambiguous task',
+        description: 'Without classId when teaching two classes.',
+        dueAtIso: new Date(Date.now() + 86_400_000).toISOString(),
+        subjectTitle: 'Algo',
+      })
+      .expect(400);
+  });
 });

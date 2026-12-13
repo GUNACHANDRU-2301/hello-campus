@@ -16,6 +16,16 @@ export function createAttendanceController(service: AttendanceService) {
       }
     },
 
+    getLowAttendance: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!req.authUser) throw new UnauthorizedError();
+        const students = await service.getLowAttendance(req.authUser);
+        res.status(200).json({ students });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     getTodaySessions: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         if (!req.authUser) throw new UnauthorizedError();

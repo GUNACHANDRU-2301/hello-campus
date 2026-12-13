@@ -50,12 +50,13 @@ export interface AssignmentCommentDto {
 }
 
 export interface PendingReviewDto {
-  readonly id: string;
   readonly assignmentId: string;
-  readonly studentName: string;
-  readonly assignmentTitle: string;
-  readonly courseCode: string;
-  readonly submittedAtIso: string;
+  readonly classId: string;
+  readonly classCode: string;
+  readonly title: string;
+  readonly pendingCount: number;
+  readonly totalCount: number;
+  readonly dueAtIso: string;
 }
 
 export interface UploadedFileTxInput {

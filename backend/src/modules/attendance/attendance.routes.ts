@@ -18,6 +18,11 @@ export function createAttendanceRoutes(
   router.use(deps.requireAuth);
 
   router.get('/me/summary', requirePermissions('attendance:read_own'), controller.getMySummary);
+  router.get(
+    '/low-attendance',
+    requireAnyPermission('attendance:mark', 'attendance:correct'),
+    controller.getLowAttendance
+  );
 
   router.get(
     '/today-sessions',

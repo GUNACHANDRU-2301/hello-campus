@@ -3,9 +3,11 @@ import type { AttendanceStatus, PrismaClient } from '@prisma/client';
 import { mapAttendanceSlotRow, saveAttendanceSessionInTransaction } from './attendance.mutations';
 import type {
   AttendanceAuditLogDto,
+  LowAttendanceCandidate,
   SaveAttendanceTxInput,
   SlotWithContextRecord,
 } from './attendance.types';
+import { listLowAttendanceCandidates } from './attendance.lowAttendance.repository';
 
 export interface AttendanceRepository {
   findStudentProfileByUserId(userId: string): Promise<{
@@ -22,6 +24,10 @@ export interface AttendanceRepository {
   >;
   findFacultyProfileByUserId(userId: string): Promise<{ readonly id: string } | null>;
   listFacultyPublishedSlots(facultyId: string): Promise<readonly SlotWithContextRecord[]>;
+  listLowAttendanceCandidates(scope: {
+    readonly facultyId?: string;
+    readonly departmentIds?: readonly string[];
+  }): Promise<readonly LowAttendanceCandidate[]>;
   resolveCalendarDayForDate(
     calendarDate: Date,
     departmentId: string
@@ -117,6 +123,8 @@ export function createAttendanceRepository(prisma: PrismaClient): AttendanceRepo
       });
       return rows.map(mapAttendanceSlotRow);
     },
+
+    listLowAttendanceCandidates: (scope) => listLowAttendanceCandidates(prisma, scope),
 
     async resolveCalendarDayForDate(calendarDate, departmentId) {
       const deptEntry = await prisma.academicCalendarDay.findUnique({

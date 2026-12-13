@@ -221,5 +221,6 @@ describe('Phase D Screen 6: FacultyAttendanceScreen', () => {
     await waitFor(() => {
       expect(tree.getByTestId('faculty-attendance-empty')).toBeTruthy();
     });
+
   });
 });

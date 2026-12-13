@@ -64,6 +64,7 @@ export interface FacultyDerivedSlot {
   readonly startTime: string | null;
   readonly endTime: string | null;
   readonly slotType: SlotTypeValue;
+  readonly subjectTitle: string;
   readonly courseTitle: string;
   readonly room: string;
   readonly batchOrSection: string | null;

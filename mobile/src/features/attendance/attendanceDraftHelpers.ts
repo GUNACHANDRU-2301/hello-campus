@@ -11,6 +11,8 @@ export interface LoadedFacultyAttendance {
   readonly sessions: readonly FacultyAttendanceSessionOption[];
   readonly activeSessionId: string;
   readonly editableUntilIso: string;
+  readonly isSubmitted: boolean;
+  readonly isEditable: boolean;
   readonly rows: readonly FacultyAttendanceRosterRow[];
 }
 
@@ -32,11 +34,24 @@ export async function fetchLiveFacultyAttendance(params: {
       courseCode: item.courseCode,
       courseTitle: item.courseTitle,
       periodLabel: item.periodLabel,
+      isSubmitted: item.isSubmitted ?? false,
+      isEditable: item.isEditable ?? true,
     }));
     if (sessions.length === 0) {
-      return { sessions: [], activeSessionId: '', editableUntilIso: '', rows: [] };
+      return {
+        sessions: [],
+        activeSessionId: '',
+        editableUntilIso: '',
+        isSubmitted: false,
+        isEditable: false,
+        rows: [],
+      };
     }
-    targetSessionId = selectedSessionId ?? sessions[0]!.sessionId;
+    targetSessionId =
+      selectedSessionId ??
+      (sessions.some((session) => session.sessionId === initialSessionId)
+        ? initialSessionId
+        : sessions[0]!.sessionId);
   } else if (facultyRepository) {
     const schedule = await facultyRepository.getTodaySchedule();
     const maxPeriods = schedule.periodsPerDay ?? CAMPUS_RULES.periodsPerDay;
@@ -45,9 +60,18 @@ export async function fetchLiveFacultyAttendance(params: {
       courseCode: (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32),
       courseTitle: slot.subject ?? slot.courseTitle,
       periodLabel: `P${slot.periodNumber} · ${slot.startTime}–${slot.endTime}`,
+      isSubmitted: false,
+      isEditable: true,
     }));
     if (sessions.length === 0) {
-      return { sessions: [], activeSessionId: '', editableUntilIso: '', rows: [] };
+      return {
+        sessions: [],
+        activeSessionId: '',
+        editableUntilIso: '',
+        isSubmitted: false,
+        isEditable: false,
+        rows: [],
+      };
     }
     targetSessionId = selectedSessionId ?? sessions[0]!.sessionId;
   }
@@ -60,6 +84,8 @@ export async function fetchLiveFacultyAttendance(params: {
         courseCode: 'SESSION',
         courseTitle: 'Current Teaching Session',
         periodLabel: `${CAMPUS_RULES.attendanceEditWindowHours}h edit window`,
+        isSubmitted: false,
+        isEditable: true,
       },
     ];
   }
@@ -68,6 +94,8 @@ export async function fetchLiveFacultyAttendance(params: {
     sessions,
     activeSessionId: roster.sessionId,
     editableUntilIso: roster.editableUntilIso,
+    isSubmitted: roster.isSubmitted ?? sessions.find((session) => session.sessionId === targetSessionId)?.isSubmitted ?? false,
+    isEditable: roster.isEditable ?? sessions.find((session) => session.sessionId === targetSessionId)?.isEditable ?? true,
     rows: roster.rows,
   };
 }

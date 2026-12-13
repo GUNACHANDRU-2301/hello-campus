@@ -35,6 +35,7 @@ export interface FacultyAssignmentsScreenProps {
   readonly facultyRepository?: FacultyRepository;
   readonly onPickFile?: () => Promise<PickedFileInfo | null>;
   readonly isOffline?: boolean;
+  readonly route?: { readonly params?: { readonly initialMode?: FacultyAssignmentTabMode } };
 }
 
 const TAB_OPTIONS = [
@@ -51,6 +52,7 @@ export function FacultyAssignmentsScreen({
   facultyRepository,
   onPickFile,
   isOffline = false,
+  route,
 }: FacultyAssignmentsScreenProps) {
   const navigation = useNavigation();
   const { theme } = useTheme();
@@ -59,7 +61,12 @@ export function FacultyAssignmentsScreen({
   const bottomPadding = useTabBarBottomPadding(spacing[20]);
   const nav = navigation as { navigate: (route: string) => void };
 
-  const state = useFacultyAssignments({ assignmentRepository, facultyRepository, onPickFile });
+  const state = useFacultyAssignments({
+    assignmentRepository,
+    facultyRepository,
+    onPickFile,
+    initialMode: route?.params?.initialMode,
+  });
 
   return (
     <SafeAreaView

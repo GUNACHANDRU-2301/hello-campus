@@ -17,12 +17,17 @@ export const createAssignmentBodySchema = z.object({
   title: z.string().trim().min(3, 'Title must be at least 3 characters').max(180),
   description: z.string().trim().min(5, 'Description must be at least 5 characters').max(4000),
   dueAtIso: z.string().datetime({ offset: true, message: 'dueAtIso must be an ISO-8601 datetime' }),
-  classOrCourseCode: z.string().trim().min(1, 'Subject or class code is required').max(64),
+  classOrCourseCode: z.string().trim().min(1).max(64).optional(),
   courseCode: z.string().trim().min(1).max(32).optional(),
   classId: z.string().uuid().optional(),
+  subjectTitle: z.string().trim().min(1).max(160).optional(),
+  courseTitle: z.string().trim().min(1).max(160).optional(),
   allowResubmission: parseBooleanField.default(true),
   allowLateSubmission: parseBooleanField.default(true),
-});
+}).refine(
+  (body) => Boolean(body.subjectTitle || body.courseTitle || body.courseCode || body.classOrCourseCode),
+  { message: 'A subject title or legacy course code is required' }
+);
 
 export const commentsQuerySchema = z.object({
   studentId: z.string().uuid().optional(),

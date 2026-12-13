@@ -32,6 +32,7 @@ export interface MaterialsScreenProps {
   readonly onPickFile?: () => Promise<PickedFileInfo | null>;
   readonly roleOverride?: UserRole;
   readonly isOffline?: boolean;
+  readonly route?: { readonly params?: { readonly initialMode?: MaterialsMode } };
 }
 
 const FACULTY_MODE_OPTIONS = [
@@ -50,6 +51,7 @@ export function MaterialsScreen({
   onPickFile,
   roleOverride,
   isOffline = false,
+  route,
 }: MaterialsScreenProps) {
   const navigation = useNavigation();
   const { theme } = useTheme();
@@ -60,7 +62,12 @@ export function MaterialsScreen({
   const isFaculty = effectiveRole === 'faculty';
   const nav = navigation as { navigate: (route: string) => void };
 
-  const state = useMaterialsData({ repository, facultyRepository, onPickFile });
+  const state = useMaterialsData({
+    repository,
+    facultyRepository,
+    onPickFile,
+    initialMode: route?.params?.initialMode,
+  });
 
   return (
     <SafeAreaView

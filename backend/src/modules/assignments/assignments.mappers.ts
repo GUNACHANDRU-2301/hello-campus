@@ -5,7 +5,6 @@ import type {
   AssignmentRawRecord,
   FacultySubmissionDto,
   FileSummaryDto,
-  PendingReviewDto,
   SubmissionRawRecord,
 } from './assignments.types';
 
@@ -109,28 +108,6 @@ export function mapClassSubmissionsList(
       ...(sub.scoreLabel ? { scoreLabel: sub.scoreLabel } : {}),
     };
   });
-}
-
-export function mapPendingReviewsList(
-  rows: readonly {
-    readonly id: string;
-    readonly submittedAt: Date;
-    readonly student: { readonly user: { readonly fullName: string } };
-    readonly assignment: {
-      readonly id: string;
-      readonly title: string;
-      readonly courseCode: string;
-    };
-  }[]
-): readonly PendingReviewDto[] {
-  return rows.map((row) => ({
-    id: row.id,
-    assignmentId: row.assignment.id,
-    studentName: row.student.user.fullName,
-    assignmentTitle: row.assignment.title,
-    courseCode: row.assignment.courseCode,
-    submittedAtIso: row.submittedAt.toISOString(),
-  }));
 }
 
 export const ASSIGNMENT_RAW_INCLUDE = {

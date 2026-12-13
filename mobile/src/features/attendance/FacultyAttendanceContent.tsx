@@ -22,6 +22,8 @@ export interface FacultyAttendanceContentProps {
   readonly activeSessionId: string;
   readonly onSelectSession: (sessionId: string) => void;
   readonly editableUntilIso: string;
+  readonly isSubmitted: boolean;
+  readonly isEditable: boolean;
   readonly rows: readonly FacultyAttendanceRosterRow[];
   readonly draftStatuses: Record<string, AttendanceStatus>;
   readonly counts: Record<AttendanceStatus, number>;
@@ -48,6 +50,8 @@ export function FacultyAttendanceContent({
   activeSessionId,
   onSelectSession,
   editableUntilIso,
+  isSubmitted,
+  isEditable,
   rows,
   draftStatuses,
   counts,
@@ -95,6 +99,17 @@ export function FacultyAttendanceContent({
                   <Text variant="caption" color={selected ? colors.onAccent : colors.textSecondary}>
                     {session.periodLabel}
                   </Text>
+                  <Tag
+                    label={
+                      session.isSubmitted
+                        ? session.isEditable
+                          ? 'Marked'
+                          : 'Locked'
+                        : 'Pending'
+                    }
+                    tone={session.isSubmitted ? (session.isEditable ? 'success' : 'neutral') : 'warning'}
+                    size="sm"
+                  />
                 </Pressable>
               );
             })}
@@ -112,7 +127,7 @@ export function FacultyAttendanceContent({
                 {formatEditDeadline(editableUntilIso)}
               </Text>
             </VStack>
-            <Button
+            {isEditable ? <Button
               testID="mark-all-present-btn"
               variant="secondary"
               size="sm"
@@ -120,7 +135,7 @@ export function FacultyAttendanceContent({
               leftIcon="check-circle-2"
               disabled={isSubmitting || rows.length === 0}
               onPress={onMarkAllPresent}
-            />
+            /> : <Tag label={isSubmitted ? 'Locked' : 'Pending'} tone="neutral" size="sm" />}
           </HStack>
 
           <HStack gap={8} style={styles.wrapRow}>
@@ -176,7 +191,7 @@ export function FacultyAttendanceContent({
                 <AttendanceStatusToggle
                   testID={`attendance-toggle-${row.studentId}`}
                   compact
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isEditable}
                   value={currentStatus}
                   onChange={(next) => onChangeStatus(row.studentId, next)}
                 />
@@ -186,14 +201,14 @@ export function FacultyAttendanceContent({
         })}
       </VStack>
 
-      <Button
+      {isEditable ? <Button
         testID="submit-attendance-btn"
         variant="primary"
         label="Submit Attendance"
         loading={isSubmitting}
         disabled={isSubmitting || rows.length === 0}
         onPress={onSubmit}
-      />
+      /> : null}
     </VStack>
   );
 }

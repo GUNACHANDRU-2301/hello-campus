@@ -13,6 +13,7 @@ import {
   toDbAttendanceStatus,
   toUtcDate,
 } from './attendance.helpers';
+import { getLowAttendanceForActor } from './attendance.lowAttendance';
 import { buildAttendanceRosterDto, buildTodaySessionsList } from './attendance.mappers';
 import type { AttendanceRepository } from './attendance.repository';
 import type { SubmitAttendanceInput } from './attendance.schema';
@@ -20,6 +21,7 @@ import type {
   AttendanceAuditLogDto,
   AttendanceRosterDto,
   FacultyTodaySessionDto,
+  LowAttendanceStudentDto,
   SlotWithContextRecord,
   StudentAttendanceSummaryDto,
   SubmitAttendanceResultDto,
@@ -27,6 +29,7 @@ import type {
 
 export interface AttendanceService {
   getMyStudentSummary(actor: AuthenticatedUser): Promise<StudentAttendanceSummaryDto>;
+  getLowAttendance(actor: AuthenticatedUser): Promise<readonly LowAttendanceStudentDto[]>;
   getTodaySessions(
     actor: AuthenticatedUser,
     dateStr?: string
@@ -97,6 +100,8 @@ export function createAttendanceService(
         ATTENDANCE_RULES.lowAttendanceThresholdPercent
       );
     },
+
+    getLowAttendance: (actor) => getLowAttendanceForActor(repo, actor),
 
     async getTodaySessions(actor, rawDate) {
       const dateStr = resolveSessionDateString(rawDate);
@@ -234,7 +239,6 @@ export function createAttendanceService(
         editableUntilIso: saved.editableUntilIso,
       };
     },
-
     async listClassAudits(actor, classId) {
       const cls = await repo.findClassDepartment(classId);
       if (!cls) throw new NotFoundError('Class not found');

@@ -4,7 +4,24 @@
 
 export type UserRole = 'student' | 'faculty' | 'admin';
 
-export type AttendanceStatus = 'present' | 'absent' | 'late' | 'onDuty';
+export type {
+  AnnouncementAudience,
+  AnnouncementCategory,
+  AnnouncementImageItem,
+  AnnouncementItemModel,
+  AnnouncementListFilters,
+  AnnouncementPriority,
+  CreateAnnouncementInput,
+  NotificationItemModel,
+  NotificationTargetKind,
+  UpdateAnnouncementInput,
+} from './announcementModels';
+export type {
+  AttendanceStatus,
+  FacultyAttendanceRosterRow,
+  FacultyTodayAttendanceSession,
+  LowAttendanceStudentItem,
+} from './attendanceModels';
 
 export type DayOrderIndex = number; // 1..CAMPUS_RULES.dayOrderCycleLength
 
@@ -51,6 +68,8 @@ export type TimetableSlotType = 'theory' | 'practical' | 'project' | 'library' |
 
 export interface TimetableSlotItem {
   readonly id: string;
+  readonly classId?: string;
+  readonly classCode?: string;
   readonly dayOrder: DayOrderIndex;
   readonly periodNumber: number;
   /** Number of consecutive periods spanned (defaults to 1, e.g. 2-3 for Mini Project). */
@@ -85,23 +104,6 @@ export interface StudentAttendanceOverview {
   readonly subjects: readonly SubjectAttendanceSummary[];
 }
 
-export interface FacultyTodayAttendanceSession {
-  readonly sessionId: string;
-  readonly courseCode: string;
-  readonly courseTitle: string;
-  readonly periodLabel: string;
-  readonly isSubmitted?: boolean;
-  readonly isEditable?: boolean;
-  readonly editableUntilIso?: string;
-}
-
-export interface FacultyAttendanceRosterRow {
-  readonly studentId: string;
-  readonly rollNumber: string;
-  readonly fullName: string;
-  readonly status: AttendanceStatus;
-}
-
 export interface AssignmentAttachment {
   readonly name: string;
   readonly sizeLabel: string;
@@ -127,7 +129,9 @@ export interface CreateAssignmentInput {
   readonly title: string;
   readonly description: string;
   readonly dueAtIso: string;
-  readonly classOrCourseCode: string;
+  readonly classOrCourseCode?: string;
+  readonly classId?: string;
+  readonly subjectTitle?: string;
   readonly attachment?: AssignmentAttachment | null;
 }
 
@@ -172,99 +176,11 @@ export interface MaterialItemModel {
   readonly fileName?: string;
 }
 
-export type AnnouncementCategory = 'academic' | 'exam' | 'campus' | 'urgent';
-export type AnnouncementPriority = 'normal' | 'important' | 'urgent' | 'high';
-export type AnnouncementAudience = 'class' | 'department' | 'all';
-
-export interface AnnouncementImageItem {
-  readonly url: string;
-  readonly width: number;
-  readonly height: number;
-  readonly altText?: string;
-}
-
-export interface AnnouncementItemModel {
-  readonly id: string;
-  readonly title: string;
-  readonly body: string;
-  readonly category: AnnouncementCategory;
-  readonly priority: AnnouncementPriority;
-  readonly publishedAtIso: string;
-  readonly editedAtIso?: string | null;
-  readonly isEdited?: boolean;
-  readonly isUnread: boolean;
-  readonly isPinned?: boolean;
-  readonly audience?: AnnouncementAudience;
-  readonly targetClassId?: string | null;
-  readonly targetDepartmentId?: string | null;
-  readonly eventTitle?: string;
-  readonly authorUserId?: string;
-  readonly authorName?: string;
-  readonly images?: readonly AnnouncementImageItem[];
-  readonly registrationUrl?: string;
-  readonly registrationDeadlineIso?: string;
-  readonly eventStartIso?: string;
-  readonly eventEndIso?: string;
-  readonly venue?: string;
-}
-
-export interface AnnouncementListFilters {
-  readonly category?: AnnouncementCategory;
-  readonly priority?: AnnouncementPriority;
-  readonly unreadOnly?: boolean;
-  readonly pinnedOnly?: boolean;
-  readonly search?: string;
-}
-
-export interface CreateAnnouncementInput {
-  readonly title: string;
-  readonly body: string;
-  readonly audience: AnnouncementAudience;
-  readonly targetClassId?: string;
-  readonly targetDepartmentId?: string;
-  readonly priority: 'normal' | 'important' | 'urgent';
-  readonly category?: AnnouncementCategory;
-  readonly isPinned?: boolean;
-  readonly images?: readonly AnnouncementImageItem[];
-  readonly eventTitle?: string;
-  readonly registrationUrl?: string;
-  readonly registrationDeadlineIso?: string;
-  readonly eventStartIso?: string;
-  readonly eventEndIso?: string;
-  readonly venue?: string;
-}
-
-export interface UpdateAnnouncementInput {
-  readonly title?: string;
-  readonly body?: string;
-  readonly category?: AnnouncementCategory;
-  readonly priority?: AnnouncementPriority;
-  readonly isPinned?: boolean;
-  readonly eventTitle?: string | null;
-  readonly registrationUrl?: string | null;
-  readonly registrationDeadlineIso?: string | null;
-  readonly eventStartIso?: string | null;
-  readonly eventEndIso?: string | null;
-  readonly venue?: string | null;
-}
-
-export type NotificationTargetKind =
-  'announcement' | 'assignment' | 'attendance' | 'timetable' | 'materials';
-
-export interface NotificationItemModel {
-  readonly id: string;
-  readonly title: string;
-  readonly body: string;
-  readonly createdAtIso: string;
-  readonly isUnread: boolean;
-  readonly targetKind: NotificationTargetKind;
-  readonly targetId?: string;
-}
-
 export interface FacultyPendingReviewItem {
   readonly assignmentId: string;
-  readonly courseCode: string;
   readonly title: string;
+  readonly classId: string;
+  readonly classCode: string;
   readonly pendingCount: number;
   readonly totalCount: number;
   readonly dueAtIso: string;

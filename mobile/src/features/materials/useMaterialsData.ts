@@ -9,6 +9,7 @@ import type {
   MaterialItemModel,
   MaterialRepository,
 } from '../../repositories/types';
+import { encodeFacultyTeachingTarget } from '../../repositories/teachingTarget';
 import { useUiStore } from '../../store/uiStore';
 import { type LoadedMaterialsCache, useMaterialUpload } from './useMaterialUpload';
 
@@ -23,12 +24,8 @@ export interface UseMaterialsDataOptions {
   readonly repository?: MaterialRepository;
   readonly facultyRepository?: FacultyRepository;
   readonly onPickFile?: () => Promise<PickedFileInfo | null>;
+  readonly initialMode?: MaterialsMode;
 }
-
-const DEFAULT_COURSE_OPTIONS: readonly SelectOption<string>[] = [
-  { label: 'SUB101 · Subject A', value: 'SUB101' },
-  { label: 'SUB102 · Subject B', value: 'SUB102' },
-];
 
 function sortRecentFirst(items: readonly MaterialItemModel[]): readonly MaterialItemModel[] {
   return [...items].sort((a, b) => {
@@ -43,12 +40,18 @@ export function useMaterialsData({
   repository = defaultMaterialRepository,
   facultyRepository,
   onPickFile,
+  initialMode,
 }: UseMaterialsDataOptions = {}) {
   const devSampleEnabled = useUiStore((s) => s.devSampleDataEnabled);
   const isSampleActive = __DEV__ && devSampleEnabled;
   const { showToast } = useToast();
 
-  const [mode, setMode] = useState<MaterialsMode>('browse');
+  const [mode, setMode] = useState<MaterialsMode>(initialMode ?? 'browse');
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode);
+    if (initialMode) setMode(initialMode);
+  }
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [openError, setOpenError] = useState<string | null>(null);
@@ -70,33 +73,21 @@ export function useMaterialsData({
       }
 
       const materials = await repository.listMaterials();
-      const uniqueCourses = new Map<string, SelectOption<string>>();
-      for (const item of materials) {
-        uniqueCourses.set(item.courseCode, {
-          label: `${item.courseCode} · ${item.courseTitle}`,
-          value: item.courseCode,
-        });
-      }
-      if (facultyRepository) {
+      let courseOptions: readonly SelectOption<string>[] = repository.listCourseOptions
+        ? await repository.listCourseOptions()
+        : [];
+      if (courseOptions.length === 0 && facultyRepository) {
         const schedule = await facultyRepository.getTodaySchedule();
+        const unique = new Map<string, SelectOption<string>>();
         for (const slot of schedule.classes) {
-          const code = (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32);
-          if (code && !uniqueCourses.has(code)) {
-            uniqueCourses.set(code, {
-              label: slot.courseTitle,
-              value: code,
-            });
-          }
+          if (!slot.classId || !slot.classCode) continue;
+          const subjectTitle = (slot.subject ?? slot.courseTitle).trim();
+          const value = encodeFacultyTeachingTarget({ classId: slot.classId, subjectTitle });
+          if (subjectTitle) unique.set(value, { label: `${subjectTitle} · ${slot.classCode}`, value });
         }
-      } else if (repository.listCourseOptions) {
-        const liveOptions = await repository.listCourseOptions();
-        for (const opt of liveOptions) {
-          if (!uniqueCourses.has(opt.value)) uniqueCourses.set(opt.value, opt);
-        }
+        courseOptions = Array.from(unique.values());
       }
 
-      const courseOptions =
-        uniqueCourses.size > 0 ? Array.from(uniqueCourses.values()) : DEFAULT_COURSE_OPTIONS;
       return { materials, courseOptions };
     },
   });
@@ -169,7 +160,7 @@ export function useMaterialsData({
   const uploadState = useMaterialUpload({
     repository,
     queryKey,
-    fallbackCourseOptions: DEFAULT_COURSE_OPTIONS,
+    fallbackCourseOptions: [],
     onPickFile,
   });
 
@@ -198,7 +189,7 @@ export function useMaterialsData({
     isOpening: openMutation.isPending,
     openError,
     openSuccess,
-    courseOptions: listQuery.data?.courseOptions ?? DEFAULT_COURSE_OPTIONS,
+    courseOptions: listQuery.data?.courseOptions ?? [],
     ...uploadState,
     isSampleActive,
     isLoading: listQuery.isLoading,

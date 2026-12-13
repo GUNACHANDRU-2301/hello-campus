@@ -10,6 +10,7 @@ import type {
   CreateAssignmentInput,
   FacultySubmissionItem,
 } from './types';
+import { encodeFacultyTeachingTarget, parseFacultyTeachingTarget } from './teachingTarget';
 
 interface BackendAssignmentListResponse {
   readonly assignments: readonly AssignmentItem[];
@@ -28,7 +29,9 @@ interface BackendSubmissionsResponse {
 }
 interface BackendMyTimetableResponse {
   readonly facultySlots?: readonly {
+    readonly classId: string;
     readonly courseCode?: string;
+    readonly subjectTitle?: string;
     readonly courseTitle: string;
     readonly classCode: string;
     readonly slotType: string;
@@ -37,24 +40,19 @@ interface BackendMyTimetableResponse {
 
 /** Fetches faculty's distinct taught published courses for Create Assignment & Upload forms. */
 export async function fetchFacultyCourseOptions(): Promise<readonly SelectOption<string>[]> {
-  try {
-    const res = await apiRequest<BackendMyTimetableResponse>('/api/v1/timetables/me');
-    const unique = new Map<string, SelectOption<string>>();
-    for (const slot of res.facultySlots ?? []) {
-      if (slot.slotType.toUpperCase() === 'FREE') continue;
-      const code = (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32);
-      if (!code || unique.has(code)) continue;
-      unique.set(code, {
-        label: slot.courseCode?.trim()
-          ? `${slot.courseCode} · ${slot.classCode} (${slot.courseTitle})`
-          : `${slot.courseTitle} · ${slot.classCode}`,
-        value: code,
-      });
-    }
-    return [...unique.values()];
-  } catch {
-    return [];
+  const res = await apiRequest<BackendMyTimetableResponse>('/api/v1/timetables/me');
+  const unique = new Map<string, SelectOption<string>>();
+  for (const slot of res.facultySlots ?? []) {
+    if (slot.slotType.toUpperCase() === 'FREE') continue;
+    const subjectTitle = (slot.subjectTitle ?? slot.courseTitle).trim();
+    const value = encodeFacultyTeachingTarget({ classId: slot.classId, subjectTitle });
+    if (!subjectTitle || unique.has(value)) continue;
+    unique.set(value, {
+      label: `${subjectTitle} · ${slot.classCode}`,
+      value,
+    });
   }
+  return [...unique.values()];
 }
 
 /** Live Assignments repository backed by Phase B4b endpoints + multipart file uploads. */
@@ -104,12 +102,21 @@ export const realAssignmentRepository: AssignmentRepository = {
   },
 
   async createAssignment(input: CreateAssignmentInput): Promise<AssignmentItem> {
+    const parsed = parseFacultyTeachingTarget(input.classOrCourseCode ?? '');
+    const target =
+      input.classId && input.subjectTitle
+        ? { classId: input.classId, subjectTitle: input.subjectTitle }
+        : parsed
+          ? parsed
+          : { classOrCourseCode: input.classOrCourseCode };
     if (input.attachment?.uri) {
       const formData = new FormData();
       formData.append('title', input.title);
       formData.append('description', input.description);
       formData.append('dueAtIso', input.dueAtIso);
-      formData.append('classOrCourseCode', input.classOrCourseCode);
+      Object.entries(target).forEach(([key, value]) => {
+        if (value) formData.append(key, value);
+      });
       appendPickedFileToFormData(formData, 'file', input.attachment);
       const res = await apiRequest<BackendSingleAssignmentResponse>('/api/v1/assignments', {
         method: 'POST',
@@ -124,7 +131,7 @@ export const realAssignmentRepository: AssignmentRepository = {
         title: input.title,
         description: input.description,
         dueAtIso: input.dueAtIso,
-        classOrCourseCode: input.classOrCourseCode,
+        ...target,
       },
     });
     return res.assignment;

@@ -136,4 +136,55 @@ describe('Phase B4a Neon PostgreSQL Attendance DB Integration Tests', () => {
     expect(actions).toContain('ATTENDANCE_UPDATED');
     expect(actions).toContain('ATTENDANCE_MARKED');
   }, 60_000);
+
+  it('aggregates published-slot attendance statuses for faculty and HOD low-attendance views', async () => {
+    const tag = `${Date.now().toString().slice(-6)}`;
+    const app = createApp({ env: buildB3TestEnv(testDbUrl) });
+    const { todayStr, hodTok, fac1Tok, fac2Tok, stu1Tok } =
+      await provisionB4aAttendanceScenario(prisma, app, tag, cleanupEmails, cleanupDeptCodes);
+    const sessions = await request(app)
+      .get(`/api/v1/attendance/today-sessions?date=${todayStr}`)
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .expect(200);
+    const slotId = sessions.body.sessions[0].slotId as string;
+    const roster = await request(app)
+      .get(`/api/v1/attendance/slots/${slotId}/roster?date=${todayStr}`)
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .expect(200);
+    const students = roster.body.rows as Array<{ studentId: string; rollNumber: string }>;
+    await request(app)
+      .post(`/api/v1/attendance/slots/${slotId}/submit`)
+      .set('Authorization', `Bearer ${fac1Tok}`)
+      .send({
+        date: todayStr,
+        records: students.map((student) => ({
+          studentId: student.studentId,
+          status: student.rollNumber.startsWith('S1-') ? 'onDuty' : 'absent',
+        })),
+      })
+      .expect(200);
+
+    const [facultyView, otherFacultyView, hodView] = await Promise.all([
+      request(app).get('/api/v1/attendance/low-attendance')
+        .set('Authorization', `Bearer ${fac1Tok}`).expect(200),
+      request(app).get('/api/v1/attendance/low-attendance')
+        .set('Authorization', `Bearer ${fac2Tok}`).expect(200),
+      request(app).get('/api/v1/attendance/low-attendance')
+        .set('Authorization', `Bearer ${hodTok}`).expect(200),
+    ]);
+    expect(facultyView.body.students).toHaveLength(1);
+    expect(facultyView.body.students[0]).toMatchObject({
+      rollNumber: `S2-${tag}`,
+      attendedCount: 0,
+      totalCount: 1,
+      attendancePercent: 0,
+      thresholdPercent: 75,
+    });
+    expect(otherFacultyView.body.students).toEqual([]);
+    expect(hodView.body.students).toHaveLength(1);
+    await request(app)
+      .get('/api/v1/attendance/low-attendance')
+      .set('Authorization', `Bearer ${stu1Tok}`)
+      .expect(403);
+  }, 60_000);
 });

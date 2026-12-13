@@ -10,6 +10,7 @@ import type {
   FacultyRepository,
   FacultySubmissionItem,
 } from '../../repositories/types';
+import { encodeFacultyTeachingTarget, parseFacultyTeachingTarget } from '../../repositories/teachingTarget';
 import { useUiStore } from '../../store/uiStore';
 import { pickDocumentFile } from '../shared/documentPicker';
 import { useAssignmentComments } from './useAssignmentComments';
@@ -20,12 +21,8 @@ export interface UseFacultyAssignmentsOptions {
   readonly assignmentRepository?: AssignmentRepository;
   readonly facultyRepository?: FacultyRepository;
   readonly onPickFile?: () => Promise<PickedFileInfo | null>;
+  readonly initialMode?: FacultyAssignmentTabMode;
 }
-
-const DEFAULT_CLASS_OPTIONS: readonly SelectOption<string>[] = [
-  { label: 'SUB101 · Class A', value: 'SUB101' },
-  { label: 'SUB102 · Class B', value: 'SUB102' },
-];
 
 interface LoadedFacultyAssignments {
   readonly classOptions: readonly SelectOption<string>[];
@@ -37,13 +34,21 @@ export function useFacultyAssignments({
   assignmentRepository = defaultAssignmentRepository,
   facultyRepository,
   onPickFile,
+  initialMode,
 }: UseFacultyAssignmentsOptions = {}) {
   const devSampleEnabled = useUiStore((s) => s.devSampleDataEnabled);
   const isSampleActive = __DEV__ && devSampleEnabled;
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
-  const [tabMode, setTabMode] = useState<FacultyAssignmentTabMode>('submissions');
+  const [tabMode, setTabMode] = useState<FacultyAssignmentTabMode>(
+    initialMode ?? 'submissions'
+  );
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode);
+    if (initialMode) setTabMode(initialMode);
+  }
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -69,22 +74,24 @@ export function useFacultyAssignments({
       }
 
       const assignments = await assignmentRepository.listAssignments();
-      let classOptions: readonly SelectOption<string>[] = DEFAULT_CLASS_OPTIONS;
-      if (facultyRepository) {
+      let classOptions: readonly SelectOption<string>[] =
+        assignmentRepository.listCourseOptions
+          ? await assignmentRepository.listCourseOptions()
+          : [];
+      if (classOptions.length === 0 && facultyRepository) {
         const schedule = await facultyRepository.getTodaySchedule();
         const unique = new Map<string, SelectOption<string>>();
         for (const slot of schedule.classes) {
-          const code = (slot.courseCode?.trim() || slot.courseTitle.trim()).slice(0, 32);
-          if (!code) continue;
-          unique.set(code, {
-            label: `${slot.courseTitle} · ${slot.batchOrSection ?? code}`,
-            value: code,
+          if (!slot.classId || !slot.classCode) continue;
+          const subjectTitle = (slot.subject ?? slot.courseTitle).trim();
+          const value = encodeFacultyTeachingTarget({ classId: slot.classId, subjectTitle });
+          if (!subjectTitle) continue;
+          unique.set(value, {
+            label: `${subjectTitle} · ${slot.classCode}`,
+            value,
           });
         }
-        if (unique.size > 0) classOptions = Array.from(unique.values());
-      } else if (assignmentRepository.listCourseOptions) {
-        const liveOptions = await assignmentRepository.listCourseOptions();
-        if (liveOptions.length > 0) classOptions = liveOptions;
+        classOptions = Array.from(unique.values());
       }
       return { classOptions, assignments };
     },
@@ -95,7 +102,7 @@ export function useFacultyAssignments({
     [listQuery.data?.assignments]
   );
   const classOptions = useMemo(
-    () => listQuery.data?.classOptions ?? DEFAULT_CLASS_OPTIONS,
+    () => listQuery.data?.classOptions ?? [],
     [listQuery.data?.classOptions]
   );
   const activeAssignmentId = selectedAssignmentId ?? assignments[0]?.id ?? '';
@@ -133,11 +140,12 @@ export function useFacultyAssignments({
       if (!assignmentRepository.createAssignment) {
         throw new BackendNotConnectedError();
       }
+      const target = parseFacultyTeachingTarget(classOrCourseCode);
       return assignmentRepository.createAssignment({
         title: title.trim(),
         description: description.trim(),
         dueAtIso: dueDate.toISOString(),
-        classOrCourseCode,
+        ...(target ?? { classOrCourseCode }),
         attachment,
       });
     },
@@ -173,11 +181,8 @@ export function useFacultyAssignments({
 
   const handlePickFile = async () => {
     const picked = onPickFile ? await onPickFile() : await pickDocumentFile();
-    if (picked) {
-      setAttachment(picked);
-    }
+    if (picked) setAttachment(picked);
   };
-
   const submitCreate = () => {
     if (isCreatingRef.current || createMutation.isPending) return;
     const errors: { title?: string; description?: string; classOrCourseCode?: string } = {};
@@ -186,13 +191,11 @@ export function useFacultyAssignments({
     if (!classOrCourseCode) errors.classOrCourseCode = 'Select a class or course.';
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
-
     isCreatingRef.current = true;
     setCreateError(null);
     setCreateSuccess(null);
     createMutation.mutate();
   };
-
   const errorMessage =
     listQuery.error instanceof Error && listQuery.error.message
       ? listQuery.error.message

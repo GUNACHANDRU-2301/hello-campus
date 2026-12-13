@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  EmptyState,
   ErrorState,
   HStack,
   Logo,
@@ -49,11 +48,10 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
     isRefetching,
     isError,
     errorMessage,
-    isEmpty,
     data,
     unreadNotificationCount,
     visibleClasses,
-    activeClass,
+    currentPeriodNumber,
     totalPendingSubmissions,
     refetch,
   } = useFacultyHomeData(repositories);
@@ -130,27 +128,28 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
             message={errorMessage}
             onRetry={() => void refetch()}
           />
-        ) : isEmpty || !data ? (
-          <EmptyState
-            testID="faculty-home-empty"
-            icon="users"
-            title="No teaching tasks right now"
-            message="Your classes, pending reviews, and announcements will appear here once published."
-            actionLabel="Refresh"
-            onAction={() => void refetch()}
-          />
-        ) : (
+        ) : data ? (
           <FacultyHomeContent
             data={data}
             visibleClasses={visibleClasses}
-            activeClass={activeClass}
+            currentPeriodNumber={currentPeriodNumber}
             totalPendingSubmissions={totalPendingSubmissions}
-            onMarkAttendance={() => nav.navigate('FacultyAttendanceTab')}
+            onMarkAttendance={(sessionId) =>
+              nav.navigate(
+                'FacultyAttendanceTab',
+                sessionId ? { initialSessionId: sessionId } : undefined
+              )
+            }
+            onNewAssignment={() =>
+              nav.navigate('FacultyAssignmentsTab', { initialMode: 'create' })
+            }
+            onUploadMaterial={() => nav.navigate('Materials', { initialMode: 'upload' })}
+            onPostNotice={() => nav.navigate('Announcements', { initialSection: 'create' })}
             onOpenClasses={() => nav.navigate('ClassesTab')}
             onOpenAssignments={() => nav.navigate('FacultyAssignmentsTab')}
             onOpenAnnouncements={() => nav.navigate('Announcements')}
           />
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

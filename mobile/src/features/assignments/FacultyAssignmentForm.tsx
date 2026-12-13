@@ -10,6 +10,7 @@ import {
   SectionHeader,
   Select,
   type SelectOption,
+  Text,
   TextInput,
   VStack,
 } from '../../components';
@@ -72,8 +73,13 @@ export function FacultyAssignmentForm({
             options={classOptions}
             onChange={onChangeClass}
             error={errors.classOrCourseCode}
-            disabled={isSubmitting}
+            disabled={isSubmitting || classOptions.length === 0}
           />
+          {classOptions.length === 0 ? (
+            <Text variant="caption" tone="secondary">
+              No published teaching subjects are available to assign.
+            </Text>
+          ) : null}
 
           <TextInput
             testID="faculty-assignment-title-input"

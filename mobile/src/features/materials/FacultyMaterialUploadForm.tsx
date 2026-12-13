@@ -10,6 +10,7 @@ import {
   Select,
   type SelectOption,
   TextInput,
+  Text,
   VStack,
 } from '../../components';
 
@@ -63,8 +64,13 @@ export function FacultyMaterialUploadForm({
             options={courseOptions}
             onChange={onChangeCourseCode}
             error={errors.courseCode}
-            disabled={isSubmitting}
+            disabled={isSubmitting || courseOptions.length === 0}
           />
+          {courseOptions.length === 0 ? (
+            <Text variant="caption" tone="secondary">
+              No published teaching subjects are available to upload materials for.
+            </Text>
+          ) : null}
 
           <TextInput
             testID="faculty-material-title-input"
