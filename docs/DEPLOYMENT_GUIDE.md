@@ -78,6 +78,11 @@ Never commit `.env` files, print secrets in CI logs, or reuse dev secrets in pro
 | `SEED_SUPER_ADMIN_EMAIL` | Setup only | Used once during `seed:super-admin`, then remove or leave unset |
 | `SEED_SUPER_ADMIN_PASSWORD` | Setup only | Temporary >= 12-char bootstrap password; clear after first login |
 | `SEED_SUPER_ADMIN_NAME` | Setup only | Initial Super Admin display name |
+| `FCM_ENABLED` | Optional | Set to `true` when FCM push delivery is enabled in production |
+| `FIREBASE_PROJECT_ID` | When `FCM_ENABLED=true` | Firebase project ID for Admin SDK initialization |
+| `FIREBASE_CLIENT_EMAIL` | When `FCM_ENABLED=true` | Firebase service-account `client_email` |
+| `FIREBASE_PRIVATE_KEY` | When `FCM_ENABLED=true` | Firebase service-account PEM `private_key` (Render secret; preserve `\n` escapes or use base64 below) |
+| `FIREBASE_SERVICE_ACCOUNT_JSON_BASE64` | Alternative (`FCM_ENABLED=true`) | Base64-encoded Firebase service-account JSON (single-line alternative to `FIREBASE_PRIVATE_KEY`; never commit JSON files) |
 
 ---
 
@@ -141,14 +146,23 @@ Never run `prisma migrate reset`, `prisma db push`, or `npm run seed:dev` agains
    - **`preview`**: builds an installable internal **APK** (`"android": { "buildType": "apk" }`) for pilot device testing.
    - **`production`**: builds a Play Store **AAB** (`"app-bundle"`).
 3. Configure `EXPO_PUBLIC_API_BASE_URL` for EAS builds using your **HTTPS** Render backend URL (for example via EAS environment variable / secret: `EXPO_PUBLIC_API_BASE_URL=https://<your-backend>.onrender.com`). Release builds reject `http://` URLs automatically in `mobile/src/config/apiConfig.ts`.
-4. Run release-bundle hygiene check locally first, then trigger the APK build:
+4. **Configure `GOOGLE_SERVICES_JSON` for Firebase / FCM (Secret File Env Var):**
+   - `mobile/google-services.json` is gitignored (`mobile/.gitignore`) so it is never committed to Git and will not be uploaded in the EAS source archive.
+   - Upload `mobile/google-services.json` to Expo EAS as a **Secret File** environment variable named `GOOGLE_SERVICES_JSON` for all three build environments (`development`, `preview`, and `production`), either in the Expo Dashboard (**Project Settings -> Environment Variables**) or via EAS CLI from `mobile/`:
+     ```bash
+     npx eas-cli env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment development
+     npx eas-cli env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment preview
+     npx eas-cli env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment production
+     ```
+   - EAS mounts the secret file at runtime on the build worker and sets `process.env.GOOGLE_SERVICES_JSON` to its temporary path for `app.config.ts` / `android.googleServicesFile` resolution.
+5. Run release-bundle hygiene check locally first, then trigger the APK build:
    ```bash
    cd mobile
    npm run verify:release
    npx eas build -p android --profile preview
    ```
-5. Download the APK from the EAS build link onto pilot Android devices.
-6. *Free-tier monthly Android/iOS build limits and queue priority: **verify current terms** on Expo EAS.*
+6. Download the APK from the EAS build link onto pilot Android devices.
+7. *Free-tier monthly Android/iOS build limits and queue priority: **verify current terms** on Expo EAS.*
 
 ---
 
@@ -168,3 +182,19 @@ When campus usage outgrows free-tier limits (e.g., Hetzner / DigitalOcean / AWS 
 1. **Local Development**: run `npm run dev` in `admin-web/` (Vite serves on `http://localhost:5173` and proxies `/api`, `/health`, and `/ready` to `http://localhost:4000` with no CORS adjustment required).
 2. **Production Static Hosting**: run `npm run build` in `admin-web/` with `VITE_API_BASE_URL=https://<your-backend-origin>` (production builds reject non-HTTPS or credential-bearing URLs) and include the Admin Web `https://` origin in backend `CORS_ORIGINS`.
 3. **Token Storage Choice**: `admin-web/src/api/tokenMemory.ts` keeps both the access token and rotated refresh token strictly in JS runtime memory (zero `localStorage` / `sessionStorage` writes) using `/api/v1/auth/refresh` rotation within active tabs. Full page reload clears memory and prompts sign-in; cross-reload persistence without `localStorage` would require adding an `HttpOnly; SameSite=Strict; Secure` cookie flow later.
+
+---
+
+## 11. FCM Push Outbox Reliability & Render Free-Tier Limitations
+
+1. **Atomic Claiming & Batched Drain**:
+   - Outbox rows in `push_delivery_outbox` are claimed atomically inside a PostgreSQL transaction using `FOR UPDATE SKIP LOCKED` (`status = 'PENDING'` → `'PROCESSING'` with `locked_at` / `locked_by` lease metadata), preventing duplicate sends across concurrent flush triggers.
+   - Stale `PROCESSING` leases older than 2 minutes (`120_000 ms`) are automatically recovered back to `PENDING` (or marked `FAILED` if `attempts + 1 >= 5`).
+   - `triggerFlush()` drains in non-blocking batches of `50` (up to `20` batches / `1,000` rows per drain cycle) without delaying announcement, assignment, attendance, or timetable API responses.
+   - An in-process periodic worker polls every `30s` while the server is awake to process scheduled exponential-backoff retries (`30s`, `60s`, `120s`, `240s`).
+2. **Render Free-Tier Sleep Limitation**:
+   - On Render's free tier, the web container spins down after ~15 minutes of inactivity. **In-process timers do not run while Render is asleep**, so any retry or backlog scheduled while the container is sleeping is delayed until the service wakes.
+   - **Automatic Wake Recovery**: When the service wakes, pending/overdue rows and stale leases resume automatically via (a) startup drain in `server.ts`, (b) `GET /ready` when PostgreSQL is reachable, and (c) throttled (30s cooldown) non-blocking wake triggers on `/api/v1/*` requests.
+   - Optional UptimeRobot checks on `/ready` (subject to Neon compute-hour budget) keep wake latency bounded; true always-on guaranteed sub-minute retry SLA requires an always-on paid instance or dedicated background worker.
+3. **Migration Requirement Before Deploy**:
+   - Always run `npx prisma migrate deploy` (including `20261212000000_push_outbox_processing_lease` adding `'PROCESSING'`, `locked_at`, and `locked_by`) **before** starting the updated backend against production.
