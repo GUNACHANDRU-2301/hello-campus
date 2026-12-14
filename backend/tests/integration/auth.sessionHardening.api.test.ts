@@ -186,4 +186,34 @@ describe('Auth Refresh Hardening, Rate Limits & Proxy Isolation (API)', () => {
       .set('Authorization', 'Bearer forged.invalid.jwt')
       .expect(429);
   });
+
+  it('blocks brute-force /refresh attempts with varying invalid refresh tokens per IP via 429', async () => {
+    const harness = await createIntegrationRepositories();
+    const app = createApp({
+      env: {
+        ...TEST_ENV,
+        trustProxy: 1,
+        authRateLimitMaxRequests: 2,
+        refreshRateLimitMaxRequests: 100,
+      },
+      ...harness,
+    });
+
+    const attackerIp = '198.51.100.77';
+    // failedRefreshIpLimiter max is max(authRateLimitMaxRequests * 2, 4) = 4
+    for (let i = 1; i <= 4; i += 1) {
+      await request(app)
+        .post('/api/v1/auth/refresh')
+        .set('X-Forwarded-For', attackerIp)
+        .send({ refreshToken: `varying-invalid-token-${i}-padding-entropy-bytes` })
+        .expect(401);
+    }
+
+    const blocked = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('X-Forwarded-For', attackerIp)
+      .send({ refreshToken: 'varying-invalid-token-5-padding-entropy-bytes' })
+      .expect(429);
+    expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
+  });
 });

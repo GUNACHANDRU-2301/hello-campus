@@ -13,6 +13,17 @@ export interface AnnouncementFileAccessContext {
   readonly authorUserId: string;
 }
 
+export interface EventFileAccessContext {
+  readonly eventId: string;
+  readonly visibility: 'COLLEGE' | 'DEPARTMENT' | 'CLASS';
+  readonly workflowStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'CANCELLED' | 'POSTPONED';
+  readonly deletedAt: Date | null;
+  readonly targetDepartmentId: string | null;
+  readonly targetClassIds: readonly string[];
+  readonly targetClassDepartmentIds: readonly string[];
+  readonly createdByUserId: string;
+}
+
 export interface StoredFileAccessRecord {
   readonly id: string;
   readonly storageKey: string;
@@ -38,6 +49,48 @@ export interface StoredFileAccessRecord {
   } | null;
   readonly announcementImage: AnnouncementFileAccessContext | null;
   readonly announcementAttachment: AnnouncementFileAccessContext | null;
+  readonly eventPoster?: EventFileAccessContext | null;
+  readonly eventAttachment?: EventFileAccessContext | null;
+}
+
+const EVENT_FILE_SELECT = {
+  select: {
+    id: true,
+    visibility: true,
+    workflowStatus: true,
+    deletedAt: true,
+    targetDepartmentId: true,
+    createdByUserId: true,
+    targetClasses: {
+      select: { classId: true, classSection: { select: { departmentId: true } } },
+    },
+  },
+} as const;
+
+function mapEventFileContext(
+  event: {
+    id: string;
+    visibility: 'COLLEGE' | 'DEPARTMENT' | 'CLASS';
+    workflowStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'CANCELLED' | 'POSTPONED';
+    deletedAt: Date | null;
+    targetDepartmentId: string | null;
+    createdByUserId: string;
+    targetClasses: { classId: string; classSection: { departmentId: string } }[];
+  } | null
+): EventFileAccessContext | null {
+  if (!event) return null;
+  return {
+    eventId: event.id,
+    visibility: event.visibility,
+    workflowStatus: event.workflowStatus,
+    deletedAt: event.deletedAt,
+    targetDepartmentId: event.targetDepartmentId,
+    targetClassIds: [...new Set(event.targetClasses.map((t) => t.classId))],
+    targetClassDepartmentIds: [
+      ...new Set(event.targetClasses.map((t) => t.classSection.departmentId)),
+    ],
+    createdByUserId: event.createdByUserId,
+  };
 }
 
 const ANNOUNCEMENT_FILE_SELECT = {
@@ -149,6 +202,8 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
           },
           announcementImage: ANNOUNCEMENT_FILE_SELECT,
           announcementAttachment: ANNOUNCEMENT_FILE_SELECT,
+          eventPoster: EVENT_FILE_SELECT,
+          eventAttachment: { select: { event: EVENT_FILE_SELECT } },
         },
       });
       if (!row) return null;
@@ -184,6 +239,8 @@ export function createFilesRepository(prisma: PrismaClient): FilesRepository {
           : null,
         announcementImage: mapAnnouncementFileContext(row.announcementImage),
         announcementAttachment: mapAnnouncementFileContext(row.announcementAttachment),
+        eventPoster: mapEventFileContext(row.eventPoster),
+        eventAttachment: mapEventFileContext(row.eventAttachment?.event ?? null),
       };
     },
 

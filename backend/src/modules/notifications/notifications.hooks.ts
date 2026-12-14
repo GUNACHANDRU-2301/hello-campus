@@ -5,6 +5,13 @@ import {
   type NotificationInsertCandidate,
 } from './notifications.batchInsert';
 
+export {
+  cleanupRevokedEventNotificationsTx,
+  notifyEventLifecycleTx,
+  resolveEventAudienceUserIdsTx,
+  type EventNotificationContext,
+  type EventNotificationLifecycleKind,
+} from './notifications.eventHooks';
 export { insertNotificationsInTx };
 export type {
   NotificationInsertCandidate,

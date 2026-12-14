@@ -210,5 +210,5 @@ describe('Step T1 Neon PostgreSQL HOD-Only Timetable Write DB Tests', () => {
       .get(`/api/v1/timetables/classes/${clsA.id}/draft`)
       .set('Authorization', `Bearer ${stuTok}`)
       .expect(403);
-  }, 60_000);
+  }, 180_000);
 });

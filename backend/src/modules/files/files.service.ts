@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { sanitizeFilename } from './fileSniffer';
 import type {
   AnnouncementFileAccessContext,
+  EventFileAccessContext,
   FilesRepository,
   StoredFileAccessRecord,
 } from './files.repository';
@@ -143,6 +144,67 @@ export function createFilesService(repo: FilesRepository, storage: StorageProvid
     throw new ForbiddenError(`Access denied for announcement ${kindLabel}`);
   }
 
+  async function assertEventFileAccess(
+    actor: AuthenticatedUser,
+    evt: EventFileAccessContext,
+    kindLabel: 'poster' | 'attachment'
+  ): Promise<void> {
+    if (evt.deletedAt !== null) {
+      throw new NotFoundError(`Event ${kindLabel} is no longer available`);
+    }
+    if (!actor.permissions.includes('event:read')) {
+      throw new ForbiddenError(`Insufficient permissions to view event ${kindLabel}s`);
+    }
+    if (isCampusAdmin(actor) || evt.createdByUserId === actor.id) return;
+
+    const hodDepts = actor.assignments
+      .filter((a) => a.roleCode === 'DEPARTMENT_ADMIN' && a.scopeType === 'DEPARTMENT')
+      .map((a) => a.scopeId);
+
+    const hasScopedHodAccess =
+      actor.roles.includes('DEPARTMENT_ADMIN') &&
+      ((evt.visibility === 'DEPARTMENT' &&
+        Boolean(evt.targetDepartmentId && hodDepts.includes(evt.targetDepartmentId))) ||
+        (evt.visibility === 'CLASS' &&
+          evt.targetClassDepartmentIds.some((d) => hodDepts.includes(d))));
+
+    if (evt.workflowStatus === 'DRAFT' || evt.workflowStatus === 'PENDING_APPROVAL') {
+      if (hasScopedHodAccess) return;
+      throw new ForbiddenError(`Unpublished event ${kindLabel} cannot be accessed`);
+    }
+
+    if (evt.visibility === 'COLLEGE') return;
+    if (hasScopedHodAccess) return;
+
+    if (actor.roles.includes('STUDENT')) {
+      const student = await repo.findStudentContext(actor.id);
+      if (!student) throw new ForbiddenError('Student profile not found');
+      if (evt.visibility === 'DEPARTMENT' && student.departmentId === evt.targetDepartmentId) {
+        return;
+      }
+      if (evt.visibility === 'CLASS' && evt.targetClassIds.includes(student.classId)) return;
+      throw new ForbiddenError(`Students cannot access event ${kindLabel}s outside event scope`);
+    }
+
+    if (actor.roles.includes('FACULTY')) {
+      if (evt.visibility === 'DEPARTMENT' && evt.targetDepartmentId) {
+        const deptIds = await repo.findFacultyDepartmentIds(actor.id);
+        if (deptIds.includes(evt.targetDepartmentId)) return;
+      }
+      if (evt.visibility === 'CLASS' && evt.targetClassIds.length > 0) {
+        const facultyId = await repo.findFacultyProfileId(actor.id);
+        if (facultyId) {
+          for (const cid of evt.targetClassIds) {
+            if (await repo.facultyTeachesClass(facultyId, cid)) return;
+          }
+        }
+      }
+      throw new ForbiddenError(`Faculty cannot access event ${kindLabel}s outside event scope`);
+    }
+
+    throw new ForbiddenError(`Access denied for event ${kindLabel}`);
+  }
+
   return {
     async openAuthorizedDownload(actor, fileId) {
       const file = await repo.findFileAccessContext(fileId);
@@ -158,6 +220,10 @@ export function createFilesService(repo: FilesRepository, storage: StorageProvid
         await assertAnnouncementFileAccess(actor, file.announcementImage, 'image');
       } else if (file.announcementAttachment) {
         await assertAnnouncementFileAccess(actor, file.announcementAttachment, 'attachment');
+      } else if (file.eventPoster) {
+        await assertEventFileAccess(actor, file.eventPoster, 'poster');
+      } else if (file.eventAttachment) {
+        await assertEventFileAccess(actor, file.eventAttachment, 'attachment');
       } else if (!isCampusAdmin(actor) && file.uploadedByUserId !== actor.id) {
         throw new ForbiddenError('Access denied for unlinked file');
       }

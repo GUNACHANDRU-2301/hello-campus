@@ -1,7 +1,7 @@
 import type { NotificationTargetKind } from '@prisma/client';
 
 export type NotificationTargetKindLower =
-  'announcement' | 'assignment' | 'attendance' | 'timetable' | 'materials';
+  'announcement' | 'assignment' | 'attendance' | 'timetable' | 'materials' | 'event';
 
 export interface NotificationDto {
   readonly id: string;

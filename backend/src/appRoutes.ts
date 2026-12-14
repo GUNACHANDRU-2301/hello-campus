@@ -29,6 +29,10 @@ import { createDepartmentsController } from './modules/departments/departments.c
 import type { DepartmentsRepository } from './modules/departments/departments.repository';
 import { createDepartmentsRoutes } from './modules/departments/departments.routes';
 import { createDepartmentsService } from './modules/departments/departments.service';
+import { createEventsController } from './modules/events/events.controller';
+import type { EventsRepository } from './modules/events/events.repository';
+import { createEventsRoutes } from './modules/events/events.routes';
+import { createEventsService } from './modules/events/events.service';
 import { createFilesController } from './modules/files/files.controller';
 import type { FilesRepository } from './modules/files/files.repository';
 import { createFilesRoutes } from './modules/files/files.routes';
@@ -92,6 +96,7 @@ export interface DomainRouteRepos {
   readonly materialsRepo: MaterialsRepository;
   readonly notificationsRepo: NotificationsRepository;
   readonly substitutionsRepo?: SubstitutionsRepository;
+  readonly eventsRepo?: EventsRepository;
   readonly pushDevicesRepo?: PushDevicesRepository;
   readonly pushOutboxService?: PushOutboxService;
 }
@@ -202,6 +207,17 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
       auth
     )
   );
+  if (r.eventsRepo) {
+    app.use(
+      '/api/v1/events',
+      createEventsRoutes(
+        createEventsController(
+          createEventsService(r.eventsRepo, r.storage, r.pushOutboxService)
+        ),
+        auth
+      )
+    );
+  }
   app.use(
     '/api/v1/notifications',
     createNotificationsRoutes(

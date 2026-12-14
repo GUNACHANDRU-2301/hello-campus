@@ -101,13 +101,30 @@ export function createRateLimiters(
     },
   });
 
+  const failedRefreshIpLimiter = rateLimit({
+    windowMs: env.rateLimitWindowMs,
+    max: Math.max(env.authRateLimitMaxRequests * 2, 4),
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    handler: (req, res) => {
+      res.status(429).json(rateLimitMessage(req));
+    },
+  });
+
   const refreshLimiter = (req: Request, res: Response, next: NextFunction): void => {
     natCeilingRefreshLimiter(req, res, (err) => {
       if (err) {
         next(err);
         return;
       }
-      perTokenRefreshLimiter(req, res, next);
+      perTokenRefreshLimiter(req, res, (tokenErr) => {
+        if (tokenErr) {
+          next(tokenErr);
+          return;
+        }
+        failedRefreshIpLimiter(req, res, next);
+      });
     });
   };
 

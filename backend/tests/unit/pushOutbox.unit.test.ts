@@ -824,4 +824,76 @@ describe('FCM Client, Push Outbox Service & Logger Redaction', () => {
       'exit:0',
     ]);
   });
+
+  it('skips FCM sendMulticast for an already-PROCESSING EVENT outbox row deleted by audience revocation', async () => {
+    const t0 = new Date(Date.now() - 1_000);
+    const { repo, rows } = makeAtomicMemoryOutboxRepo(
+      [
+        {
+          id: 'evt-row-1',
+          userId: 'u-1',
+          dedupeKey: 'evt:pub:e1:v1',
+          title: 'Campus Event',
+          body: 'Audience changed before send',
+          targetKind: 'EVENT',
+          targetId: 'evt-1',
+          status: 'PENDING',
+          attempts: 0,
+          nextAttemptAt: t0,
+          lockedAt: null,
+          lockedBy: null,
+          lastError: null,
+          processedAt: null,
+          createdAt: t0,
+        },
+        {
+          id: 'evt-row-2',
+          userId: 'u-2',
+          dedupeKey: 'evt:pub:e1:v1',
+          title: 'Campus Event',
+          body: 'Remains in audience',
+          targetKind: 'EVENT',
+          targetId: 'evt-1',
+          status: 'PENDING',
+          attempts: 0,
+          nextAttemptAt: t0,
+          lockedAt: null,
+          lockedBy: null,
+          lastError: null,
+          processedAt: null,
+          createdAt: t0,
+        },
+      ],
+      [
+        { id: 'tok-1', userId: 'u-1', token: 'token-revoked-u1', isActive: true },
+        { id: 'tok-2', userId: 'u-2', token: 'token-allowed-u2', isActive: true },
+      ]
+    );
+
+    const originalListTokens = repo.listActiveTokensForUsers.bind(repo);
+    repo.listActiveTokensForUsers = async (userIds) => {
+      // Simulate concurrent cleanupRevokedEventNotificationsTx deleting u-1's already-PROCESSING row
+      const idx = rows.findIndex((r) => r.id === 'evt-row-1' && r.status === 'PROCESSING');
+      if (idx >= 0) rows.splice(idx, 1);
+      return originalListTokens(userIds);
+    };
+
+    const sendMulticast = jest.fn().mockResolvedValue({
+      successCount: 1,
+      failureCount: 0,
+      invalidTokens: [],
+      hasTransientFailure: false,
+      firstErrorMessage: null,
+    });
+
+    const service = createPushOutboxService(repo, { isEnabled: () => true, sendMulticast });
+    await service.flushPending({ workerId: 'worker-revoked-check' });
+
+    expect(sendMulticast).toHaveBeenCalledTimes(1);
+    expect(sendMulticast).toHaveBeenCalledWith(
+      expect.objectContaining({ tokens: ['token-allowed-u2'], channelId: 'announcements' })
+    );
+    expect(rows.find((r) => r.id === 'evt-row-1')).toBeUndefined();
+    expect(rows.find((r) => r.id === 'evt-row-2')?.status).toBe('SENT');
+  });
 });

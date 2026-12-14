@@ -219,6 +219,18 @@ export async function cleanupB3Records(
         await prisma.announcement
           .deleteMany({ where: { targetClassId: { in: classIds } } })
           .catch(() => {});
+        await prisma.timetableAuditLog
+          .deleteMany({ where: { classId: { in: classIds } } })
+          .catch(() => {});
+        await prisma.facultySubstitution
+          .deleteMany({ where: { timetableSlot: { timetable: { classId: { in: classIds } } } } })
+          .catch(() => {});
+        await prisma.timetable
+          .deleteMany({ where: { classId: { in: classIds } } })
+          .catch(() => {});
+        await prisma.timetableConfig
+          .deleteMany({ where: { classId: { in: classIds } } })
+          .catch(() => {});
       }
       await prisma.announcement
         .deleteMany({ where: { targetDepartmentId: { in: ids } } })

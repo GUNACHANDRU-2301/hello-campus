@@ -60,6 +60,32 @@ enum NotificationTargetKind {
   ATTENDANCE
   TIMETABLE
   MATERIALS
+  EVENT
+}
+
+enum EventWorkflowStatus {
+  DRAFT
+  PENDING_APPROVAL
+  PUBLISHED
+  CANCELLED
+  POSTPONED
+}
+
+enum EventCategory {
+  ACADEMIC
+  CULTURAL
+  SPORTS
+  WORKSHOP
+  SEMINAR
+  CLUB
+  PLACEMENT
+  CAMPUS
+}
+
+enum EventVisibility {
+  COLLEGE
+  DEPARTMENT
+  CLASS
 }
 
 enum PushDeliveryStatus {
@@ -113,6 +139,10 @@ model User {
   createdSubstitutions  FacultySubstitution[] @relation("SubstitutionCreatedBy")
   cancelledSubstitutions FacultySubstitution[] @relation("SubstitutionCancelledBy")
   substitutionAudits    SubstitutionAuditLog[]
+  createdEvents         CampusEvent[]         @relation("EventCreatedBy")
+  publishedEvents       CampusEvent[]         @relation("EventPublishedBy")
+  reviewedEvents        CampusEvent[]         @relation("EventReviewedBy")
+  eventAudits           EventAuditLog[]
 
   @@map("users")
 }
@@ -215,6 +245,8 @@ model Department {
   facultyLinks FacultyDepartment[]
   calendarDays AcademicCalendarDay[]
   announcements Announcement[]
+  organizedEvents CampusEvent[] @relation("EventOrganizingDept")
+  targetedEvents  CampusEvent[] @relation("EventTargetDept")
 
   @@map("departments")
 }
@@ -242,6 +274,7 @@ model ClassSection {
   announcements      Announcement[]
   announcementTargetClasses AnnouncementTargetClass[]
   substitutionAudits SubstitutionAuditLog[]
+  eventTargetClasses EventTargetClass[]
 
   @@unique([departmentId, code])
   @@index([departmentId])
@@ -485,6 +518,8 @@ model StoredFile {
   learningMaterial     LearningMaterial?     @relation("MaterialFile")
   announcementImage    AnnouncementImage?      @relation("AnnouncementImageFile")
   announcementAttachment AnnouncementAttachment? @relation("AnnouncementAttachmentFile")
+  eventPoster          CampusEvent?            @relation("EventPosterFile")
+  eventAttachment      EventAttachment?        @relation("EventAttachmentFile")
 
   @@index([uploadedByUserId])
   @@map("stored_files")
@@ -827,4 +862,89 @@ model SubstitutionAuditLog {
   @@index([classId])
   @@index([substitutionId])
   @@map("substitution_audit_logs")
+}
+
+model CampusEvent {
+  id                     String              @id @default(uuid()) @db.Uuid
+  title                  String              @db.VarChar(180)
+  description            String              @db.Text
+  category               EventCategory       @default(CAMPUS)
+  venue                  String              @db.VarChar(160)
+  organizingDepartmentId String?             @map("organizing_department_id") @db.Uuid
+  startsAt               DateTime            @map("starts_at") @db.Timestamptz(3)
+  endsAt                 DateTime            @map("ends_at") @db.Timestamptz(3)
+  isAllDay               Boolean             @default(false) @map("is_all_day")
+  isMultiDay             Boolean             @default(false) @map("is_multi_day")
+  registrationUrl        String?             @map("registration_url") @db.VarChar(512)
+  workflowStatus         EventWorkflowStatus @default(DRAFT) @map("workflow_status")
+  statusReason           String?             @map("status_reason") @db.VarChar(300)
+  publishedAt            DateTime?           @map("published_at") @db.Timestamptz(3)
+  publishedByUserId      String?             @map("published_by_user_id") @db.Uuid
+  visibility             EventVisibility
+  targetDepartmentId     String?             @map("target_department_id") @db.Uuid
+  posterFileId           String?             @unique @map("poster_file_id") @db.Uuid
+  createdByUserId        String              @map("created_by_user_id") @db.Uuid
+  reviewedByUserId       String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt             DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  version                Int                 @default(1)
+  deletedAt              DateTime?           @map("deleted_at") @db.Timestamptz(3)
+  createdAt              DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  organizingDepartment   Department?         @relation("EventOrganizingDept", fields: [organizingDepartmentId], references: [id], onDelete: SetNull)
+  targetDepartment       Department?         @relation("EventTargetDept", fields: [targetDepartmentId], references: [id], onDelete: Cascade)
+  posterFile             StoredFile?         @relation("EventPosterFile", fields: [posterFileId], references: [id], onDelete: SetNull)
+  createdByUser          User                @relation("EventCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  publishedByUser        User?               @relation("EventPublishedBy", fields: [publishedByUserId], references: [id], onDelete: SetNull)
+  reviewedByUser         User?               @relation("EventReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  targetClasses          EventTargetClass[]
+  attachments            EventAttachment[]
+  audits                 EventAuditLog[]
+
+  @@index([workflowStatus, startsAt, endsAt])
+  @@index([visibility, startsAt])
+  @@index([targetDepartmentId, startsAt])
+  @@index([organizingDepartmentId])
+  @@index([createdByUserId, workflowStatus])
+  @@index([deletedAt])
+  @@map("campus_events")
+}
+
+model EventTargetClass {
+  id           String       @id @default(uuid()) @db.Uuid
+  eventId      String       @map("event_id") @db.Uuid
+  classId      String       @map("class_id") @db.Uuid
+  event        CampusEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  classSection ClassSection @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, classId])
+  @@index([classId])
+  @@map("event_target_classes")
+}
+
+model EventAttachment {
+  id        String      @id @default(uuid()) @db.Uuid
+  eventId   String      @map("event_id") @db.Uuid
+  fileId    String      @unique @map("file_id") @db.Uuid
+  sortOrder Int         @default(0) @map("sort_order")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  event     CampusEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  file      StoredFile  @relation("EventAttachmentFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, sortOrder])
+  @@map("event_attachments")
+}
+
+model EventAuditLog {
+  id          String       @id @default(uuid()) @db.Uuid
+  eventId     String?      @map("event_id") @db.Uuid
+  actorUserId String?      @map("actor_user_id") @db.Uuid
+  action      String       @db.VarChar(64)
+  summary     String       @db.VarChar(255)
+  metadata    Json?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  event       CampusEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  actor       User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([eventId])
+  @@map("event_audit_logs")
 }

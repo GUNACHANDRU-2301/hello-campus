@@ -114,3 +114,37 @@ export function createAnnouncementUploadMiddleware(
     });
   };
 }
+
+/** Accepts multipart campus event uploads with optional single poster image and up to 5 attachments. */
+export function createEventUploadMiddleware(
+  maxAttachments: number,
+  maxAttachmentBytes: number
+): RequestHandler {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: maxAttachmentBytes, files: 1 + maxAttachments },
+  }).fields([
+    { name: 'poster', maxCount: 1 },
+    { name: 'attachments', maxCount: maxAttachments },
+  ]);
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.is('multipart/form-data')) {
+      next();
+      return;
+    }
+    upload(req, res, (err: unknown) => {
+      if (err) {
+        const cap =
+          err instanceof multer.MulterError && err.field === 'poster'
+            ? 1
+            : err instanceof multer.MulterError && err.field === 'attachments'
+              ? maxAttachments
+              : 1 + maxAttachments;
+        handleMulterError(err, cap, next);
+        return;
+      }
+      next();
+    });
+  };
+}

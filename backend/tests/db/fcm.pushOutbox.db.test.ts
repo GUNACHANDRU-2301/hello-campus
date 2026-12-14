@@ -297,5 +297,5 @@ describe('Neon PostgreSQL Push Outbox Repository & Lease Reliability DB Tests', 
     expect(deadTokRow.isActive).toBe(false);
     expect(deadTokRow.invalidatedAt).not.toBeNull();
     expect(batchDbRows.every((r) => r.status === 'SENT')).toBe(true);
-  }, 120_000);
+  }, 240_000); // Extra headroom for >50 sequential roundtrips over high-RTT remote Neon
 });

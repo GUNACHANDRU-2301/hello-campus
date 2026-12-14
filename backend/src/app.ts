@@ -36,6 +36,7 @@ import {
   type DepartmentsRepository,
   createDepartmentsRepository,
 } from './modules/departments/departments.repository';
+import { createEventsRepository, type EventsRepository } from './modules/events/events.repository';
 import { createFilesRepository, type FilesRepository } from './modules/files/files.repository';
 import { createConfiguredStorage } from './modules/files/storageFactory';
 import type { StorageProvider } from './modules/files/storage.interface';
@@ -92,6 +93,7 @@ export interface AppDependencies {
   readonly materialsRepo?: MaterialsRepository;
   readonly notificationsRepo?: NotificationsRepository;
   readonly substitutionsRepo?: SubstitutionsRepository;
+  readonly eventsRepo?: EventsRepository;
   readonly pushDevicesRepo?: PushDevicesRepository;
   readonly fcmClient?: FcmMessagingClient;
   readonly pushOutboxService?: PushOutboxService;
@@ -164,6 +166,7 @@ export function createApp(deps: AppDependencies): Express {
     timetablesRepo: deps.timetablesRepo ?? createTimetablesRepository(prisma!),
     substitutionsRepo:
       deps.substitutionsRepo ?? (prisma ? createSubstitutionsRepository(prisma) : undefined),
+    eventsRepo: deps.eventsRepo ?? (prisma ? createEventsRepository(prisma) : undefined),
     attendanceRepo: deps.attendanceRepo ?? createAttendanceRepository(prisma!),
     filesRepo: deps.filesRepo ?? createFilesRepository(prisma!),
     assignmentsRepo: deps.assignmentsRepo ?? createAssignmentsRepository(prisma!),

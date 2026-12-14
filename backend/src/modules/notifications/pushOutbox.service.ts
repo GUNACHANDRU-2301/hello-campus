@@ -54,7 +54,7 @@ export interface PushOutboxService {
 }
 
 export function resolveAndroidChannelId(targetKind: NotificationTargetKind): string {
-  if (targetKind === 'ANNOUNCEMENT') return 'announcements';
+  if (targetKind === 'ANNOUNCEMENT' || targetKind === 'EVENT') return 'announcements';
   if (targetKind === 'ASSIGNMENT') return 'assignments';
   return 'academic_updates';
 }
@@ -96,6 +96,14 @@ export function createPushOutboxService(
     readonly outcome: 'sent' | 'failed' | 'retried';
     readonly invalidTokenIds: readonly string[];
   }> {
+    // Guard EVENT notifications right before dispatch in case visibility shrank or event was deleted while PROCESSING.
+    if (row.targetKind === 'EVENT') {
+      const stillOwned = await repo.renewProcessingLease([row.id], getNow(), workerId);
+      if (stillOwned === 0) {
+        return { outcome: 'failed', invalidTokenIds: [] };
+      }
+    }
+
     if (tokensForUser.length === 0) {
       const doneAt = getNow();
       await repo.markOutboxResult(row.id, {
