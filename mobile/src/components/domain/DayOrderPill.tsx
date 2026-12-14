@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CAMPUS_RULES, getDayOrderLabels } from '../../config/campusRules';
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { Badge } from '../primitives/Badge';
 import { Text } from '../primitives/Text';
 
@@ -76,10 +75,7 @@ export function DayOrderPill({
   return (
     <Pressable
       testID={testID}
-      onPress={() => {
-        triggerSelectionHaptic();
-        onPress();
-      }}
+      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label}${isToday ? ', today' : ''}`}
       accessibilityState={{ selected }}

@@ -63,14 +63,15 @@ describe('Phase C Navigation Shell & Role Gate', () => {
       await fireEvent.press(tree.getByTestId('dev-role-student'));
       expect(tree.getByTestId('student-home-screen')).toBeTruthy();
 
-      // Verify lime active indicator on active tab & navigate to Timetable with haptic
+      // Verify lime active indicator on active tab & navigate to Timetable without haptic vibration
       const homeTab = tree.getByTestId('tab-StudentHomeTab');
       expect(homeTab.props.style).toEqual(
         expect.arrayContaining([expect.objectContaining({ backgroundColor: '#B8F500' })])
       );
 
       await fireEvent.press(tree.getByTestId('tab-TimetableTab'));
-      expect(Haptics.selectionAsync).toHaveBeenCalled();
+      expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+      expect(Haptics.impactAsync).not.toHaveBeenCalled();
       expect(tree.getByTestId('student-timetable-screen')).toBeTruthy();
 
       // 2. Expand DEV chip & switch to Faculty via dev preview switcher

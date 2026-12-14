@@ -3,7 +3,6 @@ import { Pressable, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { usePressAnimation } from '../shared/usePressAnimation';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -40,10 +39,7 @@ export function Chip({
     <AnimatedPressable
       testID={testID}
       disabled={disabled || !onPress}
-      onPress={() => {
-        triggerSelectionHaptic();
-        onPress?.();
-      }}
+      onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       hitSlop={6}

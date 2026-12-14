@@ -4,7 +4,6 @@ import { Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { IconName } from '../../components';
-import { triggerSelectionHaptic } from '../../components/shared/haptics';
 import { useTheme } from '../../theme';
 import {
   ROUTE_META,
@@ -155,7 +154,6 @@ export function FloatingPillTabBar({ state, descriptors, navigation }: BottomTab
           canPreventDefault: true,
         });
         if (!isFocused && !event.defaultPrevented) {
-          triggerSelectionHaptic();
           navigation.navigate(item.name);
         }
       }}

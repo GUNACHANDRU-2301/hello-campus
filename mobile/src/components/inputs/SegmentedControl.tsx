@@ -2,7 +2,6 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { Text } from '../primitives/Text';
 
 export interface SegmentedOption<T extends string = string> {
@@ -49,7 +48,6 @@ export function SegmentedControl<T extends string = string>({
             key={opt.value}
             onPress={() => {
               if (!active) {
-                triggerSelectionHaptic();
                 onChange(opt.value);
               }
             }}

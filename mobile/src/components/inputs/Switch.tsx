@@ -2,7 +2,6 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { Text } from '../primitives/Text';
 
 export interface SwitchProps {
@@ -32,10 +31,7 @@ export function Switch({
     <Pressable
       testID={testID}
       disabled={disabled}
-      onPress={() => {
-        triggerSelectionHaptic();
-        onValueChange(!value);
-      }}
+      onPress={() => onValueChange(!value)}
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel ?? label ?? 'Toggle'}
       accessibilityState={{ checked: value, disabled }}

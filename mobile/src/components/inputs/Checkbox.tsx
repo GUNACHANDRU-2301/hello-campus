@@ -2,7 +2,6 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
 
@@ -31,10 +30,7 @@ export function Checkbox({
     <Pressable
       testID={testID}
       disabled={disabled}
-      onPress={() => {
-        triggerSelectionHaptic();
-        onChange(!checked);
-      }}
+      onPress={() => onChange(!checked)}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}

@@ -3,7 +3,6 @@ import { Pressable, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { usePressAnimation } from '../shared/usePressAnimation';
 import { Icon, type IconName } from '../primitives/Icon';
 
@@ -50,10 +49,7 @@ export function IconButton({
     <AnimatedPressable
       testID={testID}
       disabled={disabled}
-      onPress={() => {
-        triggerSelectionHaptic();
-        onPress?.();
-      }}
+      onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityRole="button"

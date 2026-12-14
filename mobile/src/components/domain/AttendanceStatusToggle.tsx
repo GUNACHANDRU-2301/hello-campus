@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { AttendanceStatus } from '../../repositories/types';
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { Icon } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
 
@@ -45,7 +44,6 @@ export function AttendanceStatusToggle({
             disabled={disabled}
             onPress={() => {
               if (!active) {
-                triggerSelectionHaptic();
                 onChange(status);
               }
             }}

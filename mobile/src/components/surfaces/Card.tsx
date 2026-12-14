@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useTheme } from '../../theme';
-import { triggerSelectionHaptic } from '../shared/haptics';
 import { usePressAnimation } from '../shared/usePressAnimation';
 
 export type CardVariant = 'elevated' | 'outlined' | 'muted' | 'darkAccent';
@@ -70,10 +69,7 @@ export function Card({
     return (
       <AnimatedPressable
         testID={testID}
-        onPress={() => {
-          triggerSelectionHaptic();
-          onPress();
-        }}
+        onPress={onPress}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         accessibilityRole="button"

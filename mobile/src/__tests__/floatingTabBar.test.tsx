@@ -114,7 +114,7 @@ describe('Redesigned FloatingPillTabBar', () => {
     }
   );
 
-  it('triggers haptic only when changing tabs, hides on keyboard show/hide, scrolls active tab to top on re-press, and supports reduce-motion', async () => {
+  it('triggers zero haptics when pressing or changing tabs, hides on keyboard show/hide, scrolls active tab to top on re-press, and supports reduce-motion', async () => {
     const reducedSpy = jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
     const listeners = new Map<string, Set<() => void>>();
     jest.spyOn(Keyboard, 'addListener').mockImplementation((eventName, cb) => {
@@ -162,9 +162,11 @@ describe('Redesigned FloatingPillTabBar', () => {
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
     expect(scrollSpy).toHaveBeenCalledWith({ y: 0, animated: true });
 
-    // Switching to another tab -> triggers haptic once
+    // Switching to another tab -> still triggers zero app haptics
     await fireEvent.press(tree.getByTestId('tab-TimetableTab'));
-    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
 
     // Keyboard open hides bar, keyboard close restores it
     await act(async () => {

@@ -3,7 +3,6 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { MIN_TOUCH_TARGET_DP, useTheme } from '../../theme';
-import { triggerLightHaptic } from '../shared/haptics';
 import { usePressAnimation } from '../shared/usePressAnimation';
 import { Icon, type IconName } from '../primitives/Icon';
 import { Text } from '../primitives/Text';
@@ -72,12 +71,7 @@ export function Button({
     <AnimatedPressable
       testID={testID}
       disabled={isBlocked}
-      onPress={() => {
-        if (variant === 'primary' || variant === 'danger') {
-          triggerLightHaptic();
-        }
-        onPress?.();
-      }}
+      onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       hitSlop={size === 'sm' ? 4 : 0}
