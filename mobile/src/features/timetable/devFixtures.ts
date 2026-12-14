@@ -10,6 +10,10 @@ export const TIMETABLE_DEV_SAMPLE_MARKER = 'TIMETABLE_DEV_SAMPLE_MARKER';
 
 export interface TimetablePayload {
   readonly todayDayOrder: DayOrderIndex;
+  readonly dateIso?: string;
+  readonly isHoliday?: boolean;
+  readonly holidayReason?: string | null;
+  readonly isWorkingDay?: boolean;
   readonly currentPeriodNumber: number | null;
   readonly config: TimetableConfig;
   readonly byDayOrder: Record<number, readonly TimetableSlotItem[]>;

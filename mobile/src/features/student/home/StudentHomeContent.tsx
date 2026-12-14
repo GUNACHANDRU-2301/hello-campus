@@ -14,27 +14,32 @@ import {
   VStack,
 } from '../../../components';
 import { CAMPUS_RULES } from '../../../config/campusRules';
-import type { TimetableSlotItem } from '../../../repositories/types';
+import type { TimetableConfig, TimetableSlotItem } from '../../../repositories/types';
 import { useTheme } from '../../../theme';
 import { formatShortMonthDay } from '../../shared/dateFormat';
+import type { LiveScheduleSummary } from '../../timetable/liveSchedule';
 import type { StudentHomePayload } from './devFixtures';
 import { StudentHomeScheduleSection } from './StudentHomeScheduleSection';
 
 export interface StudentHomeContentProps {
   readonly data: StudentHomePayload;
+  readonly timetableConfig?: TimetableConfig;
   readonly visibleSlots: readonly TimetableSlotItem[];
   readonly nextClass: TimetableSlotItem | null;
+  readonly liveSchedule: LiveScheduleSummary;
   readonly onOpenTimetable: () => void;
   readonly onOpenAttendance: () => void;
   readonly onOpenAssignments: () => void;
   readonly onOpenAnnouncements: () => void;
 }
 
-/** Presentational sections for Student Home driven purely by repository data and CAMPUS_RULES. */
+/** Presentational sections for Student Home driven purely by repository data and live IST clock. */
 export function StudentHomeContent({
   data,
+  timetableConfig,
   visibleSlots,
   nextClass,
+  liveSchedule,
   onOpenTimetable,
   onOpenAttendance,
   onOpenAssignments,
@@ -49,8 +54,10 @@ export function StudentHomeContent({
     <VStack gap={20} testID="student-home-content">
       <StudentHomeScheduleSection
         dayOrder={data.dayOrder}
+        timetableConfig={timetableConfig}
         visibleSlots={visibleSlots}
         nextClass={nextClass}
+        liveSchedule={liveSchedule}
         onOpenTimetable={onOpenTimetable}
       />
 

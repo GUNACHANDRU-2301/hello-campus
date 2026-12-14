@@ -14,6 +14,9 @@ export const FACULTY_HOME_DEV_SAMPLE_MARKER = 'FACULTY_HOME_DEV_SAMPLE_MARKER';
 export interface FacultyHomePayload {
   readonly dayOrder: DayOrderIndex;
   readonly dateIso: string;
+  readonly isHoliday?: boolean;
+  readonly holidayReason?: string | null;
+  readonly isWorkingDay?: boolean;
   readonly periodsPerDay?: number;
   readonly dayOrderCycleLength?: number;
   readonly timetableConfig?: TimetableConfig;

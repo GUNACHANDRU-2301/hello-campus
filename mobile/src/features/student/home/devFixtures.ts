@@ -4,6 +4,7 @@ import type {
   AssignmentItem,
   DayOrderIndex,
   StudentAttendanceOverview,
+  TimetableConfig,
   TimetableSlotItem,
 } from '../../../repositories/types';
 
@@ -12,7 +13,12 @@ export const STUDENT_HOME_DEV_SAMPLE_MARKER = 'STUDENT_HOME_DEV_SAMPLE_MARKER';
 export interface StudentHomePayload {
   readonly dayOrder: DayOrderIndex;
   readonly dateIso: string;
+  readonly isHoliday?: boolean;
+  readonly holidayReason?: string | null;
+  readonly isWorkingDay?: boolean;
+  readonly dayOrderCycleLength?: number;
   readonly periodsPerDay?: number;
+  readonly timetableConfig?: TimetableConfig;
   readonly slots: readonly TimetableSlotItem[];
   readonly attendance: StudentAttendanceOverview;
   readonly assignments: readonly AssignmentItem[];

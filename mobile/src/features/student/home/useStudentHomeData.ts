@@ -7,19 +7,41 @@ import {
   defaultStudentHomeRepositories,
   type StudentHomeRepositories,
 } from '../../../repositories/campusRepositories';
-import type { StudentAttendanceOverview, TimetableSlotItem } from '../../../repositories/types';
+import type {
+  StudentAttendanceOverview,
+  TimetableConfig,
+  TimetableSlotItem,
+} from '../../../repositories/types';
 import { useSessionStore } from '../../../store/sessionStore';
 import { useUiStore } from '../../../store/uiStore';
 import { getGreetingForHour } from '../../shared/dateFormat';
+import { extractIstDateString } from '../../shared/istClock';
+import { useIstLiveClock } from '../../shared/useIstLiveClock';
+import {
+  type CalendarDayContext,
+  type LiveScheduleSummary,
+  resolveLiveScheduleState,
+} from '../../timetable/liveSchedule';
+import { getTemporaryDefaultTimetableConfig } from '../../timetable/slotHelpers';
 import type { StudentHomePayload } from './devFixtures';
 
 export { getGreetingForHour };
 
-export function pickNextClassSlot(slots: readonly TimetableSlotItem[]): TimetableSlotItem | null {
-  if (slots.length === 0) return null;
-  // Deterministic selection: first scheduled period when live clock matching is handled server-side,
-  // or slot 2 when slots are ordered chronologically.
-  return slots[0] ?? null;
+/**
+ * Selects the currently active class or next upcoming teaching class in Asia/Kolkata.
+ * Returns `null` after academic hours, on holidays/non-working days, or when empty.
+ */
+export function pickNextClassSlot(
+  slots: readonly TimetableSlotItem[],
+  now: Date = new Date(),
+  config: TimetableConfig = getTemporaryDefaultTimetableConfig(),
+  calendarDay?: CalendarDayContext
+): TimetableSlotItem | null {
+  const summary = resolveLiveScheduleState({ slots, config, now, calendarDay });
+  if (summary.status === 'COMPLETED' || summary.status === 'HOLIDAY' || summary.status === 'NO_CLASSES') {
+    return null;
+  }
+  return summary.currentSlot ?? summary.nextSlot;
 }
 
 export function useStudentHomeData(
@@ -43,7 +65,11 @@ export function useStudentHomeData(
       }
 
       const today = await repositories.timetable.getTodayDayOrder();
-      const slots = await repositories.timetable.getSlotsForDayOrder(today.dayOrder);
+      const isHoliday = Boolean(today.isHoliday);
+      const isWorkingDay = !isHoliday && today.isWorkingDay !== false && today.dayOrder > 0;
+      const slots = isWorkingDay
+        ? await repositories.timetable.getSlotsForDayOrder(today.dayOrder)
+        : [];
 
       const optional = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
         try {
@@ -81,7 +107,12 @@ export function useStudentHomeData(
       return {
         dayOrder: today.dayOrder,
         dateIso: today.dateIso,
+        isHoliday,
+        holidayReason: today.holidayReason ?? null,
+        isWorkingDay,
+        dayOrderCycleLength: config?.dayOrderCycleLength ?? CAMPUS_RULES.dayOrderCycleLength,
         periodsPerDay,
+        timetableConfig: config ?? undefined,
         slots: slots.slice(0, periodsPerDay),
         attendance,
         assignments,
@@ -91,7 +122,22 @@ export function useStudentHomeData(
     },
   });
 
-  const greeting = useMemo(() => getGreetingForHour(new Date().getHours()), []);
+  const data = query.data;
+  const loadedDateStr = extractIstDateString(data?.dateIso);
+  const { now, ist } = useIstLiveClock({
+    onDateChange: () => {
+      if (data && !isSampleActive) {
+        void query.refetch();
+      }
+    },
+    onForeground: (_now, parts) => {
+      if (data && !isSampleActive && loadedDateStr && loadedDateStr !== parts.dateStr) {
+        void query.refetch();
+      }
+    },
+  });
+
+  const greeting = useMemo(() => getGreetingForHour(ist.hour), [ist.hour]);
   const hasRealSession = Boolean(session && !isDevPreview && session.user.fullName?.trim());
 
   const firstName = useMemo(() => {
@@ -108,15 +154,50 @@ export function useStudentHomeData(
 
   const greetingSubtitle = hasRealSession || isSampleActive ? greeting : 'Hello Campus';
 
-  const data = query.data;
-  const visibleSlots = useMemo(
-    () => (data?.slots ?? []).slice(0, data?.periodsPerDay ?? CAMPUS_RULES.periodsPerDay),
-    [data?.periodsPerDay, data?.slots]
+  const timetableConfig = useMemo(
+    () => data?.timetableConfig ?? getTemporaryDefaultTimetableConfig(),
+    [data?.timetableConfig]
   );
-  const nextClass = useMemo(() => pickNextClassSlot(visibleSlots), [visibleSlots]);
+  const periodsPerDay =
+    data?.periodsPerDay ?? (timetableConfig.periods.length || CAMPUS_RULES.periodsPerDay);
+  const visibleSlots = useMemo(
+    () => (data?.slots ?? []).slice(0, periodsPerDay),
+    [data?.slots, periodsPerDay]
+  );
+
+  const liveSchedule: LiveScheduleSummary = useMemo(
+    () =>
+      resolveLiveScheduleState({
+        slots: visibleSlots,
+        config: timetableConfig,
+        now,
+        calendarDay: data
+          ? {
+              dateIso: data.dateIso,
+              dayOrder: data.dayOrder,
+              isHoliday: data.isHoliday,
+              holidayReason: data.holidayReason,
+              isWorkingDay: data.isWorkingDay,
+            }
+          : undefined,
+      }),
+    [visibleSlots, timetableConfig, now, data]
+  );
+
+  const nextClass = useMemo(
+    () =>
+      liveSchedule.status === 'COMPLETED' ||
+      liveSchedule.status === 'HOLIDAY' ||
+      liveSchedule.status === 'NO_CLASSES'
+        ? null
+        : (liveSchedule.currentSlot ?? liveSchedule.nextSlot),
+    [liveSchedule]
+  );
 
   const isEmpty = Boolean(
     data &&
+    !data.isHoliday &&
+    data.isWorkingDay !== false &&
     visibleSlots.length === 0 &&
     data.assignments.length === 0 &&
     data.announcements.length === 0 &&
@@ -140,9 +221,11 @@ export function useStudentHomeData(
     errorMessage,
     isEmpty,
     data,
+    timetableConfig,
     unreadNotificationCount: data?.unreadNotificationCount ?? 0,
     visibleSlots,
     nextClass,
+    liveSchedule,
     refetch: query.refetch,
   };
 }

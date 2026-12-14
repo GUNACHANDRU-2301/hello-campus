@@ -40,7 +40,7 @@ describe('Faculty home current period', () => {
     };
     const currentPeriodNumber = detectCurrentPeriodNumber(
       classes,
-      new Date('2026-12-01T10:30:00'),
+      new Date('2026-12-01T10:30:00+05:30'),
       config
     );
     const data: FacultyHomePayload = {

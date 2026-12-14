@@ -47,6 +47,10 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
     });
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   afterAll(() => {
     process.env.EXPO_PUBLIC_API_BASE_URL = prevApiUrl;
     globalThis.fetch = originalFetch;
@@ -140,6 +144,8 @@ describe('Mobile B6a live Timetable/Calendar repositories & Home partial backend
   });
 
   it('renders StudentHomeScreen with live Day Order, Timetable, Attendance & Assignments while B5 remains unconnected', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    jest.setSystemTime(new Date('2026-12-03T09:15:00+05:30'));
     globalThis.fetch = jest.fn(async (input: string) => {
       if (input.endsWith('/api/v1/calendar/today')) {
         return jsonResponse(200, {

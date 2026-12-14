@@ -5,42 +5,19 @@ import { getDayOrderLabels } from '../../config/campusRules';
 import { defaultTimetableRepository } from '../../repositories/campusRepositories';
 import type {
   DayOrderIndex,
-  TimetableConfig,
   TimetableRepository,
   TimetableSlotItem,
 } from '../../repositories/types';
 import { useUiStore } from '../../store/uiStore';
+import { extractIstDateString } from '../shared/istClock';
+import { useIstLiveClock } from '../shared/useIstLiveClock';
 import type { TimetablePayload } from './devFixtures';
-import {
-  getSlotTimeRange,
-  getTemporaryDefaultTimetableConfig,
-  normalizeDaySlots,
-} from './slotHelpers';
+import { detectCurrentIstPeriodNumber } from './liveSchedule';
+import { getTemporaryDefaultTimetableConfig, normalizeDaySlots } from './slotHelpers';
 
 export type TimetableViewMode = 'day' | 'week';
 
-function parseMinutes(hhmm: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
-export function detectCurrentPeriodNumber(
-  slots: readonly TimetableSlotItem[],
-  now: Date = new Date(),
-  config: TimetableConfig = getTemporaryDefaultTimetableConfig()
-): number | null {
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  for (const slot of slots) {
-    const range = getSlotTimeRange(slot, config);
-    const start = parseMinutes(range.startTime);
-    const end = parseMinutes(range.endTime);
-    if (start !== null && end !== null && nowMinutes >= start && nowMinutes <= end) {
-      return slot.periodNumber;
-    }
-  }
-  return null;
-}
+export const detectCurrentPeriodNumber = detectCurrentIstPeriodNumber;
 
 export function useTimetableData(
   repository: TimetableRepository = defaultTimetableRepository,
@@ -83,10 +60,18 @@ export function useTimetableData(
         byDayOrder[day] = normalizeDaySlots(allDaysSlots[idx] ?? [], periodsPerDay);
       });
 
-      const todaySlots = byDayOrder[today.dayOrder] ?? [];
+      const isHoliday = Boolean(today.isHoliday);
+      const isWorkingDay = !isHoliday && today.isWorkingDay !== false && today.dayOrder > 0;
+      const todaySlots = isWorkingDay ? (byDayOrder[today.dayOrder] ?? []) : [];
       return {
         todayDayOrder: today.dayOrder,
-        currentPeriodNumber: detectCurrentPeriodNumber(todaySlots, new Date(), config),
+        dateIso: today.dateIso,
+        isHoliday,
+        holidayReason: today.holidayReason ?? null,
+        isWorkingDay,
+        currentPeriodNumber: isWorkingDay
+          ? detectCurrentIstPeriodNumber(todaySlots, new Date(), config)
+          : null,
         config,
         byDayOrder,
       };
@@ -94,6 +79,20 @@ export function useTimetableData(
   });
 
   const data = query.data;
+  const loadedDateStr = extractIstDateString(data?.dateIso);
+  const { now } = useIstLiveClock({
+    onDateChange: () => {
+      if (data && !isSampleActive) {
+        void query.refetch();
+      }
+    },
+    onForeground: (_now, parts) => {
+      if (data && !isSampleActive && loadedDateStr && loadedDateStr !== parts.dateStr) {
+        void query.refetch();
+      }
+    },
+  });
+
   const config = useMemo(
     () => data?.config ?? getTemporaryDefaultTimetableConfig(),
     [data?.config]
@@ -106,11 +105,16 @@ export function useTimetableData(
   );
 
   const todayDayOrder = data?.todayDayOrder ?? 1;
-  const selectedDayOrder = userSelectedDay ?? todayDayOrder;
-  const activePeriodNumber =
-    overrideCurrentPeriod !== undefined
-      ? overrideCurrentPeriod
-      : (data?.currentPeriodNumber ?? null);
+  const selectedDayOrder = userSelectedDay ?? (todayDayOrder > 0 ? todayDayOrder : 1);
+  const isWorkingDay = data ? !data.isHoliday && data.isWorkingDay !== false && todayDayOrder > 0 : true;
+
+  const activePeriodNumber = useMemo(() => {
+    if (overrideCurrentPeriod !== undefined) return overrideCurrentPeriod;
+    if (!data || !isWorkingDay) return null;
+    if (isSampleActive) return data.currentPeriodNumber;
+    const todaySlots = data.byDayOrder[todayDayOrder] ?? [];
+    return detectCurrentIstPeriodNumber(todaySlots, now, config);
+  }, [overrideCurrentPeriod, data, isWorkingDay, isSampleActive, todayDayOrder, now, config]);
 
   const selectedDaySlots = useMemo(
     () => normalizeDaySlots(data?.byDayOrder[selectedDayOrder] ?? [], periodsPerDay),
@@ -137,6 +141,9 @@ export function useTimetableData(
     selectedDayOrder,
     setSelectedDayOrder: setUserSelectedDay,
     activePeriodNumber,
+    isHoliday: Boolean(data?.isHoliday),
+    holidayReason: data?.holidayReason ?? null,
+    isWorkingDay,
     selectedDaySlots,
     byDayOrder: data?.byDayOrder ?? {},
     isSampleActive,
@@ -144,7 +151,7 @@ export function useTimetableData(
     isRefetching: query.isRefetching && !query.isLoading,
     isError: query.isError,
     errorMessage,
-    isEmpty: Boolean(data && totalWeekSlots === 0),
+    isEmpty: Boolean(data && totalWeekSlots === 0 && isWorkingDay),
     refetch: query.refetch,
   };
 }

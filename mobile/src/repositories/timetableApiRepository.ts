@@ -10,6 +10,7 @@ import type {
   TimetableRepository,
   TimetableSlotItem,
   TimetableSlotType,
+  TodayCalendarDayResult,
 } from './types';
 
 interface BackendCalendarTodayResponse {
@@ -184,18 +185,20 @@ function fetchMyTimetableCoalesced(): Promise<BackendMyTimetableResponse> {
 
 /** Live published-only Timetable & Calendar repository backed by Phase B3 endpoints. */
 export const realTimetableRepository: TimetableRepository = {
-  async getTodayDayOrder(): Promise<{ dayOrder: DayOrderIndex; dateIso: string }> {
+  async getTodayDayOrder(): Promise<TodayCalendarDayResult> {
     const res = await apiRequest<BackendCalendarTodayResponse>('/api/v1/calendar/today');
     const day = res.calendarDay;
     if (!day) {
       throw new Error("Today's Day Order has not been configured in the academic calendar yet.");
     }
     if (day.isHoliday || day.dayOrder === null) {
-      throw new Error(
-        day.holidayReason
-          ? `Academic holiday today: ${day.holidayReason}`
-          : 'No instructional Day Order scheduled for today.'
-      );
+      return {
+        dayOrder: day.dayOrder ?? 0,
+        dateIso: day.date,
+        isHoliday: day.isHoliday,
+        holidayReason: day.holidayReason ?? null,
+        isWorkingDay: false,
+      };
     }
     return { dayOrder: day.dayOrder, dateIso: day.date };
   },
@@ -242,13 +245,16 @@ export const realFacultyRepository: FacultyRepository = {
       realTimetableRepository.getTodayDayOrder(),
       fetchMyTimetableCoalesced(),
     ]);
+    const isWorking = !today.isHoliday && today.isWorkingDay !== false && today.dayOrder > 0;
     return {
       dayOrder: today.dayOrder,
       dateIso: today.dateIso,
+      ...(today.isHoliday ? { isHoliday: true, holidayReason: today.holidayReason ?? null } : {}),
+      ...(today.isWorkingDay === false ? { isWorkingDay: false } : {}),
       periodsPerDay: myTimetable.config?.periods.length || undefined,
       dayOrderCycleLength: myTimetable.config?.dayOrderCycleLength,
       timetableConfig: mapConfigDto(myTimetable.config),
-      classes: mapTimetableResponseSlots(myTimetable, today.dayOrder),
+      classes: isWorking ? mapTimetableResponseSlots(myTimetable, today.dayOrder) : [],
     };
   },
   async getPendingReviews(): Promise<readonly FacultyPendingReviewItem[]> {

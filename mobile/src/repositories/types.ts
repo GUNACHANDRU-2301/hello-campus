@@ -31,10 +31,21 @@ import type {
 
 export * from './domainModels';
 
+export interface TodayCalendarDayResult {
+  readonly dayOrder: DayOrderIndex;
+  readonly dateIso: string;
+  readonly isHoliday?: boolean;
+  readonly holidayReason?: string | null;
+  readonly isWorkingDay?: boolean;
+}
+
 export interface FacultyRepository {
   getTodaySchedule(): Promise<{
     readonly dayOrder: DayOrderIndex;
     readonly dateIso: string;
+    readonly isHoliday?: boolean;
+    readonly holidayReason?: string | null;
+    readonly isWorkingDay?: boolean;
     readonly periodsPerDay?: number;
     readonly dayOrderCycleLength?: number;
     readonly timetableConfig?: TimetableConfig;
@@ -80,7 +91,7 @@ export interface TimetableConfig {
 }
 
 export interface TimetableRepository {
-  getTodayDayOrder(): Promise<{ dayOrder: DayOrderIndex; dateIso: string }>;
+  getTodayDayOrder(): Promise<TodayCalendarDayResult>;
   getTimetableConfig?(): Promise<TimetableConfig>;
   getSlotsForDayOrder(dayOrder: DayOrderIndex): Promise<readonly TimetableSlotItem[]>;
 }

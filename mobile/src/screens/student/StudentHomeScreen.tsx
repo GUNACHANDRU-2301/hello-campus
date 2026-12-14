@@ -51,9 +51,11 @@ export function StudentHomeScreen({ repositories, isOffline = false }: StudentHo
     errorMessage,
     isEmpty,
     data,
+    timetableConfig,
     unreadNotificationCount,
     visibleSlots,
     nextClass,
+    liveSchedule,
     refetch,
   } = useStudentHomeData(repositories);
 
@@ -141,8 +143,10 @@ export function StudentHomeScreen({ repositories, isOffline = false }: StudentHo
         ) : (
           <StudentHomeContent
             data={data}
+            timetableConfig={timetableConfig}
             visibleSlots={visibleSlots}
             nextClass={nextClass}
+            liveSchedule={liveSchedule}
             onOpenTimetable={() => nav.navigate('TimetableTab')}
             onOpenAttendance={() => nav.navigate('AttendanceTab')}
             onOpenAssignments={() => nav.navigate('AssignmentsTab')}

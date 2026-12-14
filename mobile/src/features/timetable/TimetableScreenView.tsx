@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  Banner,
   DayOrderPill,
   EmptyState,
   ErrorState,
@@ -67,6 +68,9 @@ export function TimetableScreenView({
     selectedDayOrder,
     setSelectedDayOrder,
     activePeriodNumber,
+    isHoliday,
+    holidayReason,
+    isWorkingDay,
     selectedDaySlots,
     byDayOrder,
     isSampleActive,
@@ -163,6 +167,15 @@ export function TimetableScreenView({
           onRetry={() => void refetch()}
           testID="timetable-offline"
         />
+
+        {!isLoading && !isError && (isHoliday || !isWorkingDay) ? (
+          <Banner
+            testID="timetable-holiday-banner"
+            tone="warning"
+            title={isHoliday ? 'Academic holiday today' : 'Non-working day'}
+            message={holidayReason ?? 'No scheduled live periods today.'}
+          />
+        ) : null}
 
         {isLoading ? (
           <TimetableSkeleton />

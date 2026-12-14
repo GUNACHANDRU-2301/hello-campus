@@ -2,16 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { CAMPUS_RULES } from '../../../config/campusRules';
-import { defaultAttendanceRepository } from '../../../repositories/campusRepositories';
 import { BackendNotConnectedError } from '../../../repositories/authRepository';
 import {
+  defaultAttendanceRepository,
   defaultFacultyHomeRepositories,
   type FacultyHomeRepositories,
 } from '../../../repositories/campusRepositories';
 import { useSessionStore } from '../../../store/sessionStore';
 import { useUiStore } from '../../../store/uiStore';
 import { getGreetingForHour } from '../../shared/dateFormat';
-import { detectCurrentPeriodNumber } from '../../timetable/useTimetableData';
+import { extractIstDateString } from '../../shared/istClock';
+import { useIstLiveClock } from '../../shared/useIstLiveClock';
+import { detectCurrentIstPeriodNumber } from '../../timetable/liveSchedule';
 import { getTemporaryDefaultTimetableConfig } from '../../timetable/slotHelpers';
 import type { FacultyHomePayload } from './devFixtures';
 
@@ -47,36 +49,43 @@ export function useFacultyHomeData(
       const attendanceRepository = repositories.attendance ?? defaultAttendanceRepository;
       const [pendingReviews, announcements, notifications, todaySessions, lowAttendanceStudents] =
         await Promise.all([
-        optionalList(() => repositories.faculty.getPendingReviews()),
-        optionalList(() => repositories.announcements.listAnnouncements()),
-        optionalList(() =>
-          repositories.announcements.listNotifications
-            ? repositories.announcements.listNotifications()
-            : Promise.resolve([])
-        ),
-        optionalList(() =>
-          attendanceRepository.getTodaySessions
-            ? attendanceRepository.getTodaySessions()
-            : Promise.resolve([])
-        ),
-        optionalList(() =>
-          attendanceRepository.getLowAttendanceStudents
-            ? attendanceRepository.getLowAttendanceStudents()
-            : Promise.resolve([])
-        ),
-      ]);
+          optionalList(() => repositories.faculty.getPendingReviews()),
+          optionalList(() => repositories.announcements.listAnnouncements()),
+          optionalList(() =>
+            repositories.announcements.listNotifications
+              ? repositories.announcements.listNotifications()
+              : Promise.resolve([])
+          ),
+          optionalList(() =>
+            attendanceRepository.getTodaySessions
+              ? attendanceRepository.getTodaySessions()
+              : Promise.resolve([])
+          ),
+          optionalList(() =>
+            attendanceRepository.getLowAttendanceStudents
+              ? attendanceRepository.getLowAttendanceStudents()
+              : Promise.resolve([])
+          ),
+        ]);
 
       const config = schedule.timetableConfig ?? getTemporaryDefaultTimetableConfig();
       const maxPeriods =
         schedule.periodsPerDay || config.periods.length || CAMPUS_RULES.periodsPerDay;
-      const classes = schedule.classes.slice(0, maxPeriods);
+      const isHoliday = Boolean(schedule.isHoliday);
+      const isWorkingDay = !isHoliday && schedule.isWorkingDay !== false && schedule.dayOrder > 0;
+      const classes = isWorkingDay ? schedule.classes.slice(0, maxPeriods) : [];
       return {
         dayOrder: schedule.dayOrder,
         dateIso: schedule.dateIso,
+        isHoliday,
+        holidayReason: schedule.holidayReason ?? null,
+        isWorkingDay,
         periodsPerDay: maxPeriods,
         dayOrderCycleLength: schedule.dayOrderCycleLength ?? config.dayOrderCycleLength,
         timetableConfig: config,
-        currentPeriodNumber: detectCurrentPeriodNumber(classes, new Date(), config),
+        currentPeriodNumber: isWorkingDay
+          ? detectCurrentIstPeriodNumber(classes, new Date(), config)
+          : null,
         classes,
         pendingReviews,
         todaySessions,
@@ -87,7 +96,22 @@ export function useFacultyHomeData(
     },
   });
 
-  const greeting = useMemo(() => getGreetingForHour(new Date().getHours()), []);
+  const data = query.data;
+  const loadedDateStr = extractIstDateString(data?.dateIso);
+  const { now, ist } = useIstLiveClock({
+    onDateChange: () => {
+      if (data && !isSampleActive) {
+        void query.refetch();
+      }
+    },
+    onForeground: (_now, parts) => {
+      if (data && !isSampleActive && loadedDateStr && loadedDateStr !== parts.dateStr) {
+        void query.refetch();
+      }
+    },
+  });
+
+  const greeting = useMemo(() => getGreetingForHour(ist.hour), [ist.hour]);
   const hasRealSession = Boolean(session && !isDevPreview && session.user.fullName?.trim());
 
   const displayName = useMemo(() => {
@@ -103,11 +127,20 @@ export function useFacultyHomeData(
 
   const greetingSubtitle = hasRealSession || isSampleActive ? greeting : 'Hello Campus';
 
-  const data = query.data;
   const visibleClasses = useMemo(
     () => (data?.classes ?? []).slice(0, data?.periodsPerDay ?? CAMPUS_RULES.periodsPerDay),
     [data?.classes, data?.periodsPerDay]
   );
+  const currentPeriodNumber = useMemo(() => {
+    if (!data) return null;
+    if (isSampleActive && data.currentPeriodNumber !== undefined) {
+      return data.currentPeriodNumber;
+    }
+    if (data.isHoliday || data.isWorkingDay === false || data.dayOrder <= 0) return null;
+    const config = data.timetableConfig ?? getTemporaryDefaultTimetableConfig();
+    return detectCurrentIstPeriodNumber(visibleClasses, now, config);
+  }, [data, isSampleActive, visibleClasses, now]);
+
   const totalPendingSubmissions = useMemo(
     () => (data?.pendingReviews ?? []).reduce((sum, item) => sum + item.pendingCount, 0),
     [data?.pendingReviews]
@@ -128,11 +161,10 @@ export function useFacultyHomeData(
     isRefetching: query.isRefetching && !query.isLoading,
     isError: query.isError,
     errorMessage,
-    isEmpty: false,
     data,
     unreadNotificationCount: data?.unreadNotificationCount ?? 0,
     visibleClasses,
-    currentPeriodNumber: data?.currentPeriodNumber ?? null,
+    currentPeriodNumber,
     totalPendingSubmissions,
     refetch: query.refetch,
   };
