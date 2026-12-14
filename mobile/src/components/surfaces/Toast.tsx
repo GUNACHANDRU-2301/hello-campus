@@ -97,7 +97,7 @@ export function Toast({
             accessibilityLabel={actionLabel}
             hitSlop={8}
           >
-            <Text variant="label" color={tone === 'neutral' ? colors.brand.lime : palette.fg}>
+            <Text variant="label" color={tone === 'neutral' ? colors.accent : palette.fg}>
               {actionLabel}
             </Text>
           </Pressable>

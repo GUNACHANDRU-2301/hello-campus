@@ -1,3 +1,9 @@
+import {
+  type AccentColorId,
+  DEFAULT_ACCENT_COLOR_ID,
+  getAccentPreset,
+} from './accentPresets';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedThemeMode = 'light' | 'dark';
 
@@ -51,6 +57,8 @@ export interface ThemeColors {
   readonly accent: string;
   readonly accentPressed: string;
   readonly accentSubtle: string;
+  readonly accentMuted: string;
+  readonly accentBorder: string;
   readonly accentText: string;
   readonly onAccent: string;
   readonly tabBarBg: string;
@@ -103,6 +111,8 @@ export const lightColors: ThemeColors = {
   accent: BRAND_COLORS.lime,
   accentPressed: LIME_SCALE[500],
   accentSubtle: LIME_SCALE[100],
+  accentMuted: LIME_SCALE[100],
+  accentBorder: LIME_SCALE[600],
   accentText: LIME_SCALE[700],
   onAccent: BRAND_COLORS.black,
   tabBarBg: BRAND_COLORS.black,
@@ -141,6 +151,8 @@ export const darkColors: ThemeColors = {
   accent: BRAND_COLORS.lime,
   accentPressed: LIME_SCALE[300],
   accentSubtle: LIME_SCALE[900],
+  accentMuted: LIME_SCALE[900],
+  accentBorder: BRAND_COLORS.lime,
   accentText: BRAND_COLORS.lime,
   onAccent: BRAND_COLORS.black,
   tabBarBg: '#1F1F1F',
@@ -162,3 +174,23 @@ export const darkColors: ThemeColors = {
     onDuty: { ...darkSemantic.info, label: 'On Duty', shortLabel: 'OD', iconName: 'briefcase' },
   },
 };
+
+/** Builds resolved theme colors by layering the selected accent preset over base light/dark tokens. */
+export function buildThemeColors(
+  mode: ResolvedThemeMode,
+  accentId: AccentColorId = DEFAULT_ACCENT_COLOR_ID
+): ThemeColors {
+  const base = mode === 'dark' ? darkColors : lightColors;
+  const preset = getAccentPreset(accentId);
+  const variant = mode === 'dark' ? preset.dark : preset.light;
+  return {
+    ...base,
+    accent: preset.hex,
+    accentPressed: variant.pressed,
+    accentSubtle: variant.subtle,
+    accentMuted: variant.subtle,
+    accentBorder: variant.border,
+    accentText: variant.text,
+    onAccent: preset.onAccent,
+  };
+}

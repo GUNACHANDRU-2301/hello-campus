@@ -4,7 +4,17 @@ import {
   formatTime12h,
   formatTimeRange12h,
 } from '../features/shared/dateFormat';
-import { auditThemeContrast, BRAND_COLORS, LIME_SCALE, radii, spacing, typography } from '../theme';
+import {
+  ACCENT_COLOR_PRESETS,
+  auditAllAccentPresetsContrast,
+  auditThemeContrast,
+  BRAND_COLORS,
+  DEFAULT_ACCENT_COLOR_ID,
+  LIME_SCALE,
+  radii,
+  spacing,
+  typography,
+} from '../theme';
 
 describe('Hello Campus Theme Tokens & WCAG Contrast', () => {
   it('uses the official brand colors', () => {
@@ -28,6 +38,33 @@ describe('Hello Campus Theme Tokens & WCAG Contrast', () => {
         passes: entry.passes,
         ratio: entry.ratio,
       }).toEqual(expect.objectContaining({ passes: true }));
+    }
+  });
+
+  it('passes WCAG AA contrast (>= 4.5:1) across all 8 accent presets in both Light and Dark modes', () => {
+    expect(DEFAULT_ACCENT_COLOR_ID).toBe('lime');
+    expect(ACCENT_COLOR_PRESETS.map((p) => ({ name: p.name, hex: p.hex }))).toEqual([
+      { name: 'Original Lime', hex: '#B8F500' },
+      { name: 'Ocean Blue', hex: '#60A5FA' },
+      { name: 'Royal Purple', hex: '#A78BFA' },
+      { name: 'Rose Pink', hex: '#F472B6' },
+      { name: 'Sunset Orange', hex: '#FB923C' },
+      { name: 'Emerald Green', hex: '#34D399' },
+      { name: 'Crimson Red', hex: '#F87171' },
+      { name: 'Golden Yellow', hex: '#FACC15' },
+    ]);
+
+    const presetAudits = auditAllAccentPresetsContrast();
+    expect(presetAudits).toHaveLength(8);
+    for (const presetAudit of presetAudits) {
+      for (const entry of presetAudit.entries) {
+        expect({
+          accentId: presetAudit.accentId,
+          pair: `${entry.theme}:${entry.pair}`,
+          passes: entry.passes,
+          ratio: entry.ratio,
+        }).toEqual(expect.objectContaining({ passes: true }));
+      }
     }
   });
 

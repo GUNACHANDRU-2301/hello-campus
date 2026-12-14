@@ -1,4 +1,11 @@
-import { darkColors, lightColors, TAB_BAR_INACTIVE_OPACITY, type ThemeColors } from './colors';
+import { ACCENT_COLOR_PRESETS, type AccentColorId } from './accentPresets';
+import {
+  buildThemeColors,
+  darkColors,
+  lightColors,
+  TAB_BAR_INACTIVE_OPACITY,
+  type ThemeColors,
+} from './colors';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -75,6 +82,7 @@ function collectThemePairs(themeName: 'light' | 'dark', c: ThemeColors): Contras
     { pair: 'accent (lime) / tabBarBg', fg: c.accent, bg: c.tabBarBg, required: 4.5 },
     { pair: 'accentText / background', fg: c.accentText, bg: c.background, required: 4.5 },
     { pair: 'accentText / surface', fg: c.accentText, bg: c.surface, required: 4.5 },
+    { pair: 'accentText / accentSubtle', fg: c.accentText, bg: c.accentSubtle, required: 4.5 },
     {
       pair: 'success fg / bg',
       fg: c.semantic.success.fg,
@@ -103,6 +111,19 @@ function collectThemePairs(themeName: 'light' | 'dark', c: ThemeColors): Contras
 }
 
 /** Run full WCAG AA contrast verification across light and dark theme pairs. */
-export function auditThemeContrast(): ContrastAuditEntry[] {
-  return [...collectThemePairs('light', lightColors), ...collectThemePairs('dark', darkColors)];
+export function auditThemeContrast(accentId?: AccentColorId): ContrastAuditEntry[] {
+  const light = accentId ? buildThemeColors('light', accentId) : lightColors;
+  const dark = accentId ? buildThemeColors('dark', accentId) : darkColors;
+  return [...collectThemePairs('light', light), ...collectThemePairs('dark', dark)];
+}
+
+/** Run WCAG AA contrast verification across every accent preset in both light and dark modes. */
+export function auditAllAccentPresetsContrast(): readonly {
+  readonly accentId: AccentColorId;
+  readonly entries: readonly ContrastAuditEntry[];
+}[] {
+  return ACCENT_COLOR_PRESETS.map((preset) => ({
+    accentId: preset.id,
+    entries: auditThemeContrast(preset.id),
+  }));
 }

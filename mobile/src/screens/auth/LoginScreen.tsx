@@ -85,7 +85,7 @@ export function LoginScreen({ repository }: LoginScreenProps) {
                   <Text variant="display" color={colors.brand.offWhite} align="center">
                     Hello Campus
                   </Text>
-                  <Text variant="title" color={colors.brand.lime} align="center">
+                  <Text variant="title" color={colors.accent} align="center">
                     Your Campus. Your World.
                   </Text>
                 </VStack>

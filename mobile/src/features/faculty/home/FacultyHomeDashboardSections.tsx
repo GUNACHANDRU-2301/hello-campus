@@ -91,7 +91,7 @@ export function FacultyHomeDashboardSections({
               size="sm"
             />
           </HStack>
-          <Text variant="display" color={theme.colors.brand.lime}>
+          <Text variant="display" color={theme.colors.accent}>
             {selectedSlot
               ? formatTimeRange12h(selectedSlot.startTime, selectedSlot.endTime, '–')
               : 'Roll Call'}

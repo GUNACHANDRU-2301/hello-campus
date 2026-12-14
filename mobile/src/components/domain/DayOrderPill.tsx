@@ -34,8 +34,8 @@ export function DayOrderPill({
   const label = labels[dayOrder - 1] ?? `Day ${dayOrder}`;
 
   const bg = selected ? colors.accent : isToday ? colors.brand.black : colors.surface;
-  const fg = selected ? colors.onAccent : isToday ? colors.brand.lime : colors.textPrimary;
-  const borderColor = selected ? colors.onAccent : isToday ? colors.brand.black : colors.border;
+  const fg = selected ? colors.onAccent : isToday ? colors.accent : colors.textPrimary;
+  const borderColor = selected ? colors.accentBorder : isToday ? colors.brand.black : colors.border;
 
   const content = (
     <View

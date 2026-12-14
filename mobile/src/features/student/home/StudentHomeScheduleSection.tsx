@@ -178,7 +178,7 @@ export function StudentHomeScheduleSection({
                 ) : null}
               </HStack>
 
-              <Text variant="display" color={colors.brand.lime}>
+              <Text variant="display" color={colors.accent}>
                 {heroDisplayTime}
               </Text>
 

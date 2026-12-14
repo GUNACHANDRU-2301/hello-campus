@@ -15,7 +15,7 @@ export interface StatTileProps {
   readonly testID?: string;
 }
 
-/** Compact metric tile; `darkAccent` renders key stat in lime #B8F500 on dark surface. */
+/** Compact metric tile; `darkAccent` renders key stat in theme accent on dark surface. */
 export function StatTile({ label, value, hint, icon, tone = 'default', testID }: StatTileProps) {
   const { theme } = useTheme();
   const { colors, spacing } = theme;
@@ -37,11 +37,11 @@ export function StatTile({ label, value, hint, icon, tone = 'default', testID }:
             <Icon
               name={icon}
               size="sm"
-              color={isDarkTile ? colors.brand.lime : colors.accentText}
+              color={isDarkTile ? colors.accent : colors.accentText}
             />
           ) : null}
         </View>
-        <Text variant="h1" color={isDarkTile ? colors.brand.lime : colors.textPrimary}>
+        <Text variant="h1" color={isDarkTile ? colors.accent : colors.textPrimary}>
           {value}
         </Text>
         {hint ? (

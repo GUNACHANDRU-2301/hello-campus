@@ -44,7 +44,7 @@ export function TextInput({
   const borderColor = hasError
     ? colors.semantic.danger.fg
     : focused
-      ? colors.borderStrong
+      ? colors.accentBorder
       : colors.border;
 
   return (

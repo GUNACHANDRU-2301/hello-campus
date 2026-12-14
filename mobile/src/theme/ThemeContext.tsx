@@ -5,8 +5,12 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Platform, useColorScheme } from 'react-native';
 
 import {
-  darkColors,
-  lightColors,
+  type AccentColorId,
+  DEFAULT_ACCENT_COLOR_ID,
+  isAccentColorId,
+} from './accentPresets';
+import {
+  buildThemeColors,
   type ResolvedThemeMode,
   type ThemeColors,
   type ThemeMode,
@@ -15,11 +19,13 @@ import { motion } from './motion';
 import { darkShadows, lightShadows, radii, spacing, type ElevationLevel } from './spacing';
 import { typography } from './typography';
 
-const THEME_STORAGE_KEY = 'hello_campus.theme_mode';
+export const THEME_STORAGE_KEY = 'hello_campus.theme_mode';
+export const THEME_ACCENT_STORAGE_KEY = 'hello_campus.theme_accent';
 
 export interface Theme {
   readonly mode: ThemeMode;
   readonly resolvedMode: ResolvedThemeMode;
+  readonly accentId: AccentColorId;
   readonly isDark: boolean;
   readonly colors: ThemeColors;
   readonly typography: typeof typography;
@@ -34,10 +40,13 @@ export interface ThemeContextValue {
   readonly theme: Theme;
   readonly mode: ThemeMode;
   readonly resolvedMode: ResolvedThemeMode;
+  readonly accentId: AccentColorId;
   readonly isDark: boolean;
   readonly isThemeLoaded: boolean;
   readonly setMode: (nextMode: ThemeMode) => void;
   readonly cycleMode: () => void;
+  readonly setAccentId: (nextAccentId: AccentColorId) => void;
+  readonly resetAccentColor: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -45,24 +54,36 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export interface ThemeProviderProps {
   readonly children: React.ReactNode;
   readonly initialMode?: ThemeMode;
+  readonly initialAccentId?: AccentColorId;
 }
 
-export function ThemeProvider({ children, initialMode = 'system' }: ThemeProviderProps) {
+export function ThemeProvider({
+  children,
+  initialMode = 'system',
+  initialAccentId = DEFAULT_ACCENT_COLOR_ID,
+}: ThemeProviderProps) {
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>(initialMode);
+  const [accentId, setAccentIdState] = useState<AccentColorId>(initialAccentId);
   const [isThemeLoaded, setIsThemeLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(THEME_STORAGE_KEY)
-      .then((stored) => {
+    Promise.all([
+      AsyncStorage.getItem(THEME_STORAGE_KEY),
+      AsyncStorage.getItem(THEME_ACCENT_STORAGE_KEY),
+    ])
+      .then(([storedMode, storedAccent]) => {
         if (!active) return;
-        if (stored === 'light' || stored === 'dark' || stored === 'system') {
-          setModeState(stored);
+        if (storedMode === 'light' || storedMode === 'dark' || storedMode === 'system') {
+          setModeState(storedMode);
+        }
+        if (isAccentColorId(storedAccent)) {
+          setAccentIdState(storedAccent);
         }
       })
       .catch(() => {
-        // Storage read failure safely keeps the default mode.
+        // Storage read failure safely keeps the default theme and accent.
       })
       .finally(() => {
         if (active) setIsThemeLoaded(true);
@@ -99,12 +120,24 @@ export function ThemeProvider({ children, initialMode = 'system' }: ThemeProvide
     setMode(next);
   }, [mode, setMode]);
 
+  const setAccentId = useCallback((nextAccentId: AccentColorId) => {
+    setAccentIdState(nextAccentId);
+    AsyncStorage.setItem(THEME_ACCENT_STORAGE_KEY, nextAccentId).catch(() => {
+      // Persistence failure should not block instant UI accent switching.
+    });
+  }, []);
+
+  const resetAccentColor = useCallback(() => {
+    setAccentId(DEFAULT_ACCENT_COLOR_ID);
+  }, [setAccentId]);
+
   const theme = useMemo<Theme>(() => {
-    const colors = isDark ? darkColors : lightColors;
+    const colors = buildThemeColors(resolvedMode, accentId);
     const shadows = isDark ? darkShadows : lightShadows;
     return {
       mode,
       resolvedMode,
+      accentId,
       isDark,
       colors,
       typography,
@@ -114,19 +147,33 @@ export function ThemeProvider({ children, initialMode = 'system' }: ThemeProvide
       motion,
       elevation: (level: ElevationLevel) => shadows[level],
     };
-  }, [isDark, mode, resolvedMode]);
+  }, [accentId, isDark, mode, resolvedMode]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       mode,
       resolvedMode,
+      accentId,
       isDark,
       isThemeLoaded,
       setMode,
       cycleMode,
+      setAccentId,
+      resetAccentColor,
     }),
-    [theme, mode, resolvedMode, isDark, isThemeLoaded, setMode, cycleMode]
+    [
+      accentId,
+      cycleMode,
+      isDark,
+      isThemeLoaded,
+      mode,
+      resetAccentColor,
+      resolvedMode,
+      setAccentId,
+      setMode,
+      theme,
+    ]
   );
 
   return (

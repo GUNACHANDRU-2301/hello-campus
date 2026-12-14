@@ -18,6 +18,7 @@ import { MOBILE_LEGAL_URLS } from '../../config/legalUrls';
 import type { NotificationPreferences } from '../../repositories/types';
 import { type ThemeMode, useTheme } from '../../theme';
 import { parseSafeHttpsUrl } from '../../utils/urlValidator';
+import { ThemeAccentPicker } from './ThemeAccentPicker';
 
 const appConfig = require('../../../app.json') as {
   readonly expo?: { readonly name?: string; readonly version?: string };
@@ -68,12 +69,15 @@ export function SettingsPreferencesSection({
       <VStack gap={8}>
         <SectionHeader title="Appearance" subtitle="Persisted automatically on this device" />
         <Card variant="elevated" padding={16}>
-          <SegmentedControl<ThemeMode>
-            testID="settings-theme-control"
-            options={THEME_OPTIONS}
-            value={mode}
-            onChange={setMode}
-          />
+          <VStack gap={16}>
+            <SegmentedControl<ThemeMode>
+              testID="settings-theme-control"
+              options={THEME_OPTIONS}
+              value={mode}
+              onChange={setMode}
+            />
+            <ThemeAccentPicker />
+          </VStack>
         </Card>
       </VStack>
 
