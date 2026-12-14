@@ -2,6 +2,7 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  CalendarRange,
   ChevronRight,
   GraduationCap,
   LayoutDashboard,
@@ -18,13 +19,25 @@ import React, { useState } from "react";
 
 import { ADMIN_LEGAL_URLS } from "../config/legalUrls";
 import type { AuthUserDto } from "../api/types";
-import { formatRoleLabel, getPrimaryWebRole } from "../auth/roleUtils";
+import {
+  canAccessEventsSection,
+  formatRoleLabel,
+  getPrimaryWebRole,
+} from "../auth/roleUtils";
 import { useTheme } from "../theme/ThemeProvider";
 import { StatusPill } from "./Feedback";
 import { BrandLogo } from "./Logo";
 
 export type AdminSectionKey =
-  "dashboard" | "departments" | "classes" | "timetables" | "substitutions" | "calendar" | "announcements" | "users";
+  | "dashboard"
+  | "departments"
+  | "classes"
+  | "timetables"
+  | "substitutions"
+  | "calendar"
+  | "announcements"
+  | "events"
+  | "users";
 
 const NAV_ITEMS: ReadonlyArray<{
   readonly key: AdminSectionKey;
@@ -38,6 +51,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { key: "substitutions", label: "Substitutions", icon: Repeat },
   { key: "calendar", label: "Day-Order Calendar", icon: CalendarDays },
   { key: "announcements", label: "Announcements", icon: Megaphone },
+  { key: "events", label: "Events", icon: CalendarRange },
   { key: "users", label: "Users & Roles", icon: Users },
 ];
 
@@ -57,6 +71,9 @@ export function AdminShellLayout({
   const { mode, toggleMode } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
   const webRole = getPrimaryWebRole(user);
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => item.key !== "events" || canAccessEventsSection(user),
+  );
   const activeItem =
     NAV_ITEMS.find((item) => item.key === activeSection) ?? NAV_ITEMS[0]!;
 
@@ -113,7 +130,7 @@ export function AdminShellLayout({
           aria-label="Primary navigation"
           style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}
         >
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <button

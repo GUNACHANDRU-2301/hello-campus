@@ -11,6 +11,7 @@ import { CalendarPage } from "./pages/CalendarPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DepartmentsPage } from "./pages/DepartmentsPage";
+import { EventsPage } from "./pages/EventsPage";
 import { ForcePasswordChangePage } from "./pages/ForcePasswordChangePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MobileOnlyPage } from "./pages/MobileOnlyPage";
@@ -43,6 +44,7 @@ export function AdminAppRouter() {
       {section === "substitutions" ? <SubstitutionsPage /> : null}
       {section === "calendar" ? <CalendarPage /> : null}
       {section === "announcements" ? <AnnouncementsPage /> : null}
+      {section === "events" ? <EventsPage /> : null}
       {section === "users" ? <UsersPage /> : null}
     </AdminShellLayout>
   );

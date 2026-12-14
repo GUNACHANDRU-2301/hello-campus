@@ -57,3 +57,15 @@ export function formatRoleLabel(role: WebPortalRole): string {
   if (role === "DEPARTMENT_ADMIN") return "Head of Department";
   return "Mobile App Role";
 }
+
+export function canAccessEventsSection(
+  user: AuthUserDto | null | undefined,
+): boolean {
+  if (!isWebAdminAuthorized(user) || !user) return false;
+  return (
+    user.permissions.includes("event:read") ||
+    user.permissions.includes("event:manage_department") ||
+    user.permissions.includes("event:manage_college") ||
+    user.permissions.includes("event:approve")
+  );
+}
