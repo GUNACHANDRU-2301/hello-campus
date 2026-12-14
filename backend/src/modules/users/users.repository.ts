@@ -1,6 +1,7 @@
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 
-import { ValidationError } from '../../errors/AppError';
+import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError';
+import { acquireSortedAdvisoryXactLocks } from '../../lib/pgAdvisoryLock';
 import { hashPassword } from '../../lib/crypto';
 import { formatDobDdmmyyyy, parseIsoDateOnly } from '../auth/auth.policy';
 import type { CreateUserInput } from './users.schema';
@@ -35,6 +36,13 @@ export interface UsersRepository {
     readonly actorUserId: string;
     readonly targetUserId: string;
     readonly isActive: boolean;
+    readonly requestId?: string;
+  }): Promise<ProvisionedUserRecord>;
+  updateStudentDetails(params: {
+    readonly actorUserId: string;
+    readonly targetUserId: string;
+    readonly fullName?: string;
+    readonly rollNumber?: string;
     readonly requestId?: string;
   }): Promise<ProvisionedUserRecord>;
 }
@@ -244,6 +252,88 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
         return user;
       });
       return mapUser(updated);
+    },
+
+    async updateStudentDetails({ actorUserId, targetUserId, fullName, rollNumber, requestId }) {
+      const normalizedRoll = rollNumber?.trim().toUpperCase();
+      try {
+        const updated = await prisma.$transaction(async (tx) => {
+          await acquireSortedAdvisoryXactLocks(tx, [
+            `user:identity:${targetUserId}`,
+            ...(normalizedRoll ? [`user:code:${normalizedRoll}`] : []),
+          ]);
+
+          const existing = await tx.user.findUnique({
+            where: { id: targetUserId },
+            select: userSelect,
+          });
+          if (!existing) throw new NotFoundError('User account not found');
+          if (!existing.studentProfile) {
+            throw new ValidationError('Only student accounts can update student identity details');
+          }
+
+          if (normalizedRoll && normalizedRoll !== existing.studentProfile.rollNumber) {
+            const [dupStudent, dupFaculty] = await Promise.all([
+              tx.studentProfile.findFirst({
+                where: {
+                  rollNumber: { equals: normalizedRoll, mode: 'insensitive' },
+                  userId: { not: targetUserId },
+                },
+                select: { id: true },
+              }),
+              tx.facultyProfile.findFirst({
+                where: { staffId: { equals: normalizedRoll, mode: 'insensitive' } },
+                select: { id: true },
+              }),
+            ]);
+            if (dupStudent || dupFaculty) {
+              throw new ConflictError(
+                'An account with this register number or staff ID already exists'
+              );
+            }
+          }
+
+          const nextFullName = fullName?.trim();
+          const saved = await tx.user.update({
+            where: { id: targetUserId },
+            data: {
+              ...(nextFullName !== undefined ? { fullName: nextFullName } : {}),
+              ...(normalizedRoll !== undefined
+                ? { studentProfile: { update: { rollNumber: normalizedRoll } } }
+                : {}),
+            },
+            select: userSelect,
+          });
+
+          await tx.authAuditLog.create({
+            data: {
+              actorUserId,
+              action: 'STUDENT_DETAILS_UPDATED',
+              targetType: 'User',
+              targetId: targetUserId,
+              requestId: requestId ?? null,
+              metadata: {
+                previous: {
+                  fullName: existing.fullName,
+                  rollNumber: existing.studentProfile.rollNumber,
+                },
+                updated: {
+                  fullName: saved.fullName,
+                  rollNumber: saved.studentProfile!.rollNumber,
+                },
+              },
+            },
+          });
+
+          return saved;
+        });
+        return mapUser(updated);
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw new ConflictError('An account with this register number or staff ID already exists');
+        }
+        throw err;
+      }
     },
   };
 }

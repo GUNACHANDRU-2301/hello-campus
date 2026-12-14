@@ -15,7 +15,7 @@ import {
   previewUsersBulkImport,
 } from './users.import';
 import type { ProvisionedUserRecord, UsersRepository } from './users.repository';
-import type { CreateUserInput, ListUsersQueryInput } from './users.schema';
+import type { CreateUserInput, ListUsersQueryInput, UpdateStudentInput } from './users.schema';
 
 const ADMIN_ROLE_CODES = new Set(['SUPER_ADMIN', 'COLLEGE_ADMIN', 'DEPARTMENT_ADMIN']);
 
@@ -62,6 +62,12 @@ export interface UsersService {
   reactivateUser(
     actor: AuthenticatedUser,
     targetUserId: string,
+    requestId?: string
+  ): Promise<ProvisionedUserRecord>;
+  updateStudentDetails(
+    actor: AuthenticatedUser,
+    targetUserId: string,
+    input: UpdateStudentInput,
     requestId?: string
   ): Promise<ProvisionedUserRecord>;
 }
@@ -188,6 +194,22 @@ export function createUsersService(
         actorUserId: actor.id,
         targetUserId,
         isActive: true,
+        requestId,
+      });
+    },
+
+    async updateStudentDetails(actor, targetUserId, input, requestId) {
+      const target = await loadManagedTarget(actor, targetUserId);
+      if (!target.student) {
+        throw new ValidationError('Only student accounts can update student identity details');
+      }
+      return repo.updateStudentDetails({
+        actorUserId: actor.id,
+        targetUserId,
+        ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+        ...(input.rollNumber !== undefined
+          ? { rollNumber: input.rollNumber.trim().toUpperCase() }
+          : {}),
         requestId,
       });
     },

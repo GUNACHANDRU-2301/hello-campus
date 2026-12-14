@@ -71,4 +71,13 @@ export const usersLifecycleApi = {
       `/api/v1/users/${userId}/reactivate`,
       { method: "POST" },
     ).then((r) => r.user),
+
+  updateStudentDetails: (
+    userId: string,
+    input: { readonly fullName?: string; readonly rollNumber?: string },
+  ): Promise<ProvisionedUserDto> =>
+    webApiRequest<{ user: ProvisionedUserDto }>(`/api/v1/users/${userId}`, {
+      method: "PATCH",
+      body: input,
+    }).then((r) => r.user),
 };

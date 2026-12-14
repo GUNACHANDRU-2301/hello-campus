@@ -122,6 +122,7 @@ export async function validateUserProvisioningInTx(
   if (existing) throw new ConflictError('A user with this email already exists');
 
   if (normalizedCode) {
+    await acquireSortedAdvisoryXactLocks(tx, [`user:code:${normalizedCode}`]);
     const [dupStudent, dupFaculty] = await Promise.all([
       tx.studentProfile.findFirst({
         where: { rollNumber: { equals: normalizedCode, mode: 'insensitive' } },

@@ -1,5 +1,7 @@
 import { apiRequest } from '../api/apiClient';
 import { type BackendAuthUserDto, mapServerRolesToMobileRole } from '../api/authMapper';
+import { savePersistedSessionUser } from '../api/tokenStorage';
+import { useSessionStore } from '../store/sessionStore';
 import type {
   NotificationPreferences,
   ProfileRepository,
@@ -22,7 +24,32 @@ function mapAuthUserToProfileDetails(user: BackendAuthUserDto): ReadOnlyProfileD
 export const realProfileRepository: ProfileRepository = {
   async getProfile(): Promise<ReadOnlyProfileDetails> {
     const res = await apiRequest<{ readonly user: BackendAuthUserDto }>('/api/v1/auth/me');
-    return mapAuthUserToProfileDetails(res.user);
+    const details = mapAuthUserToProfileDetails(res.user);
+    const store = useSessionStore.getState();
+    const cur = store.session;
+    if (!store.isDevPreview && cur && cur.user.id === details.id) {
+      const changed =
+        cur.user.fullName !== details.fullName ||
+        cur.user.rollOrStaffId !== details.rollOrStaffId ||
+        cur.user.department !== details.department ||
+        cur.user.classOrSection !== details.classOrSection;
+      if (changed) {
+        const startEpoch = store.authEpoch;
+        const nextUser = {
+          ...cur.user,
+          fullName: details.fullName,
+          department: details.department,
+          ...(details.classOrSection ? { classOrSection: details.classOrSection } : {}),
+          ...(details.rollOrStaffId ? { rollOrStaffId: details.rollOrStaffId } : {}),
+        };
+        store.markSessionVerified({ ...cur, user: nextUser });
+        void savePersistedSessionUser(
+          nextUser,
+          () => useSessionStore.getState().authEpoch !== startEpoch
+        );
+      }
+    }
+    return details;
   },
 
   async getNotificationPreferences(): Promise<NotificationPreferences> {

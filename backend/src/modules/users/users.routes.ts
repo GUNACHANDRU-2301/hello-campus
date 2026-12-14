@@ -11,6 +11,7 @@ import {
   importTemplateQuerySchema,
   listUsersQuerySchema,
   resetPasswordBodySchema,
+  updateStudentSchema,
   userIdParamSchema,
 } from './users.schema';
 
@@ -55,6 +56,12 @@ export function createUsersRoutes(
     controller.commitImport
   );
 
+  router.patch(
+    '/:userId',
+    requirePermissions('users:write'),
+    validateRequest({ params: userIdParamSchema, body: updateStudentSchema }),
+    controller.updateStudent
+  );
   router.post(
     '/:userId/unlock',
     requirePermissions('users:write'),

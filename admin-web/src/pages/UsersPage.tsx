@@ -14,6 +14,7 @@ import { DataTable } from "../components/DataTable";
 import { Banner } from "../components/Feedback";
 import { Modal } from "../components/Modal";
 import { RoleAssignModal } from "../components/RoleAssignModal";
+import { StudentEditModal } from "../components/StudentEditModal";
 import { useToast } from "../components/ToastProvider";
 import { USER_COLUMNS } from "../components/userColumns";
 import { UserLifecycleModals } from "../components/UserLifecycleModals";
@@ -37,6 +38,9 @@ export function UsersPage() {
     null,
   );
   const [assignError, setAssignError] = useState<string | null>(null);
+  const [editStudentTarget, setEditStudentTarget] =
+    useState<ProvisionedUserDto | null>(null);
+  const [editStudentError, setEditStudentError] = useState<string | null>(null);
 
   const lifecycle = useUserLifecycle({
     actor: user,
@@ -46,6 +50,10 @@ export function UsersPage() {
     onOpenAssign: (row) => {
       setAssignError(null);
       setAssignTarget(row);
+    },
+    onOpenEditStudent: (row) => {
+      setEditStudentError(null);
+      setEditStudentTarget(row);
     },
   });
 
@@ -104,6 +112,32 @@ export function UsersPage() {
     onError: (err) =>
       setAssignError(
         err instanceof Error ? err.message : "Unable to assign role.",
+      ),
+  });
+
+  const editStudentMutation = useMutation({
+    mutationFn: (vars: {
+      readonly userId: string;
+      readonly fullName: string;
+      readonly rollNumber: string;
+    }) =>
+      adminApi.updateStudentDetails(vars.userId, {
+        fullName: vars.fullName,
+        rollNumber: vars.rollNumber,
+      }),
+    onSuccess: (updated) => {
+      setEditStudentTarget(null);
+      setEditStudentError(null);
+      showToast({
+        tone: "success",
+        title: "Student updated",
+        message: `${updated.fullName} (${updated.student?.rollNumber ?? ""}) saved.`,
+      });
+      lifecycle.invalidateUsers();
+    },
+    onError: (err) =>
+      setEditStudentError(
+        err instanceof Error ? err.message : "Unable to update student details.",
       ),
   });
 
@@ -232,6 +266,29 @@ export function UsersPage() {
           errorMessage={assignError}
           onClose={() => setAssignTarget(null)}
           onAssign={(payload) => assignMutation.mutate(payload)}
+        />
+      ) : null}
+
+      {editStudentTarget && canWrite ? (
+        <StudentEditModal
+          key={editStudentTarget.id}
+          studentUser={editStudentTarget}
+          departments={departmentsQuery.data ?? []}
+          classes={classesQuery.data ?? []}
+          isPending={editStudentMutation.isPending}
+          errorMessage={editStudentError}
+          onClose={() => {
+            setEditStudentError(null);
+            setEditStudentTarget(null);
+          }}
+          onSubmit={(payload) => {
+            setEditStudentError(null);
+            editStudentMutation.mutate({
+              userId: editStudentTarget.id,
+              fullName: payload.fullName,
+              rollNumber: payload.rollNumber,
+            });
+          }}
         />
       ) : null}
     </div>

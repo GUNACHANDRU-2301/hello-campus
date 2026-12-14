@@ -74,6 +74,16 @@ export const resetPasswordBodySchema = z.object({
   ),
 });
 
+export const updateStudentSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(160).optional(),
+    rollNumber: z.string().trim().min(2).max(48).optional(),
+  })
+  .refine((data) => data.fullName !== undefined || data.rollNumber !== undefined, {
+    message: 'Provide fullName or rollNumber to update',
+  });
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type ListUsersQueryInput = z.infer<typeof listUsersQuerySchema>;
 export type ResetPasswordBodyInput = z.infer<typeof resetPasswordBodySchema>;
+export type UpdateStudentInput = z.infer<typeof updateStudentSchema>;

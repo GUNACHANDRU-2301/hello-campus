@@ -143,9 +143,10 @@ describe('Step W3 Users CSV Import & Lifecycle Unit Tests', () => {
     const stuA = makeTarget({ roles: ['STUDENT'], deptId: deptA });
     const stuB = makeTarget({ roles: ['STUDENT'], deptId: deptB });
     const hodTarget = makeTarget({ roles: ['DEPARTMENT_ADMIN'], deptId: deptA, isWebOnly: true });
+    const facTarget = makeTarget({ roles: ['FACULTY'], deptId: deptA, isFaculty: true });
     const caTarget = makeTarget({ roles: ['COLLEGE_ADMIN'], isWebOnly: true });
     const saTarget = makeTarget({ id: superAdmin.id, roles: ['SUPER_ADMIN'], isWebOnly: true });
-    [stuA, stuB, hodTarget, caTarget, saTarget].forEach((u) => usersMap.set(u.id, u));
+    [stuA, stuB, facTarget, hodTarget, caTarget, saTarget].forEach((u) => usersMap.set(u.id, u));
 
     const repo: UsersRepository = {
       list: () => Promise.resolve([]),
@@ -155,6 +156,16 @@ describe('Step W3 Users CSV Import & Lifecycle Unit Tests', () => {
       resetPassword: ({ targetUserId }) => Promise.resolve(usersMap.get(targetUserId)!),
       setActiveState: ({ targetUserId, isActive }) =>
         Promise.resolve({ ...usersMap.get(targetUserId)!, isActive }),
+      updateStudentDetails: ({ targetUserId, fullName, rollNumber }) => {
+        const cur = usersMap.get(targetUserId)!;
+        return Promise.resolve({
+          ...cur,
+          ...(fullName ? { fullName } : {}),
+          ...(cur.student && rollNumber
+            ? { student: { ...cur.student, rollNumber } }
+            : {}),
+        });
+      },
     };
 
     const service = createUsersService(repo);
@@ -171,5 +182,14 @@ describe('Step W3 Users CSV Import & Lifecycle Unit Tests', () => {
     await expect(service.resetUserPassword(superAdmin, caTarget.id)).resolves.toMatchObject({
       generated: true,
     });
+    await expect(
+      service.updateStudentDetails(hodActor, stuA.id, { fullName: 'Updated A', rollNumber: '25CS99' })
+    ).resolves.toMatchObject({ id: stuA.id, fullName: 'Updated A' });
+    await expect(
+      service.updateStudentDetails(hodActor, stuB.id, { fullName: 'Cross Dept' })
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      service.updateStudentDetails(superAdmin, facTarget.id, { fullName: 'Not Student' })
+    ).rejects.toThrow(ValidationError);
   });
 });

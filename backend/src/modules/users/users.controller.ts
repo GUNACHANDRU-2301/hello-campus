@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { UnauthorizedError, ValidationError } from '../../errors/AppError';
 import type { BulkAccountType } from './users.csv';
-import type { CreateUserInput, ResetPasswordBodyInput } from './users.schema';
+import type { CreateUserInput, ResetPasswordBodyInput, UpdateStudentInput } from './users.schema';
 import type { UsersService } from './users.service';
 
 export function createUsersController(service: UsersService) {
@@ -116,6 +116,22 @@ export function createUsersController(service: UsersService) {
         if (!req.authUser) throw new UnauthorizedError();
         const { userId } = req.params as { userId: string };
         const user = await service.reactivateUser(req.authUser, userId, req.requestId);
+        res.status(200).json({ user });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    updateStudent: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!req.authUser) throw new UnauthorizedError();
+        const { userId } = req.params as { userId: string };
+        const user = await service.updateStudentDetails(
+          req.authUser,
+          userId,
+          req.body as UpdateStudentInput,
+          req.requestId
+        );
         res.status(200).json({ user });
       } catch (err) {
         next(err);

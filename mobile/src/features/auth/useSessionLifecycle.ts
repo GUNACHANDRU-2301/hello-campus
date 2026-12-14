@@ -42,9 +42,14 @@ export async function revalidateStoredSession(
       return;
     }
     if (check) {
+      const wasIdentityChanged =
+        latest.session?.user.fullName !== check.session.user.fullName ||
+        latest.session?.user.rollOrStaffId !== check.session.user.rollOrStaffId ||
+        latest.session?.user.department !== check.session.user.department ||
+        latest.session?.user.classOrSection !== check.session.user.classOrSection;
       if (check.verified) {
         latest.markSessionVerified(check.session);
-        if (wasOfflineOrUnverified) {
+        if (wasOfflineOrUnverified || wasIdentityChanged) {
           void queryClient.invalidateQueries();
         }
       } else {

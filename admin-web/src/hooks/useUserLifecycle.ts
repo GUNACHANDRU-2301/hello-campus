@@ -23,12 +23,14 @@ export function useUserLifecycle({
   canAssignRoles,
   canManageAdmins,
   onOpenAssign,
+  onOpenEditStudent,
 }: {
   readonly actor: AuthUserDto | null;
   readonly canWrite: boolean;
   readonly canAssignRoles: boolean;
   readonly canManageAdmins: boolean;
   readonly onOpenAssign: (row: ProvisionedUserDto) => void;
+  readonly onOpenEditStudent?: (row: ProvisionedUserDto) => void;
 }) {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -119,6 +121,12 @@ export function useUserLifecycle({
       row.roles.some((r) => ADMIN_ROLE_CODES.has(r)) ||
       Boolean(row.assignments?.some((a) => a.isWebOnly));
     if (canWrite && !(targetIsAdmin && !canManageAdmins)) {
+      if (row.student && onOpenEditStudent) {
+        actions.push({
+          label: "Edit Student Details",
+          onClick: () => onOpenEditStudent(row),
+        });
+      }
       if (isUserLocked(row)) {
         actions.push({
           label: "Unlock Account",

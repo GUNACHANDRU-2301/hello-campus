@@ -227,4 +227,53 @@ describe('Mobile Cold Launch Continuity, Foreground Recovery, Logout Race & Cach
     expect(qc.getQueryData(['student-home'])).toBeUndefined();
     expect(AsyncStorage.removeItem).toHaveBeenCalledWith('hello_campus.cached_profile');
   });
+
+  it('synchronizes updated student name and register number without forcing logout', async () => {
+    await saveTokenPair({ accessToken: 'acc-live', refreshToken: 'ref-live' });
+    useSessionStore.setState({
+      session: {
+        accessToken: 'acc-live',
+        user: {
+          id: 'u-stu-1',
+          fullName: 'Old Student Name',
+          email: 'stu@campus.edu',
+          role: 'student',
+          department: 'CS',
+          classOrSection: 'CS-A',
+          rollOrStaffId: '25CS01',
+        },
+      },
+      isDevPreview: false,
+      sessionStatus: 'authenticated_verified',
+      isSessionOffline: false,
+    });
+
+    const qc = new QueryClient();
+    const invSpy = jest.spyOn(qc, 'invalidateQueries');
+    globalThis.fetch = jest.fn(async () =>
+      okJson(200, {
+        user: {
+          id: 'u-stu-1',
+          email: 'stu@campus.edu',
+          fullName: 'Updated Student Name',
+          department: 'CS',
+          classOrSection: 'CS-A',
+          rollOrStaffId: '25CS99',
+          roles: ['STUDENT'],
+        },
+      })
+    ) as unknown as typeof fetch;
+
+    await revalidateStoredSession(defaultAuthRepository, qc);
+
+    const updated = useSessionStore.getState();
+    expect(updated.sessionStatus).toBe('authenticated_verified');
+    expect(updated.session?.user.fullName).toBe('Updated Student Name');
+    expect(updated.session?.user.rollOrStaffId).toBe('25CS99');
+    expect(invSpy).toHaveBeenCalled();
+    await expect(getPersistedSessionUser()).resolves.toMatchObject({
+      fullName: 'Updated Student Name',
+      rollOrStaffId: '25CS99',
+    });
+  });
 });

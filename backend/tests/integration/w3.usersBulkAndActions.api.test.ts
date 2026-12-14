@@ -4,6 +4,7 @@ import request from 'supertest';
 
 import { SYSTEM_ROLES } from '../../prisma/seedCatalog';
 import { createApp } from '../../src/app';
+import { ConflictError } from '../../src/errors/AppError';
 import { signAccessToken } from '../../src/lib/jwt';
 import type { UserWithPasswordRecord } from '../../src/modules/auth/auth.types';
 import type { BulkUsersRepository } from '../../src/modules/users/users.bulkRepository';
@@ -152,6 +153,26 @@ describe('Step W3 CSV Bulk Import & User Actions API Integration Tests', () => {
       Promise.resolve({ ...managed.get(targetUserId)!, mustRotatePassword: true }),
     setActiveState: ({ targetUserId, isActive }) =>
       Promise.resolve({ ...managed.get(targetUserId)!, isActive }),
+    updateStudentDetails: ({ targetUserId, fullName, rollNumber }) => {
+      const cur = managed.get(targetUserId)!;
+      if (
+        rollNumber &&
+        [...managed.values()].some(
+          (u) => u.id !== targetUserId && u.student?.rollNumber.toUpperCase() === rollNumber
+        )
+      ) {
+        return Promise.reject(
+          new ConflictError('An account with this register number or staff ID already exists')
+        );
+      }
+      const next = {
+        ...cur,
+        ...(fullName ? { fullName } : {}),
+        ...(cur.student && rollNumber ? { student: { ...cur.student, rollNumber } } : {}),
+      };
+      managed.set(targetUserId, next);
+      return Promise.resolve(next);
+    },
   };
 
   const unused = {} as never;
@@ -231,5 +252,40 @@ describe('Step W3 CSV Bulk Import & User Actions API Integration Tests', () => {
     expect(typeof reset.body.temporaryPassword).toBe('string');
     await post(`/api/v1/users/${stuAId}/deactivate`, hodTok).expect(200);
     await post(`/api/v1/users/${stuAId}/reactivate`, hodTok).expect(200);
+  });
+
+  it('allows scoped student name/rollNumber edits with validation, 409 conflicts, and authz isolation', async () => {
+    await request(app)
+      .patch(`/api/v1/users/${stuAId}`)
+      .set('Authorization', `Bearer ${stuTok}`)
+      .send({ fullName: 'Self Hack' })
+      .expect(403);
+
+    await request(app)
+      .patch(`/api/v1/users/${stuBId}`)
+      .set('Authorization', `Bearer ${hodTok}`)
+      .send({ fullName: 'Cross Dept' })
+      .expect(403);
+
+    await request(app)
+      .patch(`/api/v1/users/${stuAId}`)
+      .set('Authorization', `Bearer ${hodTok}`)
+      .send({})
+      .expect(400);
+
+    await request(app)
+      .patch(`/api/v1/users/${stuAId}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .send({ rollNumber: '26EC01' })
+      .expect(409);
+
+    const okRes = await request(app)
+      .patch(`/api/v1/users/${stuAId}`)
+      .set('Authorization', `Bearer ${hodTok}`)
+      .send({ fullName: 'Student A Edited', rollNumber: ' 26cs90 ' })
+      .expect(200);
+    expect(okRes.body.user.id).toBe(stuAId);
+    expect(okRes.body.user.fullName).toBe('Student A Edited');
+    expect(okRes.body.user.student.rollNumber).toBe('26CS90');
   });
 });

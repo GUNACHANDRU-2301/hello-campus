@@ -1,6 +1,7 @@
 import { apiRequest } from '../api/apiClient';
 import { defaultProfileRepository } from '../repositories/campusRepositories';
 import { realProfileRepository } from '../repositories/profileApiRepository';
+import { useSessionStore } from '../store/sessionStore';
 
 jest.mock('../api/apiClient', () => ({
   apiRequest: jest.fn(),
@@ -17,7 +18,24 @@ describe('realProfileRepository & defaultProfileRepository', () => {
     expect(defaultProfileRepository).toBe(realProfileRepository);
   });
 
-  it('fetches profile details from /api/v1/auth/me', async () => {
+  it('fetches profile details from /api/v1/auth/me and syncs changed student identity to session store', async () => {
+    useSessionStore.setState({
+      session: {
+        accessToken: 'acc-1',
+        user: {
+          id: 'u-1',
+          fullName: 'Old Name',
+          email: 'ananya@campus.edu',
+          role: 'student',
+          department: 'MCA',
+          classOrSection: 'II MCA A',
+          rollOrStaffId: '25MCA00',
+        },
+      },
+      isDevPreview: false,
+      sessionStatus: 'authenticated_verified',
+      isSessionOffline: false,
+    });
     mockApiRequest.mockResolvedValueOnce({
       user: {
         id: 'u-1',
@@ -41,6 +59,8 @@ describe('realProfileRepository & defaultProfileRepository', () => {
       classOrSection: 'II MCA A',
       rollOrStaffId: '25MCA01',
     });
+    expect(useSessionStore.getState().session?.user.fullName).toBe('Ananya Rao');
+    expect(useSessionStore.getState().session?.user.rollOrStaffId).toBe('25MCA01');
   });
 
   it('reads and updates notification preferences via /api/v1/notifications/preferences', async () => {
