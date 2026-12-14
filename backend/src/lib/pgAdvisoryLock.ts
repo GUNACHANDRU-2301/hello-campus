@@ -17,6 +17,11 @@ export function facultyDateLockKey(facultyId: string, dateStr: string): string {
   return `att-sub:faculty:${facultyId}:${dateStr}`;
 }
 
+/** Canonical lock key serializing class deletion against concurrent child writes (students/timetables). */
+export function classLifecycleLockKey(classId: string): string {
+  return `class:lifecycle:${classId}`;
+}
+
 /**
  * Acquires transaction-scoped PostgreSQL advisory locks in strict ascending numeric order
  * so concurrent multi-lock transactions cannot deadlock and PgBouncer pools stay safe.

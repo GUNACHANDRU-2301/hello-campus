@@ -10,6 +10,7 @@ export function useClassActions() {
   const queryClient = useQueryClient();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState<ClassSectionDto | null>(null);
   const [confirmToggle, setConfirmToggle] = useState<ClassSectionDto | null>(
     null,
   );
@@ -23,10 +24,38 @@ export function useClassActions() {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const invalidateClassCaches = () => {
+    void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
+    void queryClient.invalidateQueries({ queryKey: ["classes"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+  };
+
+  const openCreateDrawer = () => {
+    setEditingClass(null);
+    setCode("");
+    setName("");
+    setAcademicBatch("2026-2028");
+    setSemesterText("1");
+    setFormError(null);
+    setDrawerOpen(true);
+  };
+
+  const openEditDrawer = (cls: ClassSectionDto) => {
+    setEditingClass(cls);
+    setDepartmentId(cls.departmentId);
+    setCode(cls.code);
+    setName(cls.name);
+    setAcademicBatch(cls.academicBatch);
+    setSemesterText(String(cls.semester));
+    setFormError(null);
+    setDrawerOpen(true);
+  };
+
   const createMutation = useMutation({
     mutationFn: adminApi.createClass,
     onSuccess: (created) => {
       setDrawerOpen(false);
+      setEditingClass(null);
       setCode("");
       setName("");
       setFormError(null);
@@ -35,10 +64,39 @@ export function useClassActions() {
         title: "Class created",
         message: `${created.code} (${created.name}) was saved in ${created.departmentCode}.`,
       });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
+      invalidateClassCaches();
     },
     onError: (err) =>
       setFormError(err instanceof Error ? err.message : "Request failed."),
+  });
+
+  const editMutation = useMutation({
+    mutationFn: (vars: {
+      readonly id: string;
+      readonly code: string;
+      readonly name: string;
+      readonly academicBatch: string;
+      readonly semester: number;
+    }) =>
+      adminApi.updateClass(vars.id, {
+        code: vars.code,
+        name: vars.name,
+        academicBatch: vars.academicBatch,
+        semester: vars.semester,
+      }),
+    onSuccess: (updated) => {
+      setDrawerOpen(false);
+      setEditingClass(null);
+      setFormError(null);
+      showToast({
+        tone: "success",
+        title: "Class updated",
+        message: `${updated.code} (${updated.name}) was updated cleanly.`,
+      });
+      invalidateClassCaches();
+    },
+    onError: (err) =>
+      setFormError(err instanceof Error ? err.message : "Update failed."),
   });
 
   const toggleMutation = useMutation({
@@ -46,12 +104,13 @@ export function useClassActions() {
       adminApi.updateClass(vars.id, { isActive: vars.isActive }),
     onSuccess: (updated) => {
       setConfirmToggle(null);
+      setConfirmDeleteClass(null);
       showToast({
         tone: "success",
         title: "Class updated",
         message: `${updated.code} is now ${updated.isActive ? "Active" : "Inactive"}.`,
       });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
+      invalidateClassCaches();
     },
     onError: (err) => {
       setConfirmToggle(null);
@@ -73,7 +132,7 @@ export function useClassActions() {
         title: "Class deleted",
         message: `${deleted.code} (${deleted.name}) was deleted by the server.`,
       });
-      void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
+      invalidateClassCaches();
     },
     onError: (err) => {
       const msg = err instanceof Error ? err.message : "Delete failed.";
@@ -83,12 +142,19 @@ export function useClassActions() {
         title: "Could not delete class",
         message: msg,
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "classes"],
+      });
     },
   });
 
   return {
     drawerOpen,
     setDrawerOpen,
+    editingClass,
+    setEditingClass,
+    openCreateDrawer,
+    openEditDrawer,
     confirmToggle,
     setConfirmToggle,
     confirmDeleteClass,
@@ -108,6 +174,7 @@ export function useClassActions() {
     deleteError,
     setDeleteError,
     createMutation,
+    editMutation,
     toggleMutation,
     deleteMutation,
   };

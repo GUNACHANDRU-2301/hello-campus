@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { isCampusWideAdmin } from "../auth/roleUtils";
 import { CLASS_COLUMNS } from "../components/classColumns";
 import { ClassFormDrawer } from "../components/ClassFormDrawer";
+import { ClassSafeDeleteModal } from "../components/ClassSafeDeleteModal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable } from "../components/DataTable";
 import { Banner } from "../components/Feedback";
@@ -36,15 +37,19 @@ export function ClassesPage() {
   const selectedDeptId =
     act.departmentId || (departments.length === 1 ? departments[0]!.id : "");
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     act.setFormError(null);
     const cleanCode = act.code.trim().toUpperCase();
     const semNum = Number.parseInt(act.semesterText, 10);
-    if (!selectedDeptId || !/^[A-Z0-9-]{2,48}$/.test(cleanCode)) {
+    if (!/^[A-Z0-9-]{2,48}$/.test(cleanCode)) {
       act.setFormError(
-        "Choose a department and enter a 2-48 char uppercase class code.",
+        "Enter a valid 2-48 char uppercase class code (letters, numbers, hyphens).",
       );
+      return;
+    }
+    if (!act.editingClass && !selectedDeptId) {
+      act.setFormError("Choose a department.");
       return;
     }
     if (
@@ -57,6 +62,16 @@ export function ClassesPage() {
       act.setFormError(
         "Provide a valid class name, batch, and semester (1-12).",
       );
+      return;
+    }
+    if (act.editingClass) {
+      act.editMutation.mutate({
+        id: act.editingClass.id,
+        code: cleanCode,
+        name: act.name.trim(),
+        academicBatch: act.academicBatch.trim(),
+        semester: semNum,
+      });
       return;
     }
     act.createMutation.mutate({
@@ -84,10 +99,7 @@ export function ClassesPage() {
             type="button"
             className="hc-btn hc-btn-primary"
             data-testid="class-open-create-btn"
-            onClick={() => {
-              act.setFormError(null);
-              act.setDrawerOpen(true);
-            }}
+            onClick={act.openCreateDrawer}
           >
             + Add Class
           </button>
@@ -146,6 +158,10 @@ export function ClassesPage() {
             canWrite
               ? (cls) => [
                   {
+                    label: "Edit",
+                    onClick: () => act.openEditDrawer(cls),
+                  },
+                  {
                     label: cls.isActive ? "Deactivate" : "Activate",
                     danger: cls.isActive,
                     onClick: () => act.setConfirmToggle(cls),
@@ -166,6 +182,7 @@ export function ClassesPage() {
 
       {act.drawerOpen && canWrite ? (
         <ClassFormDrawer
+          editingClass={act.editingClass}
           departments={departments}
           selectedDeptId={selectedDeptId}
           setDepartmentId={act.setDepartmentId}
@@ -178,9 +195,12 @@ export function ClassesPage() {
           semesterText={act.semesterText}
           setSemesterText={act.setSemesterText}
           formError={act.formError}
-          isPending={act.createMutation.isPending}
-          onSubmit={handleCreate}
-          onClose={() => act.setDrawerOpen(false)}
+          isPending={act.createMutation.isPending || act.editMutation.isPending}
+          onSubmit={handleFormSubmit}
+          onClose={() => {
+            act.setEditingClass(null);
+            act.setDrawerOpen(false);
+          }}
         />
       ) : null}
 
@@ -204,18 +224,22 @@ export function ClassesPage() {
       ) : null}
 
       {act.confirmDeleteClass ? (
-        <ConfirmDialog
-          title="Delete Class?"
-          message={`Permanently delete ${act.confirmDeleteClass.name} (${act.confirmDeleteClass.code})? Only unreferenced classes can be deleted; if anything references it, deactivate it instead.`}
-          confirmLabel="Delete"
-          destructive
-          isPending={act.deleteMutation.isPending}
-          error={act.deleteError}
+        <ClassSafeDeleteModal
+          target={act.confirmDeleteClass}
+          isDeleting={act.deleteMutation.isPending}
+          isDeactivating={act.toggleMutation.isPending}
+          deleteError={act.deleteError}
           onCancel={() => {
             act.setDeleteError(null);
             act.setConfirmDeleteClass(null);
           }}
-          onConfirm={() =>
+          onDeactivateInstead={() =>
+            act.toggleMutation.mutate({
+              id: act.confirmDeleteClass!.id,
+              isActive: false,
+            })
+          }
+          onConfirmDelete={() =>
             act.deleteMutation.mutate(act.confirmDeleteClass!.id)
           }
         />

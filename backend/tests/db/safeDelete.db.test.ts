@@ -289,5 +289,97 @@ describe('Safe Delete Real Neon DB Tests', () => {
 
     expect(await prisma.classSection.findUnique({ where: { id: busyCls.id } })).not.toBeNull();
     expect(await prisma.department.findUnique({ where: { id: busyDept.id } })).not.toBeNull();
+
+    // Dependencies summary endpoint reflects granular blockers
+    const busyDeps = await request(app)
+      .get(`/api/v1/classes/${busyCls.id}/dependencies`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .expect(200);
+    expect(busyDeps.body.dependencies.canDelete).toBe(false);
+    expect(busyDeps.body.dependencies.breakdown.students).toBe(1);
+    expect(busyDeps.body.dependencies.breakdown.assignments).toBe(1);
+
+    // Edit active and inactive class codes while preserving immutable ID & rejecting duplicates
+    const inactiveCls = await createClass(app, saTok, busyDept.id, `SDCI-${tag}`, 'Inactive Class');
+    cleanupAuditTargetIds.push(inactiveCls.id);
+    await request(app)
+      .patch(`/api/v1/classes/${inactiveCls.id}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .send({ isActive: false })
+      .expect(200);
+
+    await request(app)
+      .patch(`/api/v1/classes/${inactiveCls.id}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .send({ code: `SDCB-${tag}` })
+      .expect(409);
+
+    const editedInactive = await request(app)
+      .patch(`/api/v1/classes/${inactiveCls.id}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .send({ code: `sdci2-${tag}` })
+      .expect(200);
+    expect(editedInactive.body.class.id).toBe(inactiveCls.id);
+    expect(editedInactive.body.class.code).toBe(`SDCI2-${tag}`);
+    expect(editedInactive.body.class.isActive).toBe(false);
+
+    const editedBusy = await request(app)
+      .patch(`/api/v1/classes/${busyCls.id}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .send({ code: `sdcb2-${tag}` })
+      .expect(200);
+    expect(editedBusy.body.class.id).toBe(busyCls.id);
+    expect(editedBusy.body.class.code).toBe(`SDCB2-${tag}`);
+    const codeAudit = await prisma.authAuditLog.findFirst({
+      where: { action: 'CLASS_CODE_UPDATED', targetId: busyCls.id },
+    });
+    expect(codeAudit?.actorUserId).toBe(caUser.id);
+
+    // Block deletion when indirect target dependencies exist (announcement target + event target)
+    const targetOnlyCls = await createClass(app, saTok, busyDept.id, `SDCT-${tag}`, 'Target Only');
+    cleanupAuditTargetIds.push(targetOnlyCls.id);
+    const targetedNotice = await prisma.announcement.create({
+      data: {
+        title: 'Multi-Class Notice',
+        body: 'Targeted notice',
+        audience: 'CLASS',
+        authorUserId: hodUser.id,
+        targetClasses: { create: [{ classId: targetOnlyCls.id }] },
+      },
+    });
+    await request(app)
+      .delete(`/api/v1/classes/${targetOnlyCls.id}`)
+      .set('Authorization', `Bearer ${caTok}`)
+      .expect(409);
+    await prisma.announcement.delete({ where: { id: targetedNotice.id } });
+
+    // Concurrent enrollment vs class delete race never orphans a student or fails with 500
+    const raceCls = await createClass(app, saTok, busyDept.id, `SDCR-${tag}`, 'Race Class');
+    cleanupAuditTargetIds.push(raceCls.id);
+    const raceEmail = `sd-race-${tag}@campus.edu`;
+    cleanupEmails.push(raceEmail);
+    const [delRaceRes, enrollRaceRes] = await Promise.all([
+      request(app).delete(`/api/v1/classes/${raceCls.id}`).set('Authorization', `Bearer ${caTok}`),
+      request(app)
+        .post('/api/v1/users')
+        .set('Authorization', `Bearer ${saTok}`)
+        .send({
+          accountType: 'STUDENT',
+          departmentId: busyDept.id,
+          classId: raceCls.id,
+          rollNumber: `SDRR-${tag}`,
+          dateOfBirth: '2004-06-15',
+          email: raceEmail,
+          fullName: 'Race Student',
+        }),
+    ]);
+    if (delRaceRes.status === 200) {
+      expect(enrollRaceRes.status).toBe(404);
+      expect(await prisma.classSection.findUnique({ where: { id: raceCls.id } })).toBeNull();
+    } else {
+      expect(delRaceRes.status).toBe(409);
+      expect(enrollRaceRes.status).toBe(201);
+      expect(await prisma.classSection.findUnique({ where: { id: raceCls.id } })).not.toBeNull();
+    }
   }, 60_000);
 });

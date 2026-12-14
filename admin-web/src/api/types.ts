@@ -51,6 +51,36 @@ export interface ClassSectionDto {
   readonly isActive: boolean;
 }
 
+export interface ClassDependencyBreakdownDto {
+  readonly students: number;
+  readonly roleAssignments: number;
+  readonly timetableConfigs: number;
+  readonly timetables: number;
+  readonly slots: number;
+  readonly facultyLinks: number;
+  readonly substitutions: number;
+  readonly attendanceSessions: number;
+  readonly attendanceRecords: number;
+  readonly assignments: number;
+  readonly assignmentSubmissions: number;
+  readonly materials: number;
+  readonly announcements: number;
+  readonly announcementTargets: number;
+  readonly eventTargets: number;
+  readonly notifications: number;
+  readonly auditRecords: number;
+}
+
+export interface ClassDependenciesDto {
+  readonly classId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly canDelete: boolean;
+  readonly totalDependencies: number;
+  readonly summaryMessage: string | null;
+  readonly breakdown: ClassDependencyBreakdownDto;
+}
+
 export interface ProvisionedUserDto {
   readonly id: string;
   readonly email: string;

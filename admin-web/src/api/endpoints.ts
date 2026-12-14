@@ -2,6 +2,7 @@ import { webApiRequest } from "./apiClient";
 import type {
   AssignRolePayload,
   CalendarDayDto,
+  ClassDependenciesDto,
   ClassSectionDto,
   CreateUserPayload,
   DeletedEntityDto,
@@ -100,6 +101,7 @@ export const adminApi = {
   updateClass: (
     id: string,
     input: {
+      readonly code?: string;
       readonly name?: string;
       readonly academicBatch?: string;
       readonly semester?: number;
@@ -110,6 +112,11 @@ export const adminApi = {
       method: "PATCH",
       body: input,
     }).then((r) => r.class),
+
+  getClassDependencies: (id: string): Promise<ClassDependenciesDto> =>
+    webApiRequest<{ dependencies: ClassDependenciesDto }>(
+      `/api/v1/classes/${id}/dependencies`,
+    ).then((r) => r.dependencies),
 
   deleteClass: (id: string): Promise<DeletedEntityDto> =>
     webApiRequest<DeletedEntityDto>(`/api/v1/classes/${id}`, {

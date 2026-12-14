@@ -1,5 +1,7 @@
 import { type PrismaClient, TimetableStatus } from '@prisma/client';
 
+import { NotFoundError } from '../../errors/AppError';
+import { acquireSortedAdvisoryXactLocks, classLifecycleLockKey } from '../../lib/pgAdvisoryLock';
 import type { ExistingPublishedFacultySlot } from './conflictDetector';
 import {
   mapAuditLogRow,
@@ -91,6 +93,12 @@ export function createTimetablesRepository(prisma: PrismaClient): TimetablesRepo
 
     async upsertConfig(classId, actorUserId, input) {
       const saved = await prisma.$transaction(async (tx) => {
+        await acquireSortedAdvisoryXactLocks(tx, [classLifecycleLockKey(classId)]);
+        const cls = await tx.classSection.findUnique({
+          where: { id: classId },
+          select: { id: true },
+        });
+        if (!cls) throw new NotFoundError('Class not found');
         const cfg = await tx.timetableConfig.upsert({
           where: { classId },
           update: {

@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 
 import { ConflictError, NotFoundError } from '../../errors/AppError';
+import { acquireSortedAdvisoryXactLocks, classLifecycleLockKey } from '../../lib/pgAdvisoryLock';
 import type { BulkAccountType } from './users.csv';
 
 export interface BulkImportLookups {
@@ -117,6 +118,19 @@ export function createBulkUsersRepository(prisma: PrismaClient): BulkUsersReposi
           : params.faculty.map((f) => f.staffId);
 
       await prisma.$transaction(async (tx) => {
+        if (params.accountType === 'STUDENT' && params.students.length > 0) {
+          const uniqueClassIds = [...new Set(params.students.map((s) => s.classId))];
+          await acquireSortedAdvisoryXactLocks(
+            tx,
+            uniqueClassIds.map((classId) => classLifecycleLockKey(classId))
+          );
+          const classCount = await tx.classSection.count({
+            where: { id: { in: uniqueClassIds } },
+          });
+          if (classCount !== uniqueClassIds.length) {
+            throw new NotFoundError('One or more target classes no longer exist');
+          }
+        }
         const dup = await queryExistingIdentifiers(tx, allEmails, allCodes);
         if (dup.existingEmails.size > 0 || dup.existingCodes.size > 0) {
           throw new ConflictError(

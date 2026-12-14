@@ -71,6 +71,72 @@ describe("Admin Web Safe Delete for Classes and Departments", () => {
           }),
         );
       }
+      if (url.endsWith("/api/v1/classes/c-busy/dependencies") && method === "GET") {
+        return Promise.resolve(
+          jsonRes(200, {
+            dependencies: {
+              classId: "c-busy",
+              code: "CS-A",
+              name: "CS Section A",
+              canDelete: false,
+              totalDependencies: 4,
+              summaryMessage: "Referenced by 3 students, 1 timetable. Deactivate it instead.",
+              breakdown: {
+                students: 3,
+                roleAssignments: 3,
+                timetableConfigs: 0,
+                timetables: 1,
+                slots: 0,
+                facultyLinks: 0,
+                substitutions: 0,
+                attendanceSessions: 0,
+                attendanceRecords: 0,
+                assignments: 0,
+                assignmentSubmissions: 0,
+                materials: 0,
+                announcements: 0,
+                announcementTargets: 0,
+                eventTargets: 0,
+                notifications: 0,
+                auditRecords: 0,
+              },
+            },
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/classes/c-empty/dependencies") && method === "GET") {
+        return Promise.resolve(
+          jsonRes(200, {
+            dependencies: {
+              classId: "c-empty",
+              code: "CS-B",
+              name: "CS Section B",
+              canDelete: true,
+              totalDependencies: 0,
+              summaryMessage: null,
+              breakdown: {
+                students: 0,
+                roleAssignments: 0,
+                timetableConfigs: 0,
+                timetables: 0,
+                slots: 0,
+                facultyLinks: 0,
+                substitutions: 0,
+                attendanceSessions: 0,
+                attendanceRecords: 0,
+                assignments: 0,
+                assignmentSubmissions: 0,
+                materials: 0,
+                announcements: 0,
+                announcementTargets: 0,
+                eventTargets: 0,
+                notifications: 0,
+                auditRecords: 0,
+              },
+            },
+          }),
+        );
+      }
       if (url.includes("/api/v1/classes") && method === "GET") {
         return Promise.resolve(jsonRes(200, { classes }));
       }
@@ -134,12 +200,13 @@ describe("Admin Web Safe Delete for Classes and Departments", () => {
     expect(screen.getByTestId("confirm-dialog")).toHaveTextContent(
       "CS Section A (CS-A)",
     );
-    await user.click(screen.getByTestId("confirm-dialog-confirm"));
     await waitFor(() =>
-      expect(screen.getByTestId("confirm-dialog-error")).toHaveTextContent(
+      expect(screen.getByTestId("class-delete-blocked-banner")).toHaveTextContent(
         "3 students, 1 timetable. Deactivate it instead.",
       ),
     );
+    expect(screen.getByTestId("confirm-dialog-confirm")).toBeDisabled();
+    expect(screen.getByTestId("class-delete-deactivate-btn")).toBeEnabled();
     expect(screen.queryByTestId("toast-success")).toBeNull();
     await user.click(screen.getByTestId("confirm-dialog-cancel"));
 
@@ -148,6 +215,11 @@ describe("Admin Web Safe Delete for Classes and Departments", () => {
     expect(screen.getByTestId("confirm-dialog")).toHaveTextContent(
       "CS Section B (CS-B)",
     );
+    await waitFor(() =>
+      expect(screen.getByTestId("class-delete-code-input")).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("confirm-dialog-confirm")).toBeDisabled();
+    await user.type(screen.getByTestId("class-delete-code-input"), "CS-B");
     await user.click(screen.getByTestId("confirm-dialog-confirm"));
     await waitFor(() =>
       expect(screen.getByTestId("toast-success")).toHaveTextContent("CS-B"),

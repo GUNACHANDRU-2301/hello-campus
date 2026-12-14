@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 import { type PrismaClient, TimetableStatus } from '@prisma/client';
 
+import { NotFoundError } from '../../errors/AppError';
+import { acquireSortedAdvisoryXactLocks, classLifecycleLockKey } from '../../lib/pgAdvisoryLock';
 import { notifyTimetablePublishedTx } from '../notifications/notifications.hooks';
 import { mapTimetableRow, timetableInclude } from './timetables.mappers';
 import type { SaveDraftInput } from './timetables.schema';
@@ -17,6 +19,10 @@ export async function saveTimetableDraftTx(
   input: SaveDraftInput
 ): Promise<TimetableRecord> {
   const saved = await prisma.$transaction(async (tx) => {
+    await acquireSortedAdvisoryXactLocks(tx, [classLifecycleLockKey(classId)]);
+    const cls = await tx.classSection.findUnique({ where: { id: classId }, select: { id: true } });
+    if (!cls) throw new NotFoundError('Class not found');
+
     let draft = await tx.timetable.findFirst({
       where: { classId, academicTerm: input.academicTerm, status: TimetableStatus.DRAFT },
     });
@@ -85,6 +91,7 @@ export async function publishTimetableTx(
 ): Promise<TimetableRecord> {
   const published = await prisma.$transaction(async (tx) => {
     const target = await tx.timetable.findUniqueOrThrow({ where: { id: timetableId } });
+    await acquireSortedAdvisoryXactLocks(tx, [classLifecycleLockKey(target.classId)]);
     await tx.timetable.updateMany({
       where: {
         classId: target.classId,

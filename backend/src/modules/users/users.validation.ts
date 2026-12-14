@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError';
+import { acquireSortedAdvisoryXactLocks, classLifecycleLockKey } from '../../lib/pgAdvisoryLock';
 import type { RoleAssignmentSummary } from '../auth/auth.types';
 import type { CreateUserInput } from './users.schema';
 
@@ -140,6 +141,7 @@ export async function validateUserProvisioningInTx(
   if (!role) throw new NotFoundError(`Role ${input.accountType} is not configured`);
 
   if (input.accountType === 'STUDENT') {
+    await acquireSortedAdvisoryXactLocks(tx, [classLifecycleLockKey(input.classId)]);
     const cls = await tx.classSection.findUnique({ where: { id: input.classId } });
     if (!cls) throw new NotFoundError('Class not found');
     if (cls.departmentId !== input.departmentId) {

@@ -1,8 +1,9 @@
-import type { DepartmentDto } from "../api/types";
+import type { ClassSectionDto, DepartmentDto } from "../api/types";
 import { Banner } from "./Feedback";
 import { Modal } from "./Modal";
 
 export function ClassFormDrawer({
+  editingClass = null,
   departments,
   selectedDeptId,
   setDepartmentId,
@@ -19,6 +20,7 @@ export function ClassFormDrawer({
   onSubmit,
   onClose,
 }: {
+  readonly editingClass?: ClassSectionDto | null;
   readonly departments: readonly DepartmentDto[];
   readonly selectedDeptId: string;
   readonly setDepartmentId: (v: string) => void;
@@ -35,10 +37,12 @@ export function ClassFormDrawer({
   readonly onSubmit: (e: React.FormEvent) => void;
   readonly onClose: () => void;
 }) {
+  const isEdit = Boolean(editingClass);
+
   return (
     <Modal
       variant="drawer"
-      title="Add Class Section"
+      title={isEdit ? "Edit Class Section" : "Add Class Section"}
       testId="class-drawer"
       onClose={onClose}
     >
@@ -46,27 +50,41 @@ export function ClassFormDrawer({
         {formError ? (
           <Banner
             tone="danger"
-            title="Unable to create class"
+            title={isEdit ? "Unable to update class" : "Unable to create class"}
             message={formError}
             testId="class-feedback"
           />
         ) : null}
-        <label className="hc-field">
-          <span>Department</span>
-          <select
-            data-testid="class-dept-select"
-            className="hc-select"
-            value={selectedDeptId}
-            onChange={(e) => setDepartmentId(e.target.value)}
-          >
-            <option value="">Select department</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.code} — {d.name}
-              </option>
-            ))}
-          </select>
-        </label>
+
+        {isEdit && editingClass ? (
+          <div className="hc-card" style={{ padding: 12 }}>
+            <div style={{ fontSize: 12, color: "var(--hc-text-secondary)" }}>
+              Department: <strong>{editingClass.departmentCode}</strong> · Status:{" "}
+              <strong>{editingClass.isActive ? "Active" : "Inactive"}</strong>
+            </div>
+            <div style={{ fontSize: 12, color: "var(--hc-text-secondary)", marginTop: 4 }}>
+              Immutable Class ID: <code>{editingClass.id}</code>
+            </div>
+          </div>
+        ) : (
+          <label className="hc-field">
+            <span>Department</span>
+            <select
+              data-testid="class-dept-select"
+              className="hc-select"
+              value={selectedDeptId}
+              onChange={(e) => setDepartmentId(e.target.value)}
+            >
+              <option value="">Select department</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.code} — {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <label className="hc-field">
           <span>Class Code</span>
           <input
@@ -90,6 +108,7 @@ export function ClassFormDrawer({
         <label className="hc-field">
           <span>Batch</span>
           <input
+            data-testid="class-batch-input"
             className="hc-input"
             value={academicBatch}
             onChange={(e) => setAcademicBatch(e.target.value)}
@@ -98,6 +117,7 @@ export function ClassFormDrawer({
         <label className="hc-field">
           <span>Semester</span>
           <input
+            data-testid="class-semester-input"
             className="hc-input"
             type="number"
             min={1}
@@ -108,11 +128,11 @@ export function ClassFormDrawer({
         </label>
         <button
           type="submit"
-          data-testid="class-create-btn"
+          data-testid={isEdit ? "class-save-btn" : "class-create-btn"}
           className="hc-btn hc-btn-primary"
           disabled={isPending}
         >
-          {isPending ? "Saving..." : "Create Class"}
+          {isPending ? "Saving..." : isEdit ? "Save Changes" : "Create Class"}
         </button>
       </form>
     </Modal>

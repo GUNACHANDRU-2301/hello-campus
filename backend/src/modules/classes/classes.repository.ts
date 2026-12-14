@@ -1,7 +1,17 @@
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 
 import { ConflictError, NotFoundError } from '../../errors/AppError';
+import {
+  acquireSortedAdvisoryXactLocks,
+  classLifecycleLockKey,
+} from '../../lib/pgAdvisoryLock';
 import { type DeletedEntityResult, throwIfReferenced } from '../../lib/safeDeleteGuard';
+import {
+  buildClassDependenciesSummary,
+  type ClassDependenciesSummary,
+  countClassDependenciesInTx,
+  dependencyBlockersFromCounts,
+} from './classes.dependencies';
 import type { CreateClassInput, UpdateClassInput } from './classes.schema';
 
 export interface ClassSectionRecord {
@@ -15,13 +25,23 @@ export interface ClassSectionRecord {
   readonly isActive: boolean;
 }
 
+export interface ClassUpdateAuditMeta {
+  readonly actorUserId: string;
+  readonly requestId?: string;
+}
+
 export interface ClassesRepository {
   list(filter?: {
     readonly departmentIds?: readonly string[];
   }): Promise<readonly ClassSectionRecord[]>;
   findById(id: string): Promise<ClassSectionRecord | null>;
+  getDependencies?(id: string): Promise<ClassDependenciesSummary | null>;
   create(input: CreateClassInput): Promise<ClassSectionRecord>;
-  update(id: string, input: UpdateClassInput): Promise<ClassSectionRecord>;
+  update(
+    id: string,
+    input: UpdateClassInput,
+    audit?: ClassUpdateAuditMeta
+  ): Promise<ClassSectionRecord>;
   remove(params: {
     readonly actorUserId: string;
     readonly id: string;
@@ -81,6 +101,15 @@ export function createClassesRepository(prisma: PrismaClient): ClassesRepository
       return row ? mapRow(row) : null;
     },
 
+    async getDependencies(id) {
+      return prisma.$transaction(async (tx) => {
+        const existing = await tx.classSection.findUnique({ where: { id }, select: classSelect });
+        if (!existing) return null;
+        const breakdown = await countClassDependenciesInTx(tx, existing.id);
+        return buildClassDependenciesSummary(existing, breakdown);
+      });
+    },
+
     async create(input) {
       const dept = await prisma.department.findUnique({ where: { id: input.departmentId } });
       if (!dept) throw new NotFoundError('Department not found');
@@ -105,85 +134,107 @@ export function createClassesRepository(prisma: PrismaClient): ClassesRepository
       return mapRow(created);
     },
 
-    async update(id, input) {
-      const existing = await prisma.classSection.findUnique({ where: { id } });
-      if (!existing) throw new NotFoundError('Class not found');
-      const updated = await prisma.classSection.update({
+    async update(id, input, audit) {
+      const preflight = await prisma.classSection.findUnique({
         where: { id },
-        data: {
-          ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.academicBatch !== undefined ? { academicBatch: input.academicBatch } : {}),
-          ...(input.semester !== undefined ? { semester: input.semester } : {}),
-          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-        },
-        select: classSelect,
+        select: { departmentId: true },
       });
-      return mapRow(updated);
+      if (!preflight) throw new NotFoundError('Class not found');
+
+      try {
+        return await prisma.$transaction(async (tx) => {
+          await acquireSortedAdvisoryXactLocks(tx, [
+            classLifecycleLockKey(id),
+            `class:dept-code:${preflight.departmentId}`,
+          ]);
+          const existing = await tx.classSection.findUnique({ where: { id }, select: classSelect });
+          if (!existing) throw new NotFoundError('Class not found');
+
+          if (input.code !== undefined && input.code !== existing.code) {
+            const duplicate = await tx.classSection.findFirst({
+              where: {
+                departmentId: existing.departmentId,
+                code: input.code,
+                id: { not: existing.id },
+              },
+              select: { id: true },
+            });
+            if (duplicate) {
+              throw new ConflictError(`Class ${input.code} already exists in department`);
+            }
+          }
+
+          const updated = await tx.classSection.update({
+            where: { id },
+            data: {
+              ...(input.code !== undefined ? { code: input.code } : {}),
+              ...(input.name !== undefined ? { name: input.name } : {}),
+              ...(input.academicBatch !== undefined
+                ? { academicBatch: input.academicBatch }
+                : {}),
+              ...(input.semester !== undefined ? { semester: input.semester } : {}),
+              ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+            },
+            select: classSelect,
+          });
+
+          const codeChanged = input.code !== undefined && input.code !== existing.code;
+          await tx.authAuditLog.create({
+            data: {
+              actorUserId: audit?.actorUserId ?? null,
+              action: codeChanged ? 'CLASS_CODE_UPDATED' : 'CLASS_UPDATED',
+              targetType: 'ClassSection',
+              targetId: existing.id,
+              requestId: audit?.requestId ?? null,
+              metadata: {
+                departmentId: existing.departmentId,
+                departmentCode: existing.department.code,
+                previous: {
+                  code: existing.code,
+                  name: existing.name,
+                  academicBatch: existing.academicBatch,
+                  semester: existing.semester,
+                  isActive: existing.isActive,
+                },
+                updated: {
+                  code: updated.code,
+                  name: updated.name,
+                  academicBatch: updated.academicBatch,
+                  semester: updated.semester,
+                  isActive: updated.isActive,
+                },
+              },
+            },
+          });
+
+          return mapRow(updated);
+        });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw new ConflictError(`Class ${input.code ?? ''} already exists in department`.trim());
+        }
+        throw err;
+      }
     },
 
     async remove(params) {
       return prisma.$transaction(async (tx) => {
+        await acquireSortedAdvisoryXactLocks(tx, [classLifecycleLockKey(params.id)]);
+        await tx.$queryRaw`SELECT id FROM "classes" WHERE id = ${params.id}::uuid FOR UPDATE`;
+
         const existing = await tx.classSection.findUnique({
           where: { id: params.id },
           select: classSelect,
         });
         if (!existing) throw new NotFoundError('Class not found');
 
-        const [
-          students,
-          timetableConfigCount,
-          timetables,
-          slots,
-          facultyLinks,
-          attendance,
-          assignments,
-          materials,
-          announcements,
-          timetableAudits,
-        ] = await Promise.all([
-          tx.studentProfile.count({ where: { classId: existing.id } }),
-          tx.timetableConfig.count({ where: { classId: existing.id } }),
-          tx.timetable.findMany({ where: { classId: existing.id }, select: { id: true } }),
-          tx.timetableSlot.count({ where: { timetable: { classId: existing.id } } }),
-          tx.timetableSlotFaculty.count({
-            where: { slot: { timetable: { classId: existing.id } } },
-          }),
-          tx.attendanceSession.findMany({ where: { classId: existing.id }, select: { id: true } }),
-          tx.assignment.findMany({ where: { classId: existing.id }, select: { id: true } }),
-          tx.learningMaterial.count({ where: { classId: existing.id } }),
-          tx.announcement.findMany({
-            where: { targetClassId: existing.id },
-            select: { id: true },
-          }),
-          tx.timetableAuditLog.count({ where: { classId: existing.id } }),
-        ]);
-
-        const notifTargetIds = [
-          existing.id,
-          ...timetables.map((t) => t.id),
-          ...attendance.map((a) => a.id),
-          ...assignments.map((a) => a.id),
-          ...announcements.map((a) => a.id),
-        ];
-        const notifications = await tx.notification.count({
-          where: { targetId: { in: notifTargetIds } },
-        });
-
-        throwIfReferenced('class', existing.code, existing.name, [
-          { label: 'student', count: students },
-          { label: 'timetable', count: timetables.length },
-          { label: 'timetable config', count: timetableConfigCount },
-          { label: 'slot', count: slots },
-          { label: 'faculty link', count: facultyLinks },
-          { label: 'attendance session', count: attendance.length },
-          { label: 'assignment', count: assignments.length },
-          { label: 'material', count: materials },
-          { label: 'announcement', count: announcements.length },
-          { label: 'notification', count: notifications },
-          ...(timetables.length === 0 && timetableConfigCount === 0
-            ? [{ label: 'timetable audit log', count: timetableAudits }]
-            : []),
-        ]);
+        const breakdown = await countClassDependenciesInTx(tx, existing.id);
+        throwIfReferenced(
+          'class',
+          existing.code,
+          existing.name,
+          dependencyBlockersFromCounts(breakdown)
+        );
 
         await tx.classSection.delete({ where: { id: existing.id } });
         await tx.authAuditLog.create({

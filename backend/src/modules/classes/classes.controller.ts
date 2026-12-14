@@ -26,6 +26,16 @@ export function createClassesController(service: ClassesService) {
       }
     },
 
+    getDependencies: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (!req.authUser) throw new UnauthorizedError();
+        const dependencies = await service.getDependencies(req.authUser, String(req.params.id));
+        res.status(200).json({ dependencies });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     create: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         if (!req.authUser) throw new UnauthorizedError();
@@ -42,7 +52,8 @@ export function createClassesController(service: ClassesService) {
         const classSection = await service.update(
           req.authUser,
           String(req.params.id),
-          req.body as UpdateClassInput
+          req.body as UpdateClassInput,
+          req.requestId
         );
         res.status(200).json({ class: classSection });
       } catch (err) {

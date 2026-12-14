@@ -24,6 +24,12 @@ export function createClassesRoutes(
     controller.list
   );
   router.get(
+    '/:id/dependencies',
+    requirePermissions('classes:read'),
+    validateRequest({ params: classIdParamsSchema }),
+    controller.getDependencies
+  );
+  router.get(
     '/:id',
     requirePermissions('classes:read'),
     validateRequest({ params: classIdParamsSchema }),
