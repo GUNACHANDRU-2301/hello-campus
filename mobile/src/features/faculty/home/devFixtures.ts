@@ -2,6 +2,7 @@ import { CAMPUS_RULES } from '../../../config/campusRules';
 import type {
   AnnouncementItemModel,
   DayOrderIndex,
+  EventItemModel,
   FacultyTodayAttendanceSession,
   FacultyPendingReviewItem,
   LowAttendanceStudentItem,
@@ -26,6 +27,8 @@ export interface FacultyHomePayload {
   readonly todaySessions: readonly FacultyTodayAttendanceSession[];
   readonly lowAttendanceStudents: readonly LowAttendanceStudentItem[];
   readonly announcements: readonly AnnouncementItemModel[];
+  readonly todayEvents?: readonly EventItemModel[];
+  readonly todayEventsError?: string | null;
   readonly unreadNotificationCount?: number;
 }
 

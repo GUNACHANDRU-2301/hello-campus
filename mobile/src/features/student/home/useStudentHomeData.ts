@@ -8,6 +8,7 @@ import {
   type StudentHomeRepositories,
 } from '../../../repositories/campusRepositories';
 import type {
+  EventItemModel,
   StudentAttendanceOverview,
   TimetableConfig,
   TimetableSlotItem,
@@ -91,6 +92,26 @@ export function useStudentHomeData(
         totalConducted: 0,
         subjects: [],
       };
+      let todayEvents: readonly EventItemModel[] = [];
+      let todayEventsError: string | null = null;
+      const eventsPromise = repositories.events
+        ? repositories.events
+            .getTodayEvents()
+            .then((rows) => {
+              todayEvents = rows;
+            })
+            .catch((err) => {
+              if (err instanceof BackendNotConnectedError) {
+                todayEvents = [];
+                todayEventsError = null;
+              } else {
+                todayEvents = [];
+                todayEventsError =
+                  err instanceof Error && err.message ? err.message : 'Unable to load events.';
+              }
+            })
+        : Promise.resolve();
+
       const [attendance, assignments, announcements, notifications] = await Promise.all([
         optional(() => repositories.attendance.getStudentOverview(), emptyAttendance),
         optional(() => repositories.assignments.listAssignments(), []),
@@ -102,6 +123,7 @@ export function useStudentHomeData(
               : Promise.resolve([]),
           []
         ),
+        eventsPromise,
       ]);
 
       return {
@@ -117,6 +139,8 @@ export function useStudentHomeData(
         attendance,
         assignments,
         announcements,
+        todayEvents,
+        todayEventsError,
         unreadNotificationCount: notifications.filter((n) => n.isUnread).length,
       };
     },
@@ -201,6 +225,8 @@ export function useStudentHomeData(
     visibleSlots.length === 0 &&
     data.assignments.length === 0 &&
     data.announcements.length === 0 &&
+    (data.todayEvents?.length ?? 0) === 0 &&
+    !data.todayEventsError &&
     data.attendance.totalConducted === 0
   );
 
@@ -210,6 +236,7 @@ export function useStudentHomeData(
       : 'Unable to reach campus services.';
 
   return {
+    now,
     firstName,
     greeting,
     greetingHeadline,

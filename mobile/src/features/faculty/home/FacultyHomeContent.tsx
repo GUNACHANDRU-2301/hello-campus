@@ -3,7 +3,7 @@ import { ScrollView } from 'react-native';
 
 import { AnimatedEntrance, DayOrderPill, SectionHeader, VStack } from '../../../components';
 import { CAMPUS_RULES, getDayOrderLabels } from '../../../config/campusRules';
-import type { TimetableSlotItem } from '../../../repositories/types';
+import type { EventItemModel, TimetableSlotItem } from '../../../repositories/types';
 import type { FacultyHomePayload } from './devFixtures';
 import { FacultyHomeDashboardSections } from './FacultyHomeDashboardSections';
 
@@ -11,6 +11,7 @@ export interface FacultyHomeContentProps {
   readonly data: FacultyHomePayload;
   readonly visibleClasses: readonly TimetableSlotItem[];
   readonly currentPeriodNumber: number | null;
+  readonly now?: Date;
   readonly totalPendingSubmissions: number;
   readonly onMarkAttendance: (sessionId?: string) => void;
   readonly onNewAssignment: () => void;
@@ -19,6 +20,9 @@ export interface FacultyHomeContentProps {
   readonly onOpenClasses: () => void;
   readonly onOpenAssignments: () => void;
   readonly onOpenAnnouncements: () => void;
+  readonly onOpenEvents?: () => void;
+  readonly onOpenEventDetails?: (event: EventItemModel) => void;
+  readonly onRetryEvents?: () => void;
 }
 
 /** Presentational sections for Faculty Home driven by repository data and CAMPUS_RULES. */
@@ -26,6 +30,7 @@ export function FacultyHomeContent({
   data,
   visibleClasses,
   currentPeriodNumber,
+  now,
   totalPendingSubmissions,
   onMarkAttendance,
   onNewAssignment,
@@ -34,6 +39,9 @@ export function FacultyHomeContent({
   onOpenClasses,
   onOpenAssignments,
   onOpenAnnouncements,
+  onOpenEvents,
+  onOpenEventDetails,
+  onRetryEvents,
 }: FacultyHomeContentProps) {
   const dayOrderCycleLength = data.dayOrderCycleLength ?? CAMPUS_RULES.dayOrderCycleLength;
   const dayLabels = getDayOrderLabels(dayOrderCycleLength);
@@ -74,6 +82,7 @@ export function FacultyHomeContent({
           data={data}
           visibleClasses={visibleClasses}
           currentPeriodNumber={currentPeriodNumber}
+          now={now}
           totalPendingSubmissions={totalPendingSubmissions}
           onMarkAttendance={onMarkAttendance}
           onNewAssignment={onNewAssignment}
@@ -82,6 +91,9 @@ export function FacultyHomeContent({
           onOpenClasses={onOpenClasses}
           onOpenAssignments={onOpenAssignments}
           onOpenAnnouncements={onOpenAnnouncements}
+          onOpenEvents={onOpenEvents}
+          onOpenEventDetails={onOpenEventDetails}
+          onRetryEvents={onRetryEvents}
         />
       </AnimatedEntrance>
     </VStack>

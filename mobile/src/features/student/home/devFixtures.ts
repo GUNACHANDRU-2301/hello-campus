@@ -3,6 +3,7 @@ import type {
   AnnouncementItemModel,
   AssignmentItem,
   DayOrderIndex,
+  EventItemModel,
   StudentAttendanceOverview,
   TimetableConfig,
   TimetableSlotItem,
@@ -23,6 +24,8 @@ export interface StudentHomePayload {
   readonly attendance: StudentAttendanceOverview;
   readonly assignments: readonly AssignmentItem[];
   readonly announcements: readonly AnnouncementItemModel[];
+  readonly todayEvents?: readonly EventItemModel[];
+  readonly todayEventsError?: string | null;
   readonly unreadNotificationCount?: number;
 }
 

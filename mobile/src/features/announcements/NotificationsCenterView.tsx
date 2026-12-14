@@ -31,6 +31,7 @@ const TARGET_ICON: Record<NotificationTargetKind, IconName> = {
   attendance: 'check-circle-2',
   timetable: 'calendar',
   materials: 'folder-open',
+  event: 'sparkles',
 };
 
 /** Day-grouped Notifications Center with tap-to-open navigation and repository mark-all-read. */

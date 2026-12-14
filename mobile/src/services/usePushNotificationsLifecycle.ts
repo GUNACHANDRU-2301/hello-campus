@@ -33,6 +33,14 @@ export function navigateFromPushPayload(
     navigationRef.navigate('Announcements', { initialSection: 'announcements' });
     return;
   }
+  if (payload.targetKind === 'event') {
+    if (payload.targetId) {
+      navigationRef.navigate('EventDetails', { eventId: payload.targetId });
+    } else {
+      navigationRef.navigate('Events');
+    }
+    return;
+  }
   if (payload.targetKind === 'materials') {
     navigationRef.navigate('Materials');
     return;
@@ -68,8 +76,11 @@ export function useFcmRegistrationLifecycle(queryClient: QueryClient): void {
     const receivedSub = Notifications.addNotificationReceivedListener(() => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['announcements'] });
+      void queryClient.invalidateQueries({ queryKey: ['events'] });
       void queryClient.invalidateQueries({ queryKey: ['student-home'] });
       void queryClient.invalidateQueries({ queryKey: ['faculty-home'] });
+      void queryClient.invalidateQueries({ queryKey: ['student', 'home'] });
+      void queryClient.invalidateQueries({ queryKey: ['faculty', 'home'] });
     });
 
     return () => {

@@ -15,14 +15,16 @@ import {
   VStack,
 } from '../../../components';
 import { useTheme } from '../../../theme';
+import { TodayEventsHomeSection } from '../../events/TodayEventsHomeSection';
 import type { FacultyHomePayload } from './devFixtures';
 import { formatShortMonthDay, formatTimeRange12h } from '../../shared/dateFormat';
-import type { TimetableSlotItem } from '../../../repositories/types';
+import type { EventItemModel, TimetableSlotItem } from '../../../repositories/types';
 
 export interface FacultyHomeDashboardSectionsProps {
   readonly data: FacultyHomePayload;
   readonly visibleClasses: readonly TimetableSlotItem[];
   readonly currentPeriodNumber: number | null;
+  readonly now?: Date;
   readonly totalPendingSubmissions: number;
   readonly onMarkAttendance: (sessionId?: string) => void;
   readonly onNewAssignment: () => void;
@@ -31,6 +33,9 @@ export interface FacultyHomeDashboardSectionsProps {
   readonly onOpenClasses: () => void;
   readonly onOpenAssignments: () => void;
   readonly onOpenAnnouncements: () => void;
+  readonly onOpenEvents?: () => void;
+  readonly onOpenEventDetails?: (event: EventItemModel) => void;
+  readonly onRetryEvents?: () => void;
 }
 
 function isCurrentPeriod(slot: TimetableSlotItem, periodNumber: number | null): boolean {
@@ -45,6 +50,7 @@ export function FacultyHomeDashboardSections({
   data,
   visibleClasses,
   currentPeriodNumber,
+  now = new Date(),
   totalPendingSubmissions,
   onMarkAttendance,
   onNewAssignment,
@@ -53,6 +59,9 @@ export function FacultyHomeDashboardSections({
   onOpenClasses,
   onOpenAssignments,
   onOpenAnnouncements,
+  onOpenEvents,
+  onOpenEventDetails,
+  onRetryEvents,
 }: FacultyHomeDashboardSectionsProps) {
   const { theme } = useTheme();
   const pendingClasses = visibleClasses.filter((slot) => {
@@ -203,6 +212,18 @@ export function FacultyHomeDashboardSections({
           <Banner tone="success" title="Reviews up to date" message="No assignments are awaiting review." />
         )}
       </VStack>
+
+      {onOpenEvents ? (
+        <TodayEventsHomeSection
+          events={data.todayEvents ?? []}
+          now={now}
+          errorMessage={data.todayEventsError ?? null}
+          onRetry={onRetryEvents}
+          onViewAll={onOpenEvents}
+          onOpenEvent={(ev) => onOpenEventDetails?.(ev)}
+          testIDPrefix="faculty-today-events"
+        />
+      ) : null}
 
       <VStack gap={8}>
         <SectionHeader title="Low Attendance" />

@@ -42,6 +42,7 @@ export function StudentHomeScreen({ repositories, isOffline = false }: StudentHo
   const bottomPadding = useTabBarBottomPadding(spacing[20]);
 
   const {
+    now,
     greetingHeadline,
     greetingSubtitle,
     isSampleActive,
@@ -147,10 +148,16 @@ export function StudentHomeScreen({ repositories, isOffline = false }: StudentHo
             visibleSlots={visibleSlots}
             nextClass={nextClass}
             liveSchedule={liveSchedule}
+            now={now}
             onOpenTimetable={() => nav.navigate('TimetableTab')}
             onOpenAttendance={() => nav.navigate('AttendanceTab')}
             onOpenAssignments={() => nav.navigate('AssignmentsTab')}
             onOpenAnnouncements={() => nav.navigate('Announcements')}
+            onOpenEvents={() => nav.navigate('Events', { initialTab: 'today' })}
+            onOpenEventDetails={(ev) =>
+              nav.navigate('EventDetails', { eventId: ev.id, initialEvent: ev })
+            }
+            onRetryEvents={() => void refetch()}
           />
         )}
       </ScrollView>

@@ -19,6 +19,8 @@ import { defaultAuthRepository } from '../repositories/authRepository';
 import { AdminWebPortalScreen } from '../screens/admin/AdminWebPortalScreen';
 import { ForcePasswordChangeScreen } from '../screens/auth/ForcePasswordChangeScreen';
 import { AnnouncementsScreen } from '../screens/shared/AnnouncementsScreen';
+import { EventDetailsScreen } from '../screens/shared/EventDetailsScreen';
+import { EventsScreen } from '../screens/shared/EventsScreen';
 import { MaterialsScreen } from '../screens/shared/MaterialsScreen';
 import { ProfileSettingsScreen } from '../screens/shared/ProfileSettingsScreen';
 import { useNotificationTapNavigation } from '../services/usePushNotificationsLifecycle';
@@ -51,6 +53,12 @@ function RoleStack({ tabs }: { readonly tabs: React.ComponentType }) {
       <AppStack.Screen name="MainTabs" component={tabs} options={{ headerShown: false }} />
       <AppStack.Screen name="Materials" component={MaterialsScreen} />
       <AppStack.Screen name="Announcements" component={AnnouncementsScreen} />
+      <AppStack.Screen name="Events" component={EventsScreen} options={{ title: 'Campus Events' }} />
+      <AppStack.Screen
+        name="EventDetails"
+        component={EventDetailsScreen}
+        options={{ title: 'Event Details' }}
+      />
       <AppStack.Screen
         name="ProfileSettings"
         component={ProfileSettingsScreen}

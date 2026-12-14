@@ -15,6 +15,7 @@ import { extractIstDateString } from '../../shared/istClock';
 import { useIstLiveClock } from '../../shared/useIstLiveClock';
 import { detectCurrentIstPeriodNumber } from '../../timetable/liveSchedule';
 import { getTemporaryDefaultTimetableConfig } from '../../timetable/slotHelpers';
+import type { EventItemModel } from '../../../repositories/types';
 import type { FacultyHomePayload } from './devFixtures';
 
 export function useFacultyHomeData(
@@ -47,6 +48,26 @@ export function useFacultyHomeData(
         }
       };
       const attendanceRepository = repositories.attendance ?? defaultAttendanceRepository;
+      let todayEvents: readonly EventItemModel[] = [];
+      let todayEventsError: string | null = null;
+      const eventsPromise = repositories.events
+        ? repositories.events
+            .getTodayEvents()
+            .then((rows) => {
+              todayEvents = rows;
+            })
+            .catch((err) => {
+              if (err instanceof BackendNotConnectedError) {
+                todayEvents = [];
+                todayEventsError = null;
+              } else {
+                todayEvents = [];
+                todayEventsError =
+                  err instanceof Error && err.message ? err.message : 'Unable to load events.';
+              }
+            })
+        : Promise.resolve();
+
       const [pendingReviews, announcements, notifications, todaySessions, lowAttendanceStudents] =
         await Promise.all([
           optionalList(() => repositories.faculty.getPendingReviews()),
@@ -66,6 +87,7 @@ export function useFacultyHomeData(
               ? attendanceRepository.getLowAttendanceStudents()
               : Promise.resolve([])
           ),
+          eventsPromise,
         ]);
 
       const config = schedule.timetableConfig ?? getTemporaryDefaultTimetableConfig();
@@ -91,6 +113,8 @@ export function useFacultyHomeData(
         todaySessions,
         lowAttendanceStudents,
         announcements,
+        todayEvents,
+        todayEventsError,
         unreadNotificationCount: notifications.filter((n) => n.isUnread).length,
       };
     },
@@ -152,6 +176,7 @@ export function useFacultyHomeData(
       : 'Unable to reach faculty services.';
 
   return {
+    now,
     displayName,
     greeting,
     greetingHeadline,

@@ -72,6 +72,7 @@ const VALID_TARGET_KINDS = new Set<NotificationTargetKind>([
   'attendance',
   'timetable',
   'materials',
+  'event',
 ]);
 
 let foregroundConfigured = false;

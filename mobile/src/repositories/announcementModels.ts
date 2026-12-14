@@ -94,7 +94,12 @@ export interface UpdateAnnouncementInput {
 }
 
 export type NotificationTargetKind =
-  'announcement' | 'assignment' | 'attendance' | 'timetable' | 'materials';
+  | 'announcement'
+  | 'assignment'
+  | 'attendance'
+  | 'timetable'
+  | 'materials'
+  | 'event';
 
 export interface NotificationItemModel {
   readonly id: string;

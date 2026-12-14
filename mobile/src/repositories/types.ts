@@ -14,7 +14,10 @@ import type {
   ChangePasswordInput,
   CreateAnnouncementInput,
   CreateAssignmentInput,
+  CreateEventRequestInput,
   DayOrderIndex,
+  EventItemModel,
+  EventQueryFilters,
   FacultyAttendanceRosterRow,
   FacultyPendingReviewItem,
   LowAttendanceStudentItem,
@@ -183,4 +186,12 @@ export interface AnnouncementRepository {
   listNotifications?(): Promise<readonly NotificationItemModel[]>;
   markNotificationAsRead?(notificationId: string): Promise<void>;
   markAllNotificationsRead?(): Promise<void>;
+}
+
+export interface EventRepository {
+  listEvents(filters?: EventQueryFilters): Promise<readonly EventItemModel[]>;
+  getTodayEvents(date?: string): Promise<readonly EventItemModel[]>;
+  getEventById(eventId: string): Promise<EventItemModel>;
+  createEventRequest?(input: CreateEventRequestInput): Promise<EventItemModel>;
+  listClassOptions?(): Promise<readonly CourseSelectOption[]>;
 }

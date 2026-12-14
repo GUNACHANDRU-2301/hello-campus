@@ -24,6 +24,16 @@ export type AppStackParamList = {
   Materials: { readonly initialMode?: 'browse' | 'upload' } | undefined;
   Announcements:
     { readonly initialSection?: 'announcements' | 'notifications' | 'create' } | undefined;
+  Events:
+    | {
+        readonly initialTab?: 'today' | 'upcoming' | 'past' | 'requests';
+        readonly openCreate?: boolean;
+      }
+    | undefined;
+  EventDetails: {
+    readonly eventId: string;
+    readonly initialEvent?: import('../repositories/types').EventItemModel;
+  };
   ProfileSettings: undefined;
   DesignSystem: undefined;
 };

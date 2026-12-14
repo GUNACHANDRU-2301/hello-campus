@@ -24,6 +24,18 @@ export type {
   FacultyTodayAttendanceSession,
   LowAttendanceStudentItem,
 } from './attendanceModels';
+export type {
+  CreateEventRequestInput,
+  EventAttachmentItem,
+  EventCategory,
+  EventItemModel,
+  EventListFilter,
+  EventLiveStatus,
+  EventPosterItem,
+  EventQueryFilters,
+  EventVisibility,
+  EventWorkflowStatus,
+} from './eventModels';
 
 export type DayOrderIndex = number; // 1..CAMPUS_RULES.dayOrderCycleLength
 

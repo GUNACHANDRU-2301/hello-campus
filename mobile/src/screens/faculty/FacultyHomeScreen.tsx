@@ -41,6 +41,7 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
   const bottomPadding = useTabBarBottomPadding(spacing[20]);
 
   const {
+    now,
     greetingHeadline,
     greetingSubtitle,
     isSampleActive,
@@ -133,6 +134,7 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
             data={data}
             visibleClasses={visibleClasses}
             currentPeriodNumber={currentPeriodNumber}
+            now={now}
             totalPendingSubmissions={totalPendingSubmissions}
             onMarkAttendance={(sessionId) =>
               nav.navigate(
@@ -148,6 +150,11 @@ export function FacultyHomeScreen({ repositories, isOffline = false }: FacultyHo
             onOpenClasses={() => nav.navigate('ClassesTab')}
             onOpenAssignments={() => nav.navigate('FacultyAssignmentsTab')}
             onOpenAnnouncements={() => nav.navigate('Announcements')}
+            onOpenEvents={() => nav.navigate('Events', { initialTab: 'today' })}
+            onOpenEventDetails={(ev) =>
+              nav.navigate('EventDetails', { eventId: ev.id, initialEvent: ev })
+            }
+            onRetryEvents={() => void refetch()}
           />
         ) : null}
       </ScrollView>

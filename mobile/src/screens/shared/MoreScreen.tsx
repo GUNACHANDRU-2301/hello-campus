@@ -73,6 +73,17 @@ export function MoreScreen() {
       <AnimatedEntrance index={1}>
         <Card variant="elevated" padding={12}>
           <ListItem
+            leadingIcon="calendar"
+            leadingBgColor={colors.accentSubtle}
+            leadingIconColor={colors.accentText}
+            title="Campus Events"
+            subtitle="Today's highlights, upcoming schedule, and details"
+            showChevron
+            onPress={() => navigation.navigate('Events')}
+            testID="more-events-item"
+          />
+          <Divider />
+          <ListItem
             leadingIcon="folder-open"
             leadingBgColor={colors.semantic.info.bg}
             leadingIconColor={colors.semantic.info.fg}

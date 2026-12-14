@@ -85,6 +85,14 @@ export function AnnouncementsScreen({
       onOpenRelated(item.targetKind, item.targetId);
       return;
     }
+    if (item.targetKind === 'event') {
+      if (item.targetId) {
+        nav.navigate('EventDetails', { eventId: item.targetId });
+      } else {
+        nav.navigate('Events');
+      }
+      return;
+    }
     if (item.targetKind === 'materials') {
       nav.navigate('Materials');
       return;

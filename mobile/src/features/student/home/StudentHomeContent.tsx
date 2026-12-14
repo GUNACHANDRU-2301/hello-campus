@@ -14,8 +14,13 @@ import {
   VStack,
 } from '../../../components';
 import { CAMPUS_RULES } from '../../../config/campusRules';
-import type { TimetableConfig, TimetableSlotItem } from '../../../repositories/types';
+import type {
+  EventItemModel,
+  TimetableConfig,
+  TimetableSlotItem,
+} from '../../../repositories/types';
 import { useTheme } from '../../../theme';
+import { TodayEventsHomeSection } from '../../events/TodayEventsHomeSection';
 import { formatShortMonthDay } from '../../shared/dateFormat';
 import type { LiveScheduleSummary } from '../../timetable/liveSchedule';
 import type { StudentHomePayload } from './devFixtures';
@@ -27,10 +32,14 @@ export interface StudentHomeContentProps {
   readonly visibleSlots: readonly TimetableSlotItem[];
   readonly nextClass: TimetableSlotItem | null;
   readonly liveSchedule: LiveScheduleSummary;
+  readonly now?: Date;
   readonly onOpenTimetable: () => void;
   readonly onOpenAttendance: () => void;
   readonly onOpenAssignments: () => void;
   readonly onOpenAnnouncements: () => void;
+  readonly onOpenEvents?: () => void;
+  readonly onOpenEventDetails?: (event: EventItemModel) => void;
+  readonly onRetryEvents?: () => void;
 }
 
 /** Presentational sections for Student Home driven purely by repository data and live IST clock. */
@@ -40,10 +49,14 @@ export function StudentHomeContent({
   visibleSlots,
   nextClass,
   liveSchedule,
+  now = new Date(),
   onOpenTimetable,
   onOpenAttendance,
   onOpenAssignments,
   onOpenAnnouncements,
+  onOpenEvents,
+  onOpenEventDetails,
+  onRetryEvents,
 }: StudentHomeContentProps) {
   const { theme } = useTheme();
   const { colors, radii, spacing } = theme;
@@ -60,6 +73,20 @@ export function StudentHomeContent({
         liveSchedule={liveSchedule}
         onOpenTimetable={onOpenTimetable}
       />
+
+      {onOpenEvents ? (
+        <AnimatedEntrance index={1}>
+          <TodayEventsHomeSection
+            events={data.todayEvents ?? []}
+            now={now}
+            errorMessage={data.todayEventsError ?? null}
+            onRetry={onRetryEvents}
+            onViewAll={onOpenEvents}
+            onOpenEvent={(ev) => onOpenEventDetails?.(ev)}
+            testIDPrefix="student-today-events"
+          />
+        </AnimatedEntrance>
+      ) : null}
 
       <AnimatedEntrance index={2}>
         <VStack gap={8}>
