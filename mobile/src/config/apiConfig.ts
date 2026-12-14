@@ -1,5 +1,6 @@
 export const COLD_START_NOTICE_DELAY_MS = 2500;
 export const API_REQUEST_TIMEOUT_MS = 20000;
+export const REFRESH_REQUEST_TIMEOUT_MS = 45000;
 
 /**
  * Validates and normalizes `EXPO_PUBLIC_API_BASE_URL`.

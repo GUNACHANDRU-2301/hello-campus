@@ -129,7 +129,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use(createCorsMiddleware(env));
   app.use(express.json({ limit: '1mb' }));
 
-  const { globalLimiter, authLimiter } = createRateLimiters(env);
+  const { globalLimiter, authLimiter, refreshLimiter } = createRateLimiters(env);
   app.use(globalLimiter);
 
   const fcmClient = deps.fcmClient ?? createFcmMessagingClient(env, logger);
@@ -152,6 +152,7 @@ export function createApp(deps: AppDependencies): Express {
     storage,
     requireAuth: createAuthMiddleware(authRepo, env),
     authLimiter,
+    refreshLimiter,
     healthRepo: deps.healthRepo ?? createHealthRepository(prisma!),
     authRepo,
     rolesRepo: deps.rolesRepo ?? createRolesRepository(prisma!),

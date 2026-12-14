@@ -59,6 +59,10 @@ export interface AuthRepository {
   login(identifier: string, password: string): Promise<AuthSession>;
   logout(): Promise<void>;
   getCurrentSession(): Promise<AuthSession | null>;
+  verifyCurrentSession?(): Promise<{
+    readonly session: AuthSession;
+    readonly verified: boolean;
+  } | null>;
   supportsPasswordReset(): boolean;
   changePassword?(input: ChangePasswordInput): Promise<void>;
 }

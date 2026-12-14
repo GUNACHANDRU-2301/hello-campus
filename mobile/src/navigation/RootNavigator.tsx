@@ -6,7 +6,15 @@ import {
   useNavigationContainerRef,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { OfflineBanner } from '../components/feedback/OfflineBanner';
+import { Text } from '../components/primitives/Text';
+import { revalidateStoredSession } from '../features/auth/useSessionLifecycle';
+import { defaultAuthRepository } from '../repositories/authRepository';
 
 import { AdminWebPortalScreen } from '../screens/admin/AdminWebPortalScreen';
 import { ForcePasswordChangeScreen } from '../screens/auth/ForcePasswordChangeScreen';
@@ -64,7 +72,12 @@ function RoleStack({ tabs }: { readonly tabs: React.ComponentType }) {
  */
 export function RootNavigator() {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const session = useSessionStore((s) => s.session);
+  const isDevPreview = useSessionStore((s) => s.isDevPreview);
+  const sessionStatus = useSessionStore((s) => s.sessionStatus);
+  const isSessionOffline = useSessionStore((s) => s.isSessionOffline);
   const navigationRef = useNavigationContainerRef<AppStackParamList>();
   const [isNavReady, setIsNavReady] = useState(false);
 
@@ -86,25 +99,71 @@ export function RootNavigator() {
     };
   }, [isDark, theme]);
 
+  if (sessionStatus === 'hydrating' && !session) {
+    return (
+      <View
+        testID="session-hydrating-screen"
+        style={[styles.hydratingContainer, { backgroundColor: theme.colors.background }]}
+      >
+        <ActivityIndicator size="large" color={theme.colors.accent} />
+        <Text variant="bodySmall" color={theme.colors.textSecondary}>
+          Restoring session...
+        </Text>
+      </View>
+    );
+  }
+
   const role = session?.user.role;
+  const showOfflineSessionBanner = Boolean(session && isSessionOffline && !isDevPreview);
 
   return (
-    <NavigationContainer
-      ref={navigationRef}
-      onReady={() => setIsNavReady(true)}
-      theme={navTheme}
-    >
-      {!session ? (
-        <AuthStack />
-      ) : session.user.mustRotatePassword ? (
-        <ForcePasswordChangeScreen />
-      ) : role === 'admin' ? (
-        <AdminWebPortalScreen />
-      ) : role === 'faculty' ? (
-        <RoleStack tabs={FacultyTabs} />
-      ) : (
-        <RoleStack tabs={StudentTabs} />
-      )}
-    </NavigationContainer>
+    <View style={styles.root}>
+      {showOfflineSessionBanner ? (
+        <View
+          style={{
+            paddingTop: insets.top + theme.spacing[8],
+            paddingHorizontal: theme.spacing[16],
+            paddingBottom: theme.spacing[8],
+            backgroundColor: theme.colors.background,
+          }}
+        >
+          <OfflineBanner
+            testID="session-offline-banner"
+            visible
+            message="Reconnecting to campus servers. Showing saved offline session."
+            onRetry={() => void revalidateStoredSession(defaultAuthRepository, queryClient)}
+          />
+        </View>
+      ) : null}
+      <NavigationContainer
+        ref={navigationRef}
+        onReady={() => setIsNavReady(true)}
+        theme={navTheme}
+      >
+        {!session ? (
+          <AuthStack />
+        ) : session.user.mustRotatePassword ? (
+          <ForcePasswordChangeScreen />
+        ) : role === 'admin' ? (
+          <AdminWebPortalScreen />
+        ) : role === 'faculty' ? (
+          <RoleStack tabs={FacultyTabs} />
+        ) : (
+          <RoleStack tabs={StudentTabs} />
+        )}
+      </NavigationContainer>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  hydratingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+});

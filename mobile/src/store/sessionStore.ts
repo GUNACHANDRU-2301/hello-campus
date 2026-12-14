@@ -2,10 +2,23 @@ import { create } from 'zustand';
 
 import type { AuthSession, UserRole } from '../repositories/types';
 
+export type SessionAuthStatus =
+  | 'hydrating'
+  | 'authenticated_verified'
+  | 'authenticated_cached'
+  | 'unauthenticated';
+
 export interface SessionState {
   readonly session: AuthSession | null;
   readonly isDevPreview: boolean;
-  readonly setSession: (session: AuthSession) => void;
+  readonly sessionStatus: SessionAuthStatus;
+  readonly isSessionOffline: boolean;
+  readonly authEpoch: number;
+  readonly setSession: (session: AuthSession, mode?: 'verified' | 'cached') => void;
+  readonly beginSessionHydration: () => void;
+  readonly markSessionVerified: (session: AuthSession) => void;
+  readonly markSessionOfflinePending: () => void;
+  readonly beginAuthTransition: () => number;
   readonly requirePasswordChange: () => void;
   readonly clearSession: () => void;
   /**
@@ -51,7 +64,41 @@ const DEV_PREVIEW_USERS: Record<UserRole, AuthSession> = {
 export const useSessionStore = create<SessionState>((set) => ({
   session: null,
   isDevPreview: false,
-  setSession: (session) => set({ session, isDevPreview: false }),
+  sessionStatus: 'unauthenticated',
+  isSessionOffline: false,
+  authEpoch: 0,
+  setSession: (session, mode = 'verified') =>
+    set({
+      session,
+      isDevPreview: false,
+      sessionStatus: mode === 'cached' ? 'authenticated_cached' : 'authenticated_verified',
+      isSessionOffline: mode === 'cached',
+    }),
+  beginSessionHydration: () => set({ sessionStatus: 'hydrating' }),
+  markSessionVerified: (session) =>
+    set({
+      session,
+      isDevPreview: false,
+      sessionStatus: 'authenticated_verified',
+      isSessionOffline: false,
+    }),
+  markSessionOfflinePending: () =>
+    set((state) =>
+      state.session
+        ? {
+            sessionStatus: 'authenticated_cached',
+            isSessionOffline: true,
+          }
+        : state
+    ),
+  beginAuthTransition: () => {
+    let nextEpoch = 0;
+    set((state) => {
+      nextEpoch = state.authEpoch + 1;
+      return { authEpoch: nextEpoch };
+    });
+    return nextEpoch;
+  },
   requirePasswordChange: () =>
     set((state) =>
       state.session
@@ -64,15 +111,33 @@ export const useSessionStore = create<SessionState>((set) => ({
           }
         : state
     ),
-  clearSession: () => set({ session: null, isDevPreview: false }),
+  clearSession: () =>
+    set((state) => ({
+      session: null,
+      isDevPreview: false,
+      sessionStatus: 'unauthenticated',
+      isSessionOffline: false,
+      authEpoch: state.authEpoch + 1,
+    })),
   setDevPreviewRole: (role) => {
     if (!__DEV__) {
       return;
     }
     if (role === null) {
-      set({ session: null, isDevPreview: false });
+      set((state) => ({
+        session: null,
+        isDevPreview: false,
+        sessionStatus: 'unauthenticated',
+        isSessionOffline: false,
+        authEpoch: state.authEpoch + 1,
+      }));
       return;
     }
-    set({ session: DEV_PREVIEW_USERS[role], isDevPreview: true });
+    set({
+      session: DEV_PREVIEW_USERS[role],
+      isDevPreview: true,
+      sessionStatus: 'authenticated_verified',
+      isSessionOffline: false,
+    });
   },
 }));

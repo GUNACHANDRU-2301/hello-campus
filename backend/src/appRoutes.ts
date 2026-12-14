@@ -75,6 +75,7 @@ export interface DomainRouteRepos {
   readonly storage: StorageProvider;
   readonly requireAuth: RequestHandler;
   readonly authLimiter: RequestHandler;
+  readonly refreshLimiter?: RequestHandler;
   readonly healthRepo: HealthRepository;
   readonly authRepo: AuthRepository;
   readonly rolesRepo: RolesRepository;
@@ -114,6 +115,7 @@ export function mountDomainRoutes(app: Express, r: DomainRouteRepos): void {
     createAuthRoutes(createAuthController(createAuthService(r.authRepo, r.env)), {
       requireAuth: r.requireAuth,
       authLimiter: r.authLimiter,
+      refreshLimiter: r.refreshLimiter,
     })
   );
   app.use(

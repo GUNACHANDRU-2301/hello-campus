@@ -94,6 +94,54 @@ export async function createIntegrationRepositories() {
       }
       return this.createRefreshToken(nextToken).then(() => undefined);
     },
+    rotateRefreshTokenAtomically(params) {
+      // Synchronous check + mutate ensures concurrent in-memory requests serialize cleanly.
+      const stored = [...state.tokens.values()].find((t) => t.tokenHash === params.tokenHash);
+      if (!stored) return Promise.resolve({ status: 'NOT_FOUND' as const });
+
+      const now = new Date();
+      if (stored.revokedAt !== null || stored.replacedById !== null) {
+        for (const [id, row] of state.tokens.entries()) {
+          if (row.familyId === stored.familyId && !row.revokedAt) {
+            state.tokens.set(id, { ...row, revokedAt: now });
+          }
+        }
+        state.audits.push({
+          action: 'REFRESH_TOKEN_REUSE_DETECTED',
+          actorUserId: stored.userId,
+          targetId: stored.familyId,
+        });
+        return Promise.resolve({ status: 'REUSE_DETECTED' as const, stored });
+      }
+
+      if (stored.expiresAt.getTime() <= now.getTime()) {
+        state.tokens.set(stored.id, { ...stored, revokedAt: now });
+        return Promise.resolve({ status: 'EXPIRED' as const, stored });
+      }
+
+      const user = state.users.get(stored.userId);
+      if (!user || !user.isActive) {
+        for (const [id, row] of state.tokens.entries()) {
+          if (row.familyId === stored.familyId && !row.revokedAt) {
+            state.tokens.set(id, { ...row, revokedAt: now });
+          }
+        }
+        return Promise.resolve({ status: 'USER_INACTIVE' as const, stored });
+      }
+
+      state.tokens.set(stored.id, { ...stored, revokedAt: now, replacedById: params.nextToken.id });
+      state.tokens.set(params.nextToken.id, {
+        id: params.nextToken.id,
+        userId: user.id,
+        familyId: stored.familyId,
+        tokenHash: params.nextToken.tokenHash,
+        replacedById: null,
+        expiresAt: params.nextToken.expiresAt,
+        revokedAt: null,
+        deviceLabel: params.deviceLabel ?? stored.deviceLabel ?? null,
+      });
+      return Promise.resolve({ status: 'ROTATED' as const, user });
+    },
     revokeTokenById(tokenId) {
       const row = state.tokens.get(tokenId);
       if (row && !row.revokedAt) state.tokens.set(tokenId, { ...row, revokedAt: new Date() });

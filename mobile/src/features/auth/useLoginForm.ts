@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 
 import { BackendNotConnectedError, defaultAuthRepository } from '../../repositories/authRepository';
@@ -33,6 +33,7 @@ export function validateLoginFields(identifier: string, password: string): Login
  * Form state, validation, and AuthRepository login mutation hook for LoginScreen.
  */
 export function useLoginForm(repository: AuthRepository = defaultAuthRepository) {
+  const queryClient = useQueryClient();
   const setSession = useSessionStore((s) => s.setSession);
   const [identifier, setIdentifierState] = useState('');
   const [password, setPasswordState] = useState('');
@@ -45,7 +46,8 @@ export function useLoginForm(repository: AuthRepository = defaultAuthRepository)
       repository.login(vars.identifier.trim(), vars.password),
     onSuccess: (session) => {
       setSubmitError(null);
-      setSession(session);
+      queryClient.clear();
+      setSession(session, 'verified');
     },
     onError: (err: unknown) => {
       const title =

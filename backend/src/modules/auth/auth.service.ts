@@ -141,6 +141,44 @@ export function createAuthService(
 
     async refresh(input, requestId) {
       const tokenHash = hashOpaqueToken(input.refreshToken);
+      const nextRawRefresh = generateOpaqueToken();
+      const nextTokenData = {
+        id: generateUuid(),
+        tokenHash: hashOpaqueToken(nextRawRefresh),
+        expiresAt: computeRefreshExpiry(env.jwtRefreshTtlDays),
+      };
+
+      if (repo.rotateRefreshTokenAtomically) {
+        const result = await repo.rotateRefreshTokenAtomically({
+          tokenHash,
+          nextToken: nextTokenData,
+          deviceLabel: input.deviceLabel ?? null,
+          requestId,
+        });
+
+        switch (result.status) {
+          case 'NOT_FOUND':
+            throw new UnauthorizedError('Invalid refresh token');
+          case 'REUSE_DETECTED':
+            throw new UnauthorizedError('Refresh token reuse detected. Session family revoked');
+          case 'EXPIRED':
+            throw new UnauthorizedError('Refresh token expired');
+          case 'USER_INACTIVE':
+            throw new ForbiddenError('Account is inactive or unavailable');
+          case 'ROTATED': {
+            const accessToken = signAccessToken(
+              {
+                userId: result.user.id,
+                tokenVersion: result.user.tokenVersion,
+                roles: result.user.roles,
+              },
+              env
+            );
+            return buildAuthResponse(result.user, accessToken, nextRawRefresh, env.jwtAccessTtl);
+          }
+        }
+      }
+
       const stored = await repo.findRefreshTokenByHash(tokenHash);
       if (!stored) {
         throw new UnauthorizedError('Invalid refresh token');
@@ -170,13 +208,10 @@ export function createAuthService(
         throw new ForbiddenError('Account is inactive or unavailable');
       }
 
-      const nextRawRefresh = generateOpaqueToken();
       await repo.rotateRefreshToken(stored.id, {
-        id: generateUuid(),
+        ...nextTokenData,
         userId: user.id,
         familyId: stored.familyId,
-        tokenHash: hashOpaqueToken(nextRawRefresh),
-        expiresAt: computeRefreshExpiry(env.jwtRefreshTtlDays),
         deviceLabel: input.deviceLabel ?? stored.deviceLabel,
       });
 

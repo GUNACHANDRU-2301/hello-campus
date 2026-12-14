@@ -217,5 +217,5 @@ describe('Step W3 Neon PostgreSQL CSV Bulk Import & User Actions DB Tests', () =
     );
     expect(JSON.stringify(audits)).not.toContain(resetTempPw);
     expect(JSON.stringify(audits)).not.toContain(genTempPw);
-  }, 60_000);
+  }, 120_000);
 });

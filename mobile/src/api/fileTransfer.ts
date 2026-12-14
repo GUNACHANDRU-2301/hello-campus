@@ -61,8 +61,10 @@ export async function downloadAndOpenAuthorizedFile(
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
-    if (msg.includes('401')) {
-      const nextToken = await refreshAccessTokenOnce();
+    const is401 =
+      (err instanceof ApiHttpError && err.statusCode === 401) || msg.includes('401');
+    if (is401) {
+      const nextToken = await refreshAccessTokenOnce(token);
       if (!nextToken) {
         throw new ApiHttpError(401, 'UNAUTHORIZED', 'Session expired. Please sign in again.');
       }

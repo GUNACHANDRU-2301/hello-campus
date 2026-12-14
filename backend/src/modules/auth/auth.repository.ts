@@ -1,7 +1,14 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
 import { mapUserRecord, userWithRolesInclude } from './auth.mapper';
+import {
+  type AtomicRefreshRotationParams,
+  type AtomicRefreshRotationResult,
+  revokeUserTokensInTx,
+  rotateRefreshTokenInTx,
+} from './auth.refreshRotation';
 import type { RefreshTokenRecord, UserWithPasswordRecord } from './auth.types';
+import { acquireSortedAdvisoryXactLocks } from '../../lib/pgAdvisoryLock';
 
 export interface CreateRefreshTokenData {
   readonly id: string;
@@ -31,6 +38,9 @@ export interface AuthRepository {
   createRefreshToken(data: CreateRefreshTokenData): Promise<RefreshTokenRecord>;
   findRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
   rotateRefreshToken(oldTokenId: string, nextToken: CreateRefreshTokenData): Promise<void>;
+  rotateRefreshTokenAtomically?(
+    params: AtomicRefreshRotationParams
+  ): Promise<AtomicRefreshRotationResult>;
   revokeTokenById(tokenId: string): Promise<void>;
   revokeTokenFamily(familyId: string): Promise<void>;
   revokeAllUserSessionsAndUpdatePassword(userId: string, newPasswordHash: string): Promise<void>;
@@ -147,6 +157,10 @@ export function createAuthRepository(prisma: PrismaClient): AuthRepository {
       ]);
     },
 
+    rotateRefreshTokenAtomically(params) {
+      return rotateRefreshTokenInTx(prisma, params);
+    },
+
     async revokeTokenById(tokenId) {
       await prisma.refreshToken.updateMany({
         where: { id: tokenId, revokedAt: null },
@@ -155,40 +169,21 @@ export function createAuthRepository(prisma: PrismaClient): AuthRepository {
     },
 
     async revokeTokenFamily(familyId) {
-      await prisma.refreshToken.updateMany({
-        where: { familyId, revokedAt: null },
-        data: { revokedAt: new Date() },
+      await prisma.$transaction(async (tx) => {
+        await acquireSortedAdvisoryXactLocks(tx, [`auth-refresh:family:${familyId}`]);
+        await tx.refreshToken.updateMany({
+          where: { familyId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
       });
     },
 
-    async revokeAllUserSessionsAndUpdatePassword(userId, newPasswordHash) {
-      await prisma.$transaction([
-        prisma.user.update({
-          where: { id: userId },
-          data: {
-            passwordHash: newPasswordHash,
-            mustRotatePassword: false,
-            tokenVersion: { increment: 1 },
-          },
-        }),
-        prisma.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        }),
-      ]);
+    revokeAllUserSessionsAndUpdatePassword(userId, newPasswordHash) {
+      return revokeUserTokensInTx(prisma, userId, newPasswordHash);
     },
 
-    async revokeAllUserTokens(userId) {
-      await prisma.$transaction([
-        prisma.user.update({
-          where: { id: userId },
-          data: { tokenVersion: { increment: 1 } },
-        }),
-        prisma.refreshToken.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        }),
-      ]);
+    revokeAllUserTokens(userId) {
+      return revokeUserTokensInTx(prisma, userId);
     },
 
     async recordAudit(data) {

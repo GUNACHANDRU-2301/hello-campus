@@ -57,6 +57,7 @@ const envSchema = z
       .default(15 * 60 * 1000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(300),
     AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(15),
+    REFRESH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).default(60),
     STORAGE_PROVIDER: z.enum(['local', 'r2']).default('local'),
     UPLOAD_DIR: z.string().trim().min(1).default('./uploads'),
     MAX_UPLOAD_BYTES: z.coerce
@@ -150,6 +151,7 @@ export interface AppEnv {
   readonly rateLimitWindowMs: number;
   readonly rateLimitMaxRequests: number;
   readonly authRateLimitMaxRequests: number;
+  readonly refreshRateLimitMaxRequests?: number;
   readonly storageProvider?: StorageProviderKind;
   readonly uploadDir: string;
   readonly maxUploadBytes: number;
@@ -194,6 +196,7 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
     rateLimitWindowMs: d.RATE_LIMIT_WINDOW_MS,
     rateLimitMaxRequests: d.RATE_LIMIT_MAX_REQUESTS,
     authRateLimitMaxRequests: d.AUTH_RATE_LIMIT_MAX_REQUESTS,
+    refreshRateLimitMaxRequests: d.REFRESH_RATE_LIMIT_MAX_REQUESTS,
     storageProvider: d.STORAGE_PROVIDER,
     uploadDir: path.resolve(d.UPLOAD_DIR),
     maxUploadBytes: d.MAX_UPLOAD_BYTES,

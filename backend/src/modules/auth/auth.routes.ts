@@ -9,14 +9,16 @@ export function createAuthRoutes(
   deps: {
     readonly requireAuth: RequestHandler;
     readonly authLimiter: RequestHandler;
+    readonly refreshLimiter?: RequestHandler;
   }
 ): Router {
   const router = Router();
+  const refreshRateLimit = deps.refreshLimiter ?? deps.authLimiter;
 
   router.post('/login', deps.authLimiter, validateRequest({ body: loginSchema }), controller.login);
   router.post(
     '/refresh',
-    deps.authLimiter,
+    refreshRateLimit,
     validateRequest({ body: refreshSchema }),
     controller.refresh
   );

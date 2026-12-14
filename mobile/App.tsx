@@ -11,13 +11,11 @@ import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from './src/components';
-import { getApiBaseUrl } from './src/config/apiConfig';
 import { createAppQueryClient } from './src/config/queryClient';
+import { useSessionLifecycle } from './src/features/auth/useSessionLifecycle';
 import { RootNavigator } from './src/navigation/RootNavigator';
-import { defaultAuthRepository } from './src/repositories/authRepository';
 import { configureForegroundNotificationHandler } from './src/services/pushNotifications';
 import { useFcmRegistrationLifecycle } from './src/services/usePushNotificationsLifecycle';
-import { useSessionStore } from './src/store/sessionStore';
 import { ThemeProvider } from './src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -30,6 +28,7 @@ const queryClient = createAppQueryClient();
 
 export default function App() {
   useFcmRegistrationLifecycle(queryClient);
+  useSessionLifecycle(queryClient);
 
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
@@ -37,24 +36,6 @@ export default function App() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
-
-  useEffect(() => {
-    if (!getApiBaseUrl()) return;
-    let active = true;
-    defaultAuthRepository
-      .getCurrentSession()
-      .then((restored) => {
-        if (active && restored && !useSessionStore.getState().session) {
-          useSessionStore.getState().setSession(restored);
-        }
-      })
-      .catch(() => {
-        // Invalid/unreachable session keeps user on Login safely.
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {

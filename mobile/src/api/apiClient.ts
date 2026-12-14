@@ -1,13 +1,27 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import {
   API_REQUEST_TIMEOUT_MS,
   COLD_START_NOTICE_DELAY_MS,
   getApiBaseUrl,
+  REFRESH_REQUEST_TIMEOUT_MS,
 } from '../config/apiConfig';
 import { useSessionStore } from '../store/sessionStore';
 import { useUiStore } from '../store/uiStore';
 import { ApiHttpError, BackendNotConnectedError } from './apiErrors';
+import {
+  isSafeRetryableRefreshStatus,
+  isTerminalRefreshHttpError,
+  parseRetryAfterMs,
+} from './authErrorClassification';
 import { type BackendLoginResponseDto, mapBackendUserToSession } from './authMapper';
-import { clearTokens, getAccessToken, getRefreshToken, saveTokenPair } from './tokenStorage';
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  savePersistedSessionUser,
+  saveTokenPair,
+} from './tokenStorage';
 
 export interface ApiRequestOptions {
   readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -18,6 +32,12 @@ export interface ApiRequestOptions {
 
 let inFlightRefresh: Promise<string | null> | null = null;
 let wakingRequestsCount = 0;
+let connectivityRecoveryListener: (() => void) | null = null;
+
+/** Registers an app-level session verification callback invoked when connectivity returns. */
+export function registerAuthConnectivityRecoveryListener(listener: (() => void) | null): void {
+  connectivityRecoveryListener = listener;
+}
 
 function beginColdStartWatch(): () => void {
   let triggered = false;
@@ -76,10 +96,15 @@ function formatNetworkFailureMessage(baseUrl: string, err: unknown): string {
   return 'Server not connected. Check backend availability and network connection.';
 }
 
-async function rawFetch(baseUrl: string, path: string, init: RequestInit): Promise<Response> {
+async function rawFetch(
+  baseUrl: string,
+  path: string,
+  init: RequestInit,
+  timeoutMs: number = API_REQUEST_TIMEOUT_MS
+): Promise<Response> {
   const stopWatch = beginColdStartWatch();
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     return await fetch(`${baseUrl}${path}`, { ...init, signal: controller.signal });
@@ -92,42 +117,101 @@ async function rawFetch(baseUrl: string, path: string, init: RequestInit): Promi
 }
 
 async function forceClearSession(): Promise<void> {
-  await clearTokens();
+  await Promise.all([
+    clearTokens(),
+    AsyncStorage.removeItem('hello_campus.cached_profile').catch(() => undefined),
+  ]);
   useSessionStore.getState().clearSession();
 }
 
+function postRefreshRequest(baseUrl: string, refreshToken: string): Promise<Response> {
+  return rawFetch(
+    baseUrl,
+    '/api/v1/auth/refresh',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    },
+    REFRESH_REQUEST_TIMEOUT_MS
+  );
+}
+
 async function performRefreshWithRotation(baseUrl: string): Promise<string | null> {
+  const startEpoch = useSessionStore.getState().authEpoch;
   const refreshToken = await getRefreshToken();
   if (!refreshToken) {
-    await forceClearSession();
+    if (useSessionStore.getState().authEpoch === startEpoch) {
+      await forceClearSession();
+    }
     return null;
   }
 
   let res: Response;
   try {
-    res = await rawFetch(baseUrl, '/api/v1/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
+    res = await postRefreshRequest(baseUrl, refreshToken);
+    if (!res.ok && isSafeRetryableRefreshStatus(res.status)) {
+      const waitMs = parseRetryAfterMs(res.headers?.get?.('retry-after'));
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, waitMs);
+      });
+      if (
+        useSessionStore.getState().authEpoch !== startEpoch ||
+        (await getRefreshToken()) !== refreshToken
+      ) {
+        return null;
+      }
+      res = await postRefreshRequest(baseUrl, refreshToken);
+    }
   } catch (err) {
-    await forceClearSession();
+    // Transient network/timeout outage must never wipe valid saved credentials.
+    if (useSessionStore.getState().authEpoch === startEpoch) {
+      useSessionStore.getState().markSessionOfflinePending();
+    }
     throw err;
   }
 
+  if (useSessionStore.getState().authEpoch !== startEpoch) {
+    return null;
+  }
+
   if (!res.ok) {
-    await forceClearSession();
     const errInfo = await parseErrorEnvelope(res);
+    if (isTerminalRefreshHttpError(res.status, errInfo.code)) {
+      await forceClearSession();
+    } else {
+      useSessionStore.getState().markSessionOfflinePending();
+    }
     throw new ApiHttpError(res.status, errInfo.code, errInfo.message);
   }
 
   const data = (await res.json()) as BackendLoginResponseDto;
-  await saveTokenPair({ accessToken: data.accessToken, refreshToken: data.refreshToken });
-  useSessionStore.getState().setSession(mapBackendUserToSession(data.user, data.accessToken));
+  if (useSessionStore.getState().authEpoch !== startEpoch) {
+    return null;
+  }
+
+  const nextSession = mapBackendUserToSession(data.user, data.accessToken);
+  const isEpochStale = () => useSessionStore.getState().authEpoch !== startEpoch;
+  const [tokensSaved] = await Promise.all([
+    saveTokenPair({ accessToken: data.accessToken, refreshToken: data.refreshToken }, isEpochStale),
+    savePersistedSessionUser(nextSession.user, isEpochStale),
+  ]);
+  if (!tokensSaved || isEpochStale()) {
+    await forceClearSession();
+    return null;
+  }
+  useSessionStore.getState().markSessionVerified(nextSession);
   return data.accessToken;
 }
 
-function refreshSessionOnce(baseUrl: string): Promise<string | null> {
+async function refreshSessionOnce(
+  baseUrl: string,
+  failedAccessToken?: string
+): Promise<string | null> {
+  const latestAccess = await getAccessToken();
+  if (failedAccessToken && latestAccess && latestAccess !== failedAccessToken) {
+    return latestAccess;
+  }
   if (!inFlightRefresh) {
     inFlightRefresh = performRefreshWithRotation(baseUrl).finally(() => {
       inFlightRefresh = null;
@@ -136,10 +220,10 @@ function refreshSessionOnce(baseUrl: string): Promise<string | null> {
   return inFlightRefresh;
 }
 
-export function refreshAccessTokenOnce(): Promise<string | null> {
+export function refreshAccessTokenOnce(failedAccessToken?: string): Promise<string | null> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) return Promise.resolve(null);
-  return refreshSessionOnce(baseUrl);
+  return refreshSessionOnce(baseUrl, failedAccessToken);
 }
 
 /**
@@ -157,9 +241,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const requireAuth = options.auth !== false;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = isFormData ? {} : { 'Content-Type': 'application/json' };
+  let sentAccessToken: string | undefined;
   if (requireAuth) {
     const token = await getAccessToken();
     if (token) {
+      sentAccessToken = token;
       headers.Authorization = `Bearer ${token}`;
     }
   }
@@ -178,7 +264,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   });
 
   if (res.status === 401 && requireAuth && !options.isRetry) {
-    const nextToken = await refreshSessionOnce(baseUrl);
+    const nextToken = await refreshSessionOnce(baseUrl, sentAccessToken);
     if (!nextToken) {
       throw new ApiHttpError(401, 'UNAUTHORIZED', 'Session expired. Please sign in again.');
     }
@@ -191,6 +277,16 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       useSessionStore.getState().requirePasswordChange();
     }
     throw new ApiHttpError(res.status, errInfo.code, errInfo.message);
+  }
+
+  if (
+    requireAuth &&
+    path !== '/api/v1/auth/me' &&
+    path !== '/api/v1/auth/refresh' &&
+    path !== '/api/v1/auth/logout' &&
+    useSessionStore.getState().isSessionOffline
+  ) {
+    connectivityRecoveryListener?.();
   }
 
   if (res.status === 204) {

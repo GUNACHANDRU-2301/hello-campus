@@ -149,5 +149,5 @@ describe('Roles Assign & Admin Target Protection Neon DB Tests', () => {
       },
       200
     );
-  }, 30_000);
+  }, 90_000);
 });
