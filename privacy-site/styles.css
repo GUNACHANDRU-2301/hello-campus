@@ -153,6 +153,9 @@ code {
 }
 
 .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   background: transparent;
   color: var(--text-primary);
   border: 1px solid var(--border);

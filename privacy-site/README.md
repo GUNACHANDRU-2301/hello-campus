@@ -4,7 +4,7 @@ Static, zero-build, production-ready Privacy Policy site for **Hello Campus** (`
 
 ## Files
 
-- `index.html` — Complete, responsive Privacy Policy page (`Last Updated: December 10, 2026`).
+- `index.html` — Complete, responsive Privacy Policy page (`v1.1.0`, `Last Updated: December 14, 2026`).
 - `styles.css` — Hello Campus brand styling (`#B8F500`, `#F8F8F5`, `#171717`), Light & Dark themes, responsive desktop/tablet/mobile layout, print styles.
 - `script.js` — Lightweight external script for theme toggling (CSP-compliant, zero inline JS).
 - `netlify.toml` — Zero-build `publish = "."`, `/privacy` & `/privacy-policy` rewrites (`200`), and strict security headers.

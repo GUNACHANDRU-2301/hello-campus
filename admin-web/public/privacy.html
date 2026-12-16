@@ -261,7 +261,7 @@
           </div>
         </div>
         <div class="nav-links">
-          <span class="badge">Last updated: December 10, 2026</span>
+          <span class="badge">Last updated: December 14, 2026 &bull; v1.1.0</span>
           <a href="/delete-account.html">Account Deletion</a>
         </div>
       </div>
@@ -271,9 +271,9 @@
       <section class="hero">
         <h1>HELLO CAMPUS Privacy Policy</h1>
         <p class="muted">
-          Android package: <code>com.hellocampus.mobile</code> &bull; This
-          document describes implemented data handling only and does not
-          constitute legal advice.
+          App version: <code>1.1.0</code> &bull; Android package:
+          <code>com.hellocampus.mobile</code> &bull; This document describes
+          implemented data handling only and does not constitute legal advice.
         </p>
       </section>
 
@@ -281,74 +281,124 @@
         <h2><span class="num">01</span>Who We Are &amp; Scope</h2>
         <p>
           <strong>HELLO CAMPUS</strong> is a single-college campus management
-          application operated for
+          application (Android app and Admin Web portal) operated for
           <strong>RVS College of Arts and Science</strong>.
           Contact email:
           <a href="mailto:info@rvsgroup.com">info@rvsgroup.com</a>.
         </p>
         <p>
-          Accounts cannot be self-registered in the mobile app; all student,
-          faculty, HOD, and administrator accounts are created and managed by
-          authorized institution administrators.
+          Accounts cannot be self-registered in the mobile app or web portal;
+          all student, faculty, HOD, and administrator accounts are provisioned
+          and managed by authorized institution administrators.
         </p>
       </section>
 
       <section class="card" id="data-collected">
         <h2><span class="num">02</span>Data We Collect &amp; How It Is Stored</h2>
+        <p class="muted">
+          Categories distinguish required institutional account/academic data,
+          optional profile/event metadata, and local device-only preferences.
+        </p>
         <ul>
           <li>
-            <strong>Identity &amp; Account Records:</strong> Full name, email
-            address, Student Register / Roll Number or Faculty Staff ID, faculty
-            initials &amp; optional designation, department/class assignment,
-            role scope, and account status (active/deactivated, mandatory password
-            rotation flag, failed login attempt counter, lockout timestamp,
-            last login timestamp). <em>Note: No mobile phone number column exists in the current database schema.</em>
+            <strong>Mandatory Identity &amp; Account Records:</strong> Full name
+            (<code>fullName</code>), email address (<code>email</code>), Student
+            Register / Roll Number (<code>rollNumber</code>) or Faculty Staff ID
+            (<code>staffId</code>), faculty initials, department, class section,
+            academic batch and semester, role scope, and account status
+            (active/deactivated flag <code>isActive</code>, mandatory password
+            rotation flag, failed login counter, temporary lockout timestamp,
+            last login timestamp, and token version). Authorized administrators
+            within scope may apply controlled student name or register number
+            corrections without replacing the underlying academic record ID, with
+            all edits recorded in authentication audit logs
+            (<code>STUDENT_DETAILS_UPDATED</code>).
+            <em>Note: No mobile phone number column exists in the current database schema.</em>
           </li>
           <li>
-            <strong>Student Date of Birth:</strong> Collected when an
-            administrator creates a student account to derive the initial
-            onboarding password (<code>DDMMYYYY</code>, stored hashed in
+            <strong>Optional Student Date of Birth &amp; Faculty Designation:</strong>
+            Student date of birth (<code>students.date_of_birth</code>, optional)
+            may be recorded during onboarding to derive the initial password
+            (<code>DDMMYYYY</code>, stored as an Argon2id hash in
             <code>users.password_hash</code>) and to prevent reusing the date of
-            birth on password change. In the current PostgreSQL schema
-            (<code>students.date_of_birth</code>), the date of birth column is
-            stored in the database record, never returned in API profile or user
-            listing responses, and redacted from server logs.
+            birth on password change. It is never returned in API user profile
+            responses and is redacted from server logs. Faculty profiles also
+            include an optional academic designation field.
           </li>
           <li>
-            <strong>Academic Records:</strong> Published timetables, Day-Order
-            calendar dates, attendance sessions and student status records
-            (Present, Absent, Late, On Duty), assignments, student submissions
-            (submission timestamps, late flags, optional score labels/feedback),
-            private 1:1 student-faculty assignment comments, learning materials,
-            announcements, read receipts (<code>AnnouncementRead</code>), and
-            in-app notifications &amp; preference flags.
+            <strong>Academic &amp; Substitution Records:</strong> Published
+            timetables, Day-Order and holiday academic calendar dates, faculty
+            substitution assignments (linking timetable slot, academic date,
+            original faculty, substitute faculty, optional reason, creator/canceller,
+            and immutable substitution audit logs), attendance sessions and student
+            status records (Present, Absent, Late, On Duty), assignments, student
+            submissions (timestamps, late flags, optional score labels/feedback),
+            private 1:1 student-faculty assignment comments, and learning materials.
           </li>
           <li>
-            <strong>Uploaded Files &amp; Media:</strong> Uploaded assignment
-            briefs, student submissions, learning materials, and announcement
-            poster images store original filename, magic-byte-verified MIME type,
-            extension, byte size, SHA-256 checksum, uploader user ID, and
-            private storage key.
+            <strong>Announcements, Campus Events &amp; Read Receipts:</strong>
+            Campus, department, and class-targeted notices (with optional
+            multi-class targeting and verified HTTPS registration links),
+            centralized Campus Events (title, category, organizing department,
+            venue, start/end timestamps, all-day/multi-day schedules, optional
+            HTTPS registration link, workflow status from faculty submission
+            through HOD/Admin approval, postponement, or cancellation, and event
+            audit logs), announcement read receipts (<code>AnnouncementRead</code>),
+            and in-app notification records &amp; category preferences
+            (<code>announcements</code>, <code>assignments</code>,
+            <code>timetableAndAttendance</code>).
           </li>
           <li>
-            <strong>Authentication &amp; Security Audit Logs:</strong> Argon2id
-            password hashes (never plaintext passwords), SHA-256 hashed refresh
-            tokens with expiry/revocation state and optional non-hardware client
-            label (<code>deviceLabel</code>), <code>X-Request-Id</code> HTTP
-            telemetry (IP address, route, status, user-agent; credentials,
-            passwords, tokens, and dates of birth redacted), and immutable
-            authentication, attendance, timetable, content, and announcement audit
-            logs.
+            <strong>Uploaded Files, Posters &amp; Attachments:</strong>
+            Assignment briefs, student submissions, learning materials,
+            announcement images, announcement attachments (PDF, DOCX, XLSX, PPTX,
+            JPG, PNG; max 10 MB per file, up to 5 files), and campus event
+            posters/attachments store the original filename, magic-byte-verified
+            MIME type, extension, byte size, SHA-256 checksum, uploader user ID,
+            and private storage key. Uploaded files are delivered only through
+            authenticated, role- and audience-scoped API download endpoints.
+          </li>
+          <li>
+            <strong>Push Notification Tokens &amp; Device Labels (FCM):</strong>
+            When push notifications are enabled on Android (<code>POST_NOTIFICATIONS</code>
+            permission), the app obtains an active Firebase Cloud Messaging (FCM)
+            device token (<code>fcm_device_tokens</code>), platform identifier
+            (<code>android</code>/<code>ios</code>), and an optional device model
+            label (<code>Device.modelName ?? Device.deviceName</code>, truncated to
+            120 characters) to route campus alerts and deep links. Outbound
+            deliveries are queued reliably in <code>push_delivery_outbox</code>.
+            Tokens are invalidated/unregistered when a user signs out.
+          </li>
+          <li>
+            <strong>Authentication, Offline Continuity &amp; Audit Logs:</strong>
+            Argon2id password hashes, SHA-256 hashed refresh tokens (rotating
+            single-use tokens with expiry/revocation state and optional client
+            label), <code>expo-secure-store</code> token storage and minimal
+            offline session metadata (ID, full name, email, role, department,
+            optional class/roll or staff ID for offline launch continuity without
+            granting unverified privileged mutations), <code>X-Request-Id</code>
+            HTTP diagnostics (IP address, route, status, user-agent; credentials,
+            passwords, tokens, and dates of birth redacted), and audit logs
+            (authentication, attendance, timetable, content, announcements,
+            substitutions, and campus events).
+          </li>
+          <li>
+            <strong>Device-Local UI Preferences (Not Uploaded):</strong>
+            On mobile, Light/Dark/System theme mode
+            (<code>hello_campus.theme_mode</code>), customizable accent color
+            selection (<code>hello_campus.theme_accent</code>), notification prompt
+            state, and optional offline profile cache
+            (<code>hello_campus.cached_profile</code>) are stored locally in
+            <code>AsyncStorage</code>. Cached profile data and tokens are removed
+            on Sign Out or <em>Clear local cache</em>.
           </li>
           <li>
             <strong>What We Do NOT Collect (Verified in Mobile Code &amp; <code>package.json</code>):</strong>
             No GPS/location, no contacts, no live camera capture, no microphone
-            audio, no SMS/call logs, no advertising IDs, and no third-party ads,
-            analytics, or crash-reporting SDKs. Gallery image picker
-            (<code>expo-image-picker</code>) is opened only when faculty/staff
-            attach announcement posters, and system document picker
-            (<code>expo-document-picker</code>) opens only when users attach
-            submissions or materials.
+            audio, no SMS/call logs, no Android Advertising IDs (AAID), and no
+            third-party ads, behavioral analytics, or crash-reporting SDKs.
+            Gallery picker (<code>expo-image-picker</code>) and document picker
+            (<code>expo-document-picker</code>) open strictly on explicit user action.
           </li>
         </ul>
       </section>
@@ -356,26 +406,31 @@
       <section class="card" id="purpose-access">
         <h2><span class="num">03</span>Purpose, Visibility &amp; Data Sharing</h2>
         <p>
-          Data is used solely to run institutional campus academics and account
-          security. <strong>We never sell personal data and run no advertising.</strong>
+          Personal and academic data is processed solely for institutional campus
+          administration, academic workflows, user communication, push notification
+          delivery, account security, and app functionality/reliability.
+          <strong>We never sell personal data and run no advertising, analytics, or cross-app tracking.</strong>
         </p>
         <ul>
           <li>
             <strong>Students:</strong> View only their own class published
-            timetable, own attendance summary, own class assignments/materials,
-            own private 1:1 comment threads, own notifications, and authorized
-            audience announcements.
+            timetable (including active date-specific substitute faculty assignments),
+            own attendance summary, own class assignments/materials, own private
+            1:1 comment threads, own notifications, and authorized audience
+            announcements and published campus events.
           </li>
           <li>
-            <strong>Faculty:</strong> View timetables, rosters, submissions, and
-            messages scoped to classes and subjects they teach on published
-            timetables or content they authored.
+            <strong>Faculty:</strong> View timetables (including substitute or
+            substituted status), rosters, submissions, and messages scoped to
+            classes/subjects they teach or substitute on a given date, and submit
+            campus event requests for authorized approval (no self-approval).
           </li>
           <li>
             <strong>Department HOD &amp; Admins:</strong> HODs are scoped to
-            their own department; College/Super Admins administer departments,
-            classes, users, and college-wide notices (timetable edits remain
-            restricted to the department HOD).
+            their own department (including timetables, substitutions, department/class
+            announcements, event approvals, and authorized record corrections);
+            College/Super Admins administer college-wide notices, events, users,
+            departments, classes, and audit logs.
           </li>
         </ul>
       </section>
@@ -394,61 +449,91 @@
             <tbody>
               <tr>
                 <td><strong>Render</strong></td>
-                <td>Backend API hosting</td>
-                <td>Hosts Node.js/Express API over HTTPS.</td>
+                <td>Backend API &amp; temporary file host</td>
+                <td>
+                  Hosts the Node.js/Express API over HTTPS. Until Cloudflare R2
+                  is enabled in production, uploaded files are temporarily
+                  stored using backend storage on Render
+                  (<code>STORAGE_PROVIDER=local</code>).
+                </td>
               </tr>
               <tr>
                 <td><strong>Neon PostgreSQL</strong></td>
-                <td>Database hosting (Singapore)</td>
+                <td>Managed database hosting</td>
                 <td>
-                  Stores structured campus, auth, and audit records over TLS
-                  <span class="confirm">[CONFIRM: Neon Singapore region]</span>.
+                  Stores structured campus, identity, authentication, event,
+                  substitution, and audit records over TLS
+                  <span class="confirm">[CONFIRM: Neon PostgreSQL hosting region, e.g. Singapore]</span>.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Firebase Cloud Messaging (FCM)</strong></td>
+                <td>Active push notification delivery</td>
+                <td>
+                  Delivers campus notifications (announcements, campus events,
+                  assignments, attendance/timetable updates, and substitutions)
+                  to registered Android FCM device tokens when notifications are permitted.
                 </td>
               </tr>
               <tr>
                 <td><strong>Vercel</strong></td>
                 <td>Web &amp; legal page hosting</td>
-                <td>Serves admin web portal and static legal pages.</td>
+                <td>Serves the Admin Web portal and static legal pages.</td>
               </tr>
               <tr>
-                <td><strong>Cloudflare R2</strong> (optional)</td>
-                <td>Private object storage</td>
-                <td>Stores uploaded files privately when enabled (no public URLs).</td>
+                <td><strong>Expo / EAS</strong></td>
+                <td>Build service only (not runtime)</td>
+                <td>
+                  Used by the developer only to compile and sign Android
+                  binaries; no Expo runtime analytics or user-data telemetry
+                  service collects end-user data at runtime.
+                </td>
               </tr>
               <tr>
-                <td><strong>Expo EAS</strong></td>
-                <td>Mobile build service only</td>
-                <td>Used only to build Android binaries; not a runtime user data processor.</td>
+                <td><strong>Cloudflare R2</strong> (Pending / Not Active Yet)</td>
+                <td>Private object storage (adapter ready, setup deferred)</td>
+                <td>
+                  A private R2 storage adapter exists in backend code for future
+                  production use, but R2 is <strong>not currently active in
+                  production</strong>. When enabled later, uploaded attachments
+                  and posters will be stored in a private R2 bucket with no
+                  public bucket URLs and served only via authenticated API routes.
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
         <p style="margin-top: 10px">
-          <strong>Push Notifications (Firebase Cloud Messaging):</strong> Firebase
-          push delivery is <strong>not wired or active today</strong>. Although
-          placeholder database tables (<code>fcm_device_tokens</code>,
-          <code>push_delivery_outbox</code>) exist in the schema, no Firebase
-          SDK or push token registration endpoint is active in the current app;
-          notifications work strictly in-app.
+          <strong>Push Notification Controls:</strong> Push delivery is active in
+          v1.1.0 via Firebase Cloud Messaging. You can disable categories in
+          <em>Profile &amp; Settings &rarr; Notification Preferences</em>, revoke
+          Android&rsquo;s notification permission in system settings, or sign out
+          to unregister your device token. Notification outbox payloads do not
+          transmit passwords or private uploaded files.
         </p>
       </section>
 
       <section class="card" id="security">
         <h2><span class="num">05</span>Security Safeguards</h2>
         <ul>
-          <li>HTTPS enforced in production mobile builds and API CORS policy.</li>
-          <li>Argon2id password hashing and mandatory initial password change.</li>
-          <li>Role-based permission checks and department/class scope enforcement.</li>
+          <li>HTTPS enforced in production mobile builds (non-HTTPS URLs rejected) and backend CORS allowlists.</li>
+          <li>Argon2id password hashing and mandatory initial password change on first onboarding login.</li>
+          <li>Strict server-side RBAC permissions and department/class/faculty scope enforcement.</li>
           <li>
-            Mobile tokens stored using Android Keystore-backed
-            <code>expo-secure-store</code>; server refresh tokens stored only as
-            SHA-256 hashes.
+            Mobile access/refresh tokens stored in <code>expo-secure-store</code>;
+            server refresh tokens stored only as SHA-256 hashes with single-use
+            rotation and reuse-detection family revocation.
           </li>
-          <li>5-attempt login lockout protection, rate limiting, Helmet headers, magic-byte file verification, and security audit logs.</li>
+          <li>
+            5-attempt login lockout protection, rate limiting, Helmet security
+            headers, magic-byte file sniffing, and immutable operational audit logs.
+          </li>
         </ul>
         <p class="muted">
-          No electronic transmission or storage system can provide an absolute
-          security guarantee.
+          Note: While hosting providers maintain infrastructure-level controls,
+          HELLO CAMPUS does not apply separate end-to-end client-side encryption
+          beyond HTTPS/TLS in transit and Android SecureStore token protection.
+          No electronic transmission or storage system can guarantee absolute security.
         </p>
       </section>
 
@@ -458,29 +543,32 @@
           <li>
             <strong>Retention &amp; Account Deletion:</strong> Account and
             academic records are retained while enrolled/employed or as required
-            for academic records
-            <span class="confirm">[CONFIRM: Institutional academic record retention period]</span>.
+            for institutional academic records
+            <span class="confirm">[CONFIRM: Institutional academic &amp; audit retention period]</span>.
             See our <a href="/delete-account.html">Account Deletion page</a>
-            for step-by-step deletion requests.
+            for identity verification and deletion request steps.
           </li>
           <li>
-            <strong>Students Who Are Minors:</strong> In some colleges students
-            may be under the age of majority; accounts cannot be self-created
-            and are provisioned by the college under institutional supervision
-            <span class="confirm">[CONFIRM: College minor-student notice / consent policy]</span>.
+            <strong>Students Who Are Minors:</strong> College cohorts may include
+            students under 18 (or the applicable age of digital consent).
+            HELLO CAMPUS accounts cannot be self-created and are provisioned solely
+            by the institution under campus supervision
+            <span class="confirm">[CONFIRM: College minor-student notice / parental consent workflow]</span>.
           </li>
           <li>
-            <strong>Access, Correction &amp; Deletion Requests:</strong> Email
-            <a href="mailto:info@rvsgroup.com">info@rvsgroup.com</a> from your
-            registered email address or contact your College Admin / HOD
-            <span class="confirm">[CONFIRM: Target request response SLA, e.g. 15 days]</span>.
+            <strong>Access, Correction &amp; Deletion Requests:</strong> Review
+            your profile in Settings, change your password, clear local cache,
+            or email <a href="mailto:info@rvsgroup.com">info@rvsgroup.com</a>
+            (or contact your College Admin / HOD) to request student name, register
+            number, staff record corrections, or account deletion
+            <span class="confirm">[CONFIRM: Target request response SLA, e.g. 15–30 days]</span>.
           </li>
           <li>
             <strong>Grievance Contact &amp; Policy Updates:</strong> Grievance
             contact:
             <span class="confirm">[CONFIRM: Grievance officer name/designation &amp; response timeline]</span>.
-            Updates to this policy will be posted on this page with an updated
-            Last updated date.
+            Updates to this policy (such as future Cloudflare R2 activation)
+            will be posted on this page with an updated Last updated date.
           </li>
         </ul>
       </section>
@@ -489,7 +577,7 @@
     <footer class="footer">
       <div class="footer-inner">
         <span>HELLO CAMPUS &bull; <a href="/delete-account.html">Account Deletion</a></span>
-        <span>Last updated: December 10, 2026</span>
+        <span>Last updated: December 14, 2026</span>
       </div>
     </footer>
   </body>

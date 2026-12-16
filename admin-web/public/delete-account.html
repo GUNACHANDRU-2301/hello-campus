@@ -227,7 +227,7 @@
           </div>
         </div>
         <div class="nav-links">
-          <span class="badge">Last updated: December 10, 2026</span>
+          <span class="badge">Last updated: December 14, 2026 &bull; v1.1.0</span>
           <a href="/privacy.html">Privacy Policy</a>
         </div>
       </div>
@@ -237,36 +237,39 @@
       <section class="hero">
         <h1>Request Account &amp; Data Deletion</h1>
         <p class="muted">
-          Android package: <code>com.hellocampus.mobile</code> &bull; Institution:
+          App version: <code>1.1.0</code> &bull; Android package:
+          <code>com.hellocampus.mobile</code> &bull; Institution:
           <strong>RVS College of Arts and Science</strong>
         </p>
       </section>
 
       <section class="card">
-        <h2>How to Request Deletion</h2>
+        <h2>How to Request Deletion or Correction</h2>
         <p>
-          HELLO CAMPUS does not provide a self-service account deletion button
-          inside the mobile app because student and faculty accounts are managed
-          by the college. You can request deactivation or deletion using either
-          step below:
+          HELLO CAMPUS does not provide a self-service account deletion button or
+          public deletion API endpoint inside the mobile app because student and
+          faculty accounts are provisioned and governed by the college. You can
+          request account deactivation, permanent data deletion, or correction of
+          student/faculty profile records using either method below:
         </p>
         <ol>
           <li>
             <strong>Email Request:</strong> Send an email from your registered
             campus email address to
             <a href="mailto:info@rvsgroup.com">info@rvsgroup.com</a> with the
-            subject <code>HELLO CAMPUS Account Deletion Request</code>.
+            subject <code>HELLO CAMPUS Account Deletion Request</code> (or
+            <code>HELLO CAMPUS Profile Correction Request</code>).
           </li>
           <li>
             <strong>Campus Request:</strong> Contact your Department HOD or the
-            College Administrator directly in person or via official college
-            channels.
+            College Administrator directly via official institutional channels.
           </li>
           <li>
-            <strong>Required Verification Details:</strong> Include your Full
-            Name, Register Number (students) or Staff ID (faculty), Department,
-            and Class (if applicable) so the administrator can verify your
-            identity.
+            <strong>Required Identity Verification Details:</strong> Include your
+            Full Name, Register Number (students) or Staff ID (faculty),
+            Department, Class/Batch (if applicable), and whether you are requesting
+            account deactivation, permanent personal data removal, or record
+            correction.
           </li>
         </ol>
       </section>
@@ -275,29 +278,46 @@
         <h2>What Happens &amp; What Data Is Deleted vs. Retained</h2>
         <ul>
           <li>
-            <strong>Immediate Deactivation in Code:</strong> Administrators can
-            immediately deactivate your account (<code>isActive = false</code>),
-            revoking all refresh tokens and blocking sign-in on mobile and web.
-            You can also clear local cached app data and tokens immediately via
-            <em>Profile &amp; Settings &rarr; Clear local cache / Sign Out</em>.
+            <strong>Immediate Deactivation, Token Revocation &amp; Device Sign-Out:</strong>
+            Authorized administrators can immediately deactivate your account
+            (<code>isActive = false</code>), revoking all server refresh tokens and
+            blocking sign-in on mobile and Admin Web. In the mobile app, signing
+            out also unregisters your active FCM push token and clears tokens from
+            <code>expo-secure-store</code>, and
+            <em>Profile &amp; Settings &rarr; Clear local cache</em> deletes cached
+            local profile data (<code>hello_campus.cached_profile</code>).
           </li>
           <li>
-            <strong>Data Removed Upon Confirmed Deletion:</strong> Personal
-            profile identifiers (name, email, date of birth, login tokens, and
-            notification preferences) when permanent account removal is processed
-            by your institution&rsquo;s database administrator
-            <span class="confirm">[CONFIRM: Scope of permanent deletion vs deactivation]</span>.
+            <strong>Data Removed Upon Confirmed Deletion:</strong> Because no
+            automated hard-delete endpoint is exposed in the app, permanent removal
+            is executed through verified administrative database procedures upon
+            institutional approval. Personal profile identifiers (name, email,
+            optional date of birth, password hashes, refresh tokens, registered FCM
+            device tokens, notification preferences, and personal-only uploaded files
+            not required for academic records) are permanently removed or anonymized
+            once confirmed
+            <span class="confirm">[CONFIRM: Scope of permanent deletion vs administrative deactivation]</span>.
           </li>
           <li>
-            <strong>Data Retained for Academic &amp; Legal Obligations:</strong>
-            Institutional academic records such as attendance rosters/logs,
-            assignment submissions/grades, and security audit logs may be
-            retained for institutional academic compliance and audit verification
+            <strong>Data Retained for Academic Compliance &amp; Audit Integrity:</strong>
+            Institutional records required by the college—such as attendance
+            rosters/logs, assignment submissions/evaluations, faculty substitution
+            assignments/audit logs, approved campus event audit histories, and
+            security audit logs (<code>AuthAuditLog</code>,
+            <code>AttendanceAuditLog</code>, <code>EventAuditLog</code>,
+            <code>SubstitutionAuditLog</code>)—may be retained for academic record
+            continuity and legal/audit obligations
             <span class="confirm">[CONFIRM: Exact retention duration after graduation or deletion, e.g. 5–7 years]</span>.
           </li>
           <li>
+            <strong>Data Correction Workflow:</strong> Authorized administrators
+            can update student full name or register number directly while
+            preserving immutable user IDs and existing academic history, with each
+            change logged in <code>AuthAuditLog</code>.
+          </li>
+          <li>
             <strong>Expected Completion Timeline:</strong>
-            <span class="confirm">[CONFIRM: Deletion processing timeline, e.g. within 15–30 days of verified request]</span>.
+            <span class="confirm">[CONFIRM: Verified deletion/correction processing SLA, e.g. within 15–30 days]</span>.
           </li>
         </ul>
       </section>
@@ -306,7 +326,7 @@
     <footer class="footer">
       <div class="footer-inner">
         <span>HELLO CAMPUS &bull; <a href="/privacy.html">Privacy Policy</a></span>
-        <span>Last updated: December 10, 2026</span>
+        <span>Last updated: December 14, 2026</span>
       </div>
     </footer>
   </body>
