@@ -106,13 +106,19 @@ export function TimetableGrid({
               while (pNum <= periods.length) {
                 const slot = daySlots.find((s) => s.periodNumber === pNum);
                 if (slot) {
-                  const hasConflict = conflictCoords.has(
-                    `${dayOrder}:${slot.periodNumber}`,
+                  const maxRenderSpan = Math.max(1, periods.length - pNum + 1);
+                  const clipped = slot.periodSpan > maxRenderSpan;
+                  const renderSpan = Math.max(
+                    1,
+                    Math.min(slot.periodSpan, maxRenderSpan),
                   );
+                  const hasConflict =
+                    clipped ||
+                    conflictCoords.has(`${dayOrder}:${slot.periodNumber}`);
                   cells.push(
                     <td
                       key={`d${dayOrder}-p${pNum}`}
-                      colSpan={slot.periodSpan}
+                      colSpan={renderSpan}
                       className={`hc-tt-cell${hasConflict ? " hc-tt-cell-conflict" : ""}`}
                       data-testid={`grid-slot-d${dayOrder}-p${pNum}`}
                     >
@@ -126,7 +132,7 @@ export function TimetableGrid({
                               ? `${slot.slotType} ×${slot.periodSpan}`
                               : slot.slotType
                           }
-                          tone={slotTone(slot.slotType)}
+                          tone={clipped ? "danger" : slotTone(slot.slotType)}
                         />
                         {!readOnly ? (
                           <button
@@ -140,6 +146,19 @@ export function TimetableGrid({
                           </button>
                         ) : null}
                       </div>
+                      {clipped ? (
+                        <div
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            color: "var(--hc-danger-fg)",
+                            marginBottom: 2,
+                          }}
+                        >
+                          Exceeds P{periods.length} (P{slot.periodNumber}-P
+                          {slot.periodNumber + slot.periodSpan - 1})
+                        </div>
+                      ) : null}
                       <div className="hc-tt-title">{slot.courseTitle}</div>
                       <div style={{ fontSize: 11 }}>
                         Room {slot.room}
@@ -167,7 +186,7 @@ export function TimetableGrid({
                       ) : null}
                     </td>,
                   );
-                  pNum += slot.periodSpan;
+                  pNum += renderSpan;
                 } else {
                   const cur = pNum;
                   cells.push(

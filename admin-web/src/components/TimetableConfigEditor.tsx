@@ -6,11 +6,13 @@ import {
   type TimetableValidationIssue,
   validateTimetableTimings,
 } from "../api/timeFormat";
+import { splitSlotsByConfig } from "../api/timetableSlotValidation";
 import type {
   ClassSectionDto,
   TimetableBreakDto,
   TimetableConfigDto,
   TimetablePeriodDto,
+  TimetableSlotDto,
 } from "../api/types";
 import { Banner } from "./Feedback";
 import { TimetableBreaksEditor } from "./TimetableBreaksEditor";
@@ -33,12 +35,14 @@ export function TimetableConfigEditor({
   initialConfig,
   classes = [],
   currentClassId = "",
+  workingSlots = [],
   saving,
   onSave,
 }: {
   readonly initialConfig: TimetableConfigDto;
   readonly classes?: readonly ClassSectionDto[];
   readonly currentClassId?: string;
+  readonly workingSlots?: readonly TimetableSlotDto[];
   readonly saving: boolean;
   readonly onSave: (config: {
     readonly dayOrderCycleLength: number;
@@ -157,6 +161,31 @@ export function TimetableConfigEditor({
           testId="config-validation-error"
         />
       ) : null}
+      {(() => {
+        const parsedCycle = Number.parseInt(cycleText, 10);
+        const targetCycle = Number.isFinite(parsedCycle)
+          ? Math.max(1, Math.min(10, parsedCycle))
+          : initialConfig.dayOrderCycleLength;
+        const { invalidSlots } = splitSlotsByConfig(workingSlots, {
+          dayOrderCycleLength: targetCycle,
+          periodsPerDay: periods.length,
+        });
+        if (invalidSlots.length === 0) return null;
+        const list = invalidSlots
+          .map(
+            (i) =>
+              `DO${i.slot.dayOrder} P${i.slot.periodNumber}${i.slot.periodSpan > 1 ? `-P${i.endPeriod}` : ""} (${i.slot.courseTitle})`,
+          )
+          .join(", ");
+        return (
+          <Banner
+            tone="warning"
+            title="Existing Slots Exceed Pending Bounds"
+            message={`${invalidSlots.length} slot(s) fall outside ${targetCycle} day orders × ${periods.length} periods: ${list}. Existing slots will be preserved in Recovery mode until you move, trim, or remove them.`}
+            testId="config-out-of-bounds-warning"
+          />
+        );
+      })()}
 
       <div className="hc-grid-2">
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>

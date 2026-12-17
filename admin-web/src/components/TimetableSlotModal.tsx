@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { formatTimeRange12h } from "../api/timeFormat";
+import { validateSlotPlacement } from "../api/timetableSlotValidation";
 import type {
   ProvisionedUserDto,
   SlotTypeValue,
@@ -11,15 +12,6 @@ import { Banner } from "./Feedback";
 import { Modal } from "./Modal";
 import { TimetableFacultyPicker } from "./TimetableFacultyPicker";
 import { TimetableSlotFields } from "./TimetableSlotFields";
-
-function periodsOverlap(
-  aStart: number,
-  aSpan: number,
-  bStart: number,
-  bSpan: number,
-): boolean {
-  return aStart <= bStart + bSpan - 1 && bStart <= aStart + aSpan - 1;
-}
 
 export function TimetableSlotModal({
   config,
@@ -42,6 +34,12 @@ export function TimetableSlotModal({
   readonly onDelete?: () => void;
   readonly onClose: () => void;
 }) {
+  const [dayOrder, setDayOrder] = useState(
+    editingSlot?.dayOrder ?? initialDayOrder,
+  );
+  const [periodNumber, setPeriodNumber] = useState(
+    editingSlot?.periodNumber ?? initialPeriodNumber,
+  );
   const [slotType, setSlotType] = useState<SlotTypeValue>(
     editingSlot?.slotType ?? "THEORY",
   );
@@ -63,13 +61,14 @@ export function TimetableSlotModal({
   );
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const dayOrder = editingSlot?.dayOrder ?? initialDayOrder;
-  const periodNumber = editingSlot?.periodNumber ?? initialPeriodNumber;
-  const maxSpan = Math.min(6, config.periodsPerDay - periodNumber + 1);
+  const maxSpan = Math.max(
+    0,
+    Math.min(6, config.periodsPerDay - periodNumber + 1),
+  );
   const parsedSpan = Number.parseInt(periodSpanText, 10);
   const effectiveSpan = Math.max(
     1,
-    Math.min(maxSpan, Number.isFinite(parsedSpan) ? parsedSpan : 1),
+    Math.min(Math.max(1, maxSpan), Number.isFinite(parsedSpan) ? parsedSpan : 1),
   );
   const endPeriodNumber = periodNumber + effectiveSpan - 1;
   const startRule = config.periods.find((p) => p.periodNumber === periodNumber);
@@ -96,36 +95,38 @@ export function TimetableSlotModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLocalError(null);
-    if (!courseTitle.trim() || !room.trim()) {
-      setLocalError("Subject and room are required.");
-      return;
-    }
-    if (slotType === "FREE" && selectedFacultyIds.length > 0) {
-      setLocalError("FREE slots cannot have faculty assigned.");
-      return;
-    }
-    const overlaps = existingSlots.some((other) => {
-      if (
-        editingSlot &&
-        other.dayOrder === editingSlot.dayOrder &&
-        other.periodNumber === editingSlot.periodNumber
-      ) {
-        return false;
-      }
-      return (
-        other.dayOrder === dayOrder &&
-        periodsOverlap(
-          periodNumber,
-          effectiveSpan,
-          other.periodNumber,
-          other.periodSpan,
-        )
-      );
+    const trimmedTitle = courseTitle.trim();
+    const trimmedRoom = room.trim();
+    const nextFaculty = selectedFacultyIds.map((fid) => {
+      const u = facultyUsers.find((user) => user.faculty?.id === fid);
+      return {
+        facultyId: fid,
+        initials: u?.faculty?.initials ?? "FAC",
+        fullName: u?.fullName ?? "Faculty",
+      };
     });
-    if (overlaps) {
-      setLocalError(
-        `Periods P${periodNumber}-P${periodNumber + effectiveSpan - 1} overlap another slot on Day ${dayOrder}.`,
-      );
+
+    const placementError = validateSlotPlacement(
+      {
+        dayOrder,
+        periodNumber,
+        periodSpan: Number.isFinite(parsedSpan) ? parsedSpan : 0,
+        slotType,
+        courseTitle: trimmedTitle,
+        room: trimmedRoom,
+        faculty: nextFaculty,
+      },
+      existingSlots,
+      config,
+      editingSlot
+        ? {
+            dayOrder: editingSlot.dayOrder,
+            periodNumber: editingSlot.periodNumber,
+          }
+        : null,
+    );
+    if (placementError) {
+      setLocalError(placementError);
       return;
     }
 
@@ -133,26 +134,19 @@ export function TimetableSlotModal({
       ...(editingSlot?.id ? { id: editingSlot.id } : {}),
       dayOrder,
       periodNumber,
-      periodSpan: effectiveSpan,
+      periodSpan: parsedSpan,
       slotType,
-      courseTitle: courseTitle.trim(),
-      room: room.trim(),
+      courseTitle: trimmedTitle,
+      room: trimmedRoom,
       batchOrSection: batchOrSection.trim() || null,
-      faculty: selectedFacultyIds.map((fid) => {
-        const u = facultyUsers.find((user) => user.faculty?.id === fid);
-        return {
-          facultyId: fid,
-          initials: u?.faculty?.initials ?? "FAC",
-          fullName: u?.fullName ?? "Faculty",
-        };
-      }),
+      faculty: nextFaculty,
     });
   }
 
   return (
     <Modal
       title={`${editingSlot ? "Edit Slot" : "Add Slot"} — Day ${dayOrder}, P${periodNumber}`}
-      subtitle={`Covering P${periodNumber}${effectiveSpan > 1 ? `-P${endPeriodNumber}` : ""}${windowLabel ? ` · ${windowLabel}` : ""} (max span ${maxSpan})`}
+      subtitle={`Covering P${periodNumber}${effectiveSpan > 1 ? `-P${endPeriodNumber}` : ""}${windowLabel ? ` · ${windowLabel}` : ""} (${maxSpan >= 1 ? `max span ${maxSpan}` : `outside ${config.periodsPerDay}-period schedule`})`}
       testId="timetable-slot-modal"
       onClose={onClose}
     >
@@ -169,6 +163,18 @@ export function TimetableSlotModal({
         <TimetableSlotFields
           slotType={slotType}
           onSlotTypeChange={handleSlotTypeChange}
+          showCoordinateSelectors={Boolean(editingSlot)}
+          dayOrder={dayOrder}
+          onDayOrderChange={(nextDay) => {
+            setDayOrder(nextDay);
+            setLocalError(null);
+          }}
+          dayOrderCycleLength={config.dayOrderCycleLength}
+          periodsPerDay={config.periodsPerDay}
+          onPeriodNumberChange={(nextPeriod) => {
+            setPeriodNumber(nextPeriod);
+            setLocalError(null);
+          }}
           periodNumber={periodNumber}
           maxSpan={maxSpan}
           periodSpanText={periodSpanText}

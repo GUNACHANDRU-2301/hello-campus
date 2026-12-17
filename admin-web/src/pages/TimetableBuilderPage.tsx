@@ -1,11 +1,17 @@
 import { useState } from "react";
 
+import {
+  splitSlotsByConfig,
+  toOutOfBoundsErrorState,
+  validateCopyDayRow,
+} from "../api/timetableSlotValidation";
 import type { TimetableSlotDto } from "../api/types";
 import { Banner } from "../components/Feedback";
 import { TimetableAuditPanel } from "../components/TimetableAuditPanel";
 import { TimetableConfigEditor } from "../components/TimetableConfigEditor";
 import { TimetableGrid } from "../components/TimetableGrid";
 import { TimetableHeaderCard } from "../components/TimetableHeaderCard";
+import { TimetableOutOfBoundsRecovery } from "../components/TimetableOutOfBoundsRecovery";
 import { TimetableSlotModal } from "../components/TimetableSlotModal";
 import { useTimetableBuilder } from "../hooks/useTimetableBuilder";
 
@@ -18,6 +24,22 @@ export function TimetableBuilderPage() {
     readonly periodNumber: number;
     readonly editing: TimetableSlotDto | null;
   } | null>(null);
+
+  const { invalidSlots } = splitSlotsByConfig(
+    tt.workingSlots,
+    tt.effectiveConfig,
+  );
+
+  function handleSaveDraftClick() {
+    if (invalidSlots.length > 0) {
+      tt.setSuccessMsg(null);
+      tt.setServerError(
+        toOutOfBoundsErrorState(invalidSlots, tt.effectiveConfig),
+      );
+      return;
+    }
+    tt.saveDraftMutation.mutate();
+  }
 
   return (
     <div className="hc-page" data-testid="timetable-builder-page">
@@ -50,7 +72,7 @@ export function TimetableBuilderPage() {
           tt.workingSlots.length > 0,
         )}
         savingDraft={tt.saveDraftMutation.isPending}
-        onSaveDraft={() => tt.saveDraftMutation.mutate()}
+        onSaveDraft={handleSaveDraftClick}
         canPublish={Boolean(tt.activeDraftId && !tt.dirty)}
         publishing={tt.publishMutation.isPending}
         onPublish={() => {
@@ -118,6 +140,7 @@ export function TimetableBuilderPage() {
           initialConfig={tt.effectiveConfig}
           classes={tt.classes}
           currentClassId={tt.selectedClassId}
+          workingSlots={tt.workingSlots}
           saving={tt.saveConfigMutation.isPending}
           onSave={(cfg) =>
             tt.saveConfigMutation.mutate(cfg, {
@@ -126,6 +149,63 @@ export function TimetableBuilderPage() {
           }
         />
       ) : null}
+
+      <TimetableOutOfBoundsRecovery
+        config={tt.effectiveConfig}
+        issues={invalidSlots}
+        readOnly={!tt.canEditTimetable}
+        onEditSlot={(slot) => {
+          if (tt.canEditTimetable) {
+            setModalTarget({
+              dayOrder: slot.dayOrder,
+              periodNumber: slot.periodNumber,
+              editing: slot,
+            });
+          }
+        }}
+        onTrimSlot={(slot, nextSpan) => {
+          tt.setWorkingSlots((prev) =>
+            prev.map((s) =>
+              s.dayOrder === slot.dayOrder &&
+              s.periodNumber === slot.periodNumber
+                ? { ...s, periodSpan: nextSpan }
+                : s,
+            ),
+          );
+          tt.setDirty(true);
+          tt.setSuccessMsg(null);
+          tt.setServerError(null);
+        }}
+        onRemoveSlot={(slot) => {
+          tt.setWorkingSlots((prev) =>
+            prev.filter(
+              (s) =>
+                !(
+                  s.dayOrder === slot.dayOrder &&
+                  s.periodNumber === slot.periodNumber
+                ),
+            ),
+          );
+          tt.setDirty(true);
+          tt.setSuccessMsg(null);
+          tt.setServerError(null);
+        }}
+        onRemoveAll={() => {
+          const invalidCoords = new Set(
+            invalidSlots.map(
+              (item) => `${item.slot.dayOrder}:${item.slot.periodNumber}`,
+            ),
+          );
+          tt.setWorkingSlots((prev) =>
+            prev.filter(
+              (s) => !invalidCoords.has(`${s.dayOrder}:${s.periodNumber}`),
+            ),
+          );
+          tt.setDirty(true);
+          tt.setSuccessMsg(null);
+          tt.setServerError(null);
+        }}
+      />
 
       <TimetableGrid
         config={tt.effectiveConfig}
@@ -147,6 +227,20 @@ export function TimetableBuilderPage() {
           }
         }}
         onCopyDayRow={(sourceDayOrder, targetDayOrder) => {
+          const copyCheck = validateCopyDayRow(
+            tt.workingSlots,
+            sourceDayOrder,
+            targetDayOrder,
+            tt.effectiveConfig,
+          );
+          if (!copyCheck.ok) {
+            tt.setSuccessMsg(null);
+            tt.setServerError({
+              message: copyCheck.message,
+              details: copyCheck.details,
+            });
+            return;
+          }
           const copied = tt.workingSlots
             .filter((s) => s.dayOrder === sourceDayOrder)
             .map((s) => ({
@@ -181,13 +275,17 @@ export function TimetableBuilderPage() {
           initialDayOrder={modalTarget.dayOrder}
           initialPeriodNumber={modalTarget.periodNumber}
           onSave={(nextSlot) => {
+            const orig = modalTarget.editing;
             tt.setWorkingSlots((prev) =>
               [
                 ...prev.filter(
                   (s) =>
                     !(
-                      s.dayOrder === nextSlot.dayOrder &&
-                      s.periodNumber === nextSlot.periodNumber
+                      (s.dayOrder === nextSlot.dayOrder &&
+                        s.periodNumber === nextSlot.periodNumber) ||
+                      (orig &&
+                        s.dayOrder === orig.dayOrder &&
+                        s.periodNumber === orig.periodNumber)
                     ),
                 ),
                 nextSlot,

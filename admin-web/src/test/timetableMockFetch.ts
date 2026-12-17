@@ -12,7 +12,9 @@ export function createTimetableMockFetch(seed?: {
   readonly config?: TimetableConfigDto | null;
   readonly published?: TimetableRecordDto | null;
   readonly audits?: readonly TimetableAuditDto[];
+  readonly failFirstDraftSave?: boolean;
 }) {
+  const failFirstDraftSave = seed?.failFirstDraftSave ?? true;
   let storedConfig: TimetableConfigDto | null = seed?.config ?? null;
   let storedDraft: TimetableRecordDto | null = null;
   let storedPublished: TimetableRecordDto | null = seed?.published ?? null;
@@ -118,7 +120,7 @@ export function createTimetableMockFetch(seed?: {
       method === "PUT"
     ) {
       draftSaveAttempts += 1;
-      if (draftSaveAttempts === 1) {
+      if (failFirstDraftSave && draftSaveAttempts === 1) {
         return Promise.resolve(
           jsonRes(409, {
             error: {

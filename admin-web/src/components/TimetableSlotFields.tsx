@@ -11,6 +11,12 @@ const SLOT_TYPES: readonly SlotTypeValue[] = [
 export function TimetableSlotFields({
   slotType,
   onSlotTypeChange,
+  showCoordinateSelectors = false,
+  dayOrder,
+  onDayOrderChange,
+  dayOrderCycleLength,
+  periodsPerDay,
+  onPeriodNumberChange,
   periodNumber,
   maxSpan,
   periodSpanText,
@@ -25,6 +31,12 @@ export function TimetableSlotFields({
 }: {
   readonly slotType: SlotTypeValue;
   readonly onSlotTypeChange: (next: SlotTypeValue) => void;
+  readonly showCoordinateSelectors?: boolean;
+  readonly dayOrder: number;
+  readonly onDayOrderChange?: (next: number) => void;
+  readonly dayOrderCycleLength: number;
+  readonly periodsPerDay: number;
+  readonly onPeriodNumberChange?: (next: number) => void;
   readonly periodNumber: number;
   readonly maxSpan: number;
   readonly periodSpanText: string;
@@ -37,9 +49,67 @@ export function TimetableSlotFields({
   readonly batchOrSection: string;
   readonly setBatchOrSection: (v: string) => void;
 }) {
+  const safeMaxSpan = Math.max(1, maxSpan);
   const spanChoices = Array.from({ length: maxSpan }, (_, idx) => idx + 1);
+  const dayChoices = Array.from(
+    { length: dayOrderCycleLength },
+    (_, idx) => idx + 1,
+  );
+  const periodChoices = Array.from(
+    { length: periodsPerDay },
+    (_, idx) => idx + 1,
+  );
+
   return (
     <>
+      {showCoordinateSelectors && onDayOrderChange && onPeriodNumberChange ? (
+        <div className="hc-grid-2">
+          <label className="hc-field">
+            <span>Day Order</span>
+            <select
+              className="hc-select"
+              data-testid="slot-day-select"
+              value={dayOrder}
+              onChange={(e) =>
+                onDayOrderChange(Number.parseInt(e.target.value, 10))
+              }
+            >
+              {dayOrder < 1 || dayOrder > dayOrderCycleLength ? (
+                <option value={dayOrder}>
+                  Day {dayOrder} (out of range &gt; {dayOrderCycleLength})
+                </option>
+              ) : null}
+              {dayChoices.map((d) => (
+                <option key={d} value={d}>
+                  Day {d}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="hc-field">
+            <span>Start Period</span>
+            <select
+              className="hc-select"
+              data-testid="slot-period-select"
+              value={periodNumber}
+              onChange={(e) =>
+                onPeriodNumberChange(Number.parseInt(e.target.value, 10))
+              }
+            >
+              {periodNumber < 1 || periodNumber > periodsPerDay ? (
+                <option value={periodNumber}>
+                  P{periodNumber} (out of range &gt; P{periodsPerDay})
+                </option>
+              ) : null}
+              {periodChoices.map((p) => (
+                <option key={p} value={p}>
+                  P{p}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
       <div className="hc-grid-2">
         <label className="hc-field">
           <span>Slot Type</span>
@@ -57,11 +127,12 @@ export function TimetableSlotFields({
           </select>
         </label>
         <label className="hc-field">
-          <span>Period Span (1-{maxSpan})</span>
+          <span>
+            Period Span ({maxSpan >= 1 ? `1-${safeMaxSpan}` : "Out of bounds"})
+          </span>
           <input
             type="number"
             min={1}
-            max={maxSpan}
             className="hc-input"
             data-testid="slot-span-input"
             value={periodSpanText}
