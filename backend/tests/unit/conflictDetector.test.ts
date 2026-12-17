@@ -1,3 +1,4 @@
+import { ValidationError } from '../../src/errors/AppError';
 import {
   detectFacultyConflicts,
   periodsOverlap,
@@ -124,5 +125,71 @@ describe('Timetable conflict & span validator', () => {
         published
       )
     ).not.toThrow();
+  });
+
+  it('validates 6x6 merged slots P1-P3 and P4-P6 and reports all out-of-bounds P7 slots with exact day/period', () => {
+    const cfg = { dayOrderCycleLength: 6, periodsPerDay: 6 };
+
+    expect(() =>
+      validateDraftSlotsAgainstConfig(
+        [
+          {
+            dayOrder: 1,
+            periodNumber: 1,
+            periodSpan: 3,
+            slotType: 'PROJECT',
+            courseTitle: 'Major Project',
+            room: 'AI-301',
+            facultyIds: [],
+          },
+          {
+            dayOrder: 1,
+            periodNumber: 4,
+            periodSpan: 3,
+            slotType: 'PROJECT',
+            courseTitle: 'Major Project',
+            room: 'AI-301',
+            facultyIds: [],
+          },
+        ],
+        cfg
+      )
+    ).not.toThrow();
+
+    try {
+      validateDraftSlotsAgainstConfig(
+        [
+          {
+            dayOrder: 2,
+            periodNumber: 7,
+            periodSpan: 1,
+            slotType: 'LIBRARY',
+            courseTitle: 'Library Hour',
+            room: 'Central Library',
+            facultyIds: [],
+          },
+          {
+            dayOrder: 3,
+            periodNumber: 7,
+            periodSpan: 1,
+            slotType: 'PROJECT',
+            courseTitle: 'Major Project',
+            room: 'AI-301',
+            facultyIds: [],
+          },
+        ],
+        cfg
+      );
+      throw new Error('Expected ValidationError');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError);
+      const vErr = err as ValidationError;
+      expect(vErr.details).toHaveLength(2);
+      expect(vErr.details?.[0]?.field).toBe('dayOrder:2,period:7');
+      expect(vErr.details?.[0]?.message).toContain('Day 2, P7');
+      expect(vErr.details?.[0]?.message).toContain('Library Hour');
+      expect(vErr.details?.[1]?.field).toBe('dayOrder:3,period:7');
+      expect(vErr.details?.[1]?.message).toContain('Day 3, P7');
+    }
   });
 });

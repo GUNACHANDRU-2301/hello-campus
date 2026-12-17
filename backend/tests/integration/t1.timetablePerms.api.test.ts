@@ -224,5 +224,26 @@ describe('Step T1 Timetable Role Permissions API Tests', () => {
       .set('Authorization', `Bearer ${facTok}`)
       .send(SAMPLE_CFG)
       .expect(403);
+
+    const badDraftRes = await request(app)
+      .put(`/api/v1/timetables/classes/${clsA}/draft`)
+      .set('Authorization', `Bearer ${hodTok}`)
+      .send({
+        academicTerm: '2026-EVEN',
+        slots: [
+          {
+            dayOrder: 2,
+            periodNumber: 7,
+            periodSpan: 1,
+            slotType: 'LIBRARY',
+            courseTitle: 'Library Hour',
+            room: 'Central Library',
+            facultyIds: [],
+          },
+        ],
+      })
+      .expect(400);
+    expect(badDraftRes.body.error.message).toContain('Day 2, P7');
+    expect(badDraftRes.body.error.details[0].field).toBe('dayOrder:2,period:7');
   });
 });

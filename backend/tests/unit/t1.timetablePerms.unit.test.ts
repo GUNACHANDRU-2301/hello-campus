@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { SYSTEM_ROLES } from '../../prisma/seedCatalog';
-import { ForbiddenError } from '../../src/errors/AppError';
+import { ForbiddenError, ValidationError } from '../../src/errors/AppError';
 import type { AuthenticatedUser } from '../../src/modules/auth/auth.types';
 import { createTimetablesService } from '../../src/modules/timetables/timetables.service';
 
@@ -138,5 +138,57 @@ describe('Step T1 Timetables Service HOD-Only Write Unit Tests', () => {
     await expect(svc.getDraftForClass(cAdmin, clsA)).resolves.toBeNull();
     await expect(svc.listClassVersions(sAdmin, clsB)).resolves.toEqual([]);
     await expect(svc.listAuditLogs(sAdmin, clsA)).resolves.toEqual([]);
+  });
+
+  it('rejects publishing a stale draft whose slots exceed a reduced periodsPerDay config', async () => {
+    const staleDraftId = randomUUID();
+    const staleRepo = {
+      ...repo,
+      getConfig: () =>
+        Promise.resolve({
+          id: 'cfg',
+          classId: clsA,
+          dayOrderCycleLength: 6,
+          periodsPerDay: 6,
+          periods: Array.from({ length: 6 }, (_, i) => ({
+            periodNumber: i + 1,
+            startTime: `0${9 + i}:00`,
+            endTime: `0${9 + i}:50`,
+          })),
+          breaks: [],
+        }),
+      findTimetableById: (id: string) =>
+        Promise.resolve(
+          id === staleDraftId
+            ? {
+                departmentId: deptA,
+                timetable: {
+                  id: staleDraftId,
+                  classId: clsA,
+                  academicTerm: '2026-EVEN',
+                  version: 5,
+                  status: 'DRAFT' as const,
+                  publishedAt: null,
+                  slots: [
+                    {
+                      id: randomUUID(),
+                      dayOrder: 2,
+                      periodNumber: 7,
+                      periodSpan: 1,
+                      slotType: 'LIBRARY' as const,
+                      courseTitle: 'Library Hour',
+                      room: 'Central Library',
+                      batchOrSection: null,
+                      faculty: [],
+                    },
+                  ],
+                },
+              }
+            : null
+        ),
+    };
+    const staleSvc = createTimetablesService(staleRepo);
+    await expect(staleSvc.publish(hodA, staleDraftId)).rejects.toThrow(ValidationError);
+    await expect(staleSvc.publish(hodA, staleDraftId)).rejects.toThrow(/Day 2, P7/);
   });
 });

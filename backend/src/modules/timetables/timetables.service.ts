@@ -211,6 +211,11 @@ export function createTimetablesService(
         throw new ConflictError('Only DRAFT timetables can be published');
       }
 
+      const cfg = await repo.getConfig(found.timetable.classId);
+      if (!cfg) {
+        throw new ValidationError('Configure class TimetableConfig before publishing timetable');
+      }
+
       const candidateSlots = found.timetable.slots.map((s) => ({
         dayOrder: s.dayOrder,
         periodNumber: s.periodNumber,
@@ -221,6 +226,7 @@ export function createTimetablesService(
         batchOrSection: s.batchOrSection,
         facultyIds: s.faculty.map((f) => f.facultyId),
       }));
+      validateDraftSlotsAgainstConfig(candidateSlots, cfg);
 
       const allFacultyIds = [...new Set(candidateSlots.flatMap((s) => s.facultyIds))];
       if (allFacultyIds.length > 0) {

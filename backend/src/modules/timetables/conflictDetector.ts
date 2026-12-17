@@ -24,39 +24,74 @@ export function periodsOverlap(
   return aStart <= bEnd && bStart <= aEnd;
 }
 
+function collectSlotConfigErrors(
+  slots: readonly SlotDraftInput[],
+  config: Pick<TimetableConfigRecord, 'dayOrderCycleLength' | 'periodsPerDay'>
+): readonly ErrorDetail[] {
+  const details: ErrorDetail[] = [];
+
+  for (const slot of slots) {
+    const coord = `dayOrder:${slot.dayOrder},period:${slot.periodNumber}`;
+    if (slot.dayOrder < 1 || slot.dayOrder > config.dayOrderCycleLength) {
+      details.push({
+        field: coord,
+        message: `Day ${slot.dayOrder}, P${slot.periodNumber} ("${slot.courseTitle}"): slot dayOrder ${slot.dayOrder} exceeds class cycle length (${config.dayOrderCycleLength})`,
+      });
+      continue;
+    }
+    const endPeriod = slot.periodNumber + slot.periodSpan - 1;
+    if (slot.periodNumber < 1 || slot.periodSpan < 1 || endPeriod > config.periodsPerDay) {
+      const spanLabel = slot.periodSpan > 1 ? `P${slot.periodNumber}-P${endPeriod}` : `P${slot.periodNumber}`;
+      details.push({
+        field: coord,
+        message: `Day ${slot.dayOrder}, ${spanLabel} ("${slot.courseTitle}"): slot starting at period ${slot.periodNumber} with span ${slot.periodSpan} exceeds periodsPerDay (${config.periodsPerDay})`,
+      });
+      continue;
+    }
+    if (slot.slotType === 'FREE' && slot.facultyIds.length > 0) {
+      details.push({
+        field: coord,
+        message: `Day ${slot.dayOrder}, P${slot.periodNumber} ("${slot.courseTitle}"): FREE slots cannot have faculty assigned`,
+      });
+    }
+  }
+
+  return details;
+}
+
 /** Validates slot dayOrder, period bounds, and intra-class overlaps against class TimetableConfig. */
 export function validateDraftSlotsAgainstConfig(
   slots: readonly SlotDraftInput[],
   config: Pick<TimetableConfigRecord, 'dayOrderCycleLength' | 'periodsPerDay'>
 ): void {
+  const configErrors = collectSlotConfigErrors(slots, config);
+  if (configErrors.length > 0) {
+    const summary =
+      configErrors.length === 1
+        ? configErrors[0]!.message
+        : `${configErrors.length} slots exceed active timetable config (${configErrors[0]!.message})`;
+    throw new ValidationError(summary, configErrors);
+  }
+
   const perDay: Map<number, SlotDraftInput[]> = new Map();
+  const overlapDetails: ErrorDetail[] = [];
 
   for (const slot of slots) {
-    if (slot.dayOrder < 1 || slot.dayOrder > config.dayOrderCycleLength) {
-      throw new ValidationError(
-        `Slot dayOrder ${slot.dayOrder} exceeds class cycle length (${config.dayOrderCycleLength})`
-      );
-    }
-    const endPeriod = slot.periodNumber + slot.periodSpan - 1;
-    if (endPeriod > config.periodsPerDay) {
-      throw new ValidationError(
-        `Slot starting at period ${slot.periodNumber} with span ${slot.periodSpan} exceeds periodsPerDay (${config.periodsPerDay})`
-      );
-    }
-    if (slot.slotType === 'FREE' && slot.facultyIds.length > 0) {
-      throw new ValidationError('FREE slots cannot have faculty assigned');
-    }
-
     const existingForDay = perDay.get(slot.dayOrder) ?? [];
     for (const prev of existingForDay) {
       if (periodsOverlap(prev.periodNumber, prev.periodSpan, slot.periodNumber, slot.periodSpan)) {
-        throw new ConflictError(
-          `Intra-class period overlap on Day ${slot.dayOrder} around period ${slot.periodNumber}`
-        );
+        overlapDetails.push({
+          field: `dayOrder:${slot.dayOrder},period:${slot.periodNumber}`,
+          message: `Intra-class period overlap on Day ${slot.dayOrder} around period ${slot.periodNumber} ("${slot.courseTitle}")`,
+        });
       }
     }
     existingForDay.push(slot);
     perDay.set(slot.dayOrder, existingForDay);
+  }
+
+  if (overlapDetails.length > 0) {
+    throw new ConflictError(overlapDetails[0]!.message, overlapDetails);
   }
 }
 
